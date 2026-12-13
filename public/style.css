@@ -736,8 +736,6 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
   color:#181818;
   background:linear-gradient(155deg,#f0f0f2,#fcfcfc 45%,#ededf0);
 }
-#agents .audience { display:inline-block; padding:6px 14px; border-radius:20px; background:#00000008; font-size:14px; font-weight:600 }
-#agents h2 { font-size:clamp(30px,3.6vw,46px); line-height:1.2; font-weight:700; letter-spacing:-.035em; margin:18px 0 40px }
 #agents details { border-top:1px solid #c8c8ca }
 #agents details:last-child { border-bottom:1px solid #c8c8ca }
 #agents summary {
@@ -764,7 +762,6 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
 }
 @media(max-width:700px) {
   #agents { --indent:40px }
-  #agents h2 { margin:14px 0 26px }
   #agents summary { padding:24px 0; font-size:19px }
   #agents summary span { padding:0; font-size:17px }
   #agents .business-body { grid-template-columns:1fr; gap:20px; padding:0 0 28px }
@@ -786,11 +783,8 @@ html[lang="zh-Hans"] body, html[lang="zh-Hans"] .font-body {
   font-family:"XT Han CN","Source Han Sans CN","PingFang SC","Microsoft YaHei",sans-serif;
 }
 #services { padding:clamp(54px,6vw,88px) 0; background:#fcfbf8; color:#18202e }
-.service-intro { display:grid; grid-template-columns:1.25fr 1fr; column-gap:6%; align-items:center }
-.service-intro span { grid-column:1/-1; display:flex; align-items:center; gap:12px; text-transform:uppercase; font-size:13px; font-weight:700; letter-spacing:.15em }
-.service-intro span::before { content:""; width:33px; height:3px; background:#e79a2e }
-#services h2 { margin-top:14px; font-size:clamp(32px,3.2vw,43px); line-height:1.13; letter-spacing:-.038em; font-weight:700; text-wrap:balance }
-.service-intro p { margin-top:14px; font-size:16px; line-height:1.65; color:#485263 }
+.section-intro { display:grid; grid-template-columns:1.25fr 1fr; column-gap:6%; align-items:center }
+.section-intro p { margin-top:14px; font-size:16px; line-height:1.65; color:#485263 }
 .service-list { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin:40px 0 32px }
 .service-list article { background:white; border:1px solid #e5e3dc; border-radius:21px; padding:0 24px 28px; box-shadow:0 6px 18px #34260405 }
 .service-list img { display:block; width:100%; height:164px; margin:0 auto; padding:14px 0; object-fit:contain }
@@ -810,7 +804,7 @@ html[lang="zh-Hans"] body, html[lang="zh-Hans"] .font-body {
   .service-list h3 { align-self:center }
 }
 @media(max-width:900px) {
-  .service-intro,.service-list { grid-template-columns:1fr }
+  .section-intro,.service-list { grid-template-columns:1fr }
   .service-list { margin:26px 0; gap:16px }
   .service-list article { display:grid; grid-template-columns:30% 1fr; column-gap:22px; padding:24px }
   .service-list img { grid-row:span 3; align-self:center }
@@ -822,4 +816,31 @@ html[lang="zh-Hans"] body, html[lang="zh-Hans"] .font-body {
   .service-list p { margin:12px 0 15px }
   .service-list ul { padding-top:9px }
   .service-quote a { width:100%; justify-content:center }
+}
+
+/* Shared section headings */
+main .section-label {
+  display:flex; align-items:center; gap:12px; grid-column:1/-1;
+  font-size:13px; line-height:1.5; font-weight:700; text-transform:uppercase;
+  letter-spacing:.15em; color:#18202e;
+}
+.section-label::before { content:""; flex:none; width:33px; height:3px; background:#e79a2e }
+main .section-title {
+  margin:14px 0 0; color:#18202e; font-weight:700;
+  font-size:clamp(32px,3.2vw,43px); line-height:1.13; letter-spacing:-.038em;
+  text-wrap:balance;
+}
+#contact :is(.section-label,.section-title) { color:white }
+#contact .section-title + p { font-size:16px; line-height:1.65; margin-top:20px }
+#agents .section-title { margin-bottom:40px; max-width:22ch }
+#agents summary { color:#18202e }
+#why-us .section-intro p { margin-top:14px; font-size:16px; line-height:1.65 }
+#why-us,#agents,#contact { padding-block:clamp(54px,6vw,88px) }
+html[lang="zh-Hans"] main .section-title { line-height:1.24; letter-spacing:0 }
+html[lang="zh-Hans"] main .section-label { font-size:14px; letter-spacing:.1em }
+@media(max-width:600px) {
+  main .section-title { font-size:clamp(27px,8.2vw,32px) }
+  #agents .section-title { margin-bottom:26px }
+  #why-us .grid { margin-top:26px }
+  #contact .section-title + p { margin-top:14px }
 }
