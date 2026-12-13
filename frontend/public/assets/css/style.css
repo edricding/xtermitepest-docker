@@ -8,7 +8,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url(montserrat-0.woff2) format('woff2');
+  src: url(../fonts/montserrat/montserrat-0.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -21,7 +21,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url(montserrat-0.woff2) format('woff2');
+  src: url(../fonts/montserrat/montserrat-0.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -34,7 +34,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url(montserrat-0.woff2) format('woff2');
+  src: url(../fonts/montserrat/montserrat-0.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -47,7 +47,7 @@
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url(montserrat-0.woff2) format('woff2');
+  src: url(../fonts/montserrat/montserrat-0.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -696,10 +696,10 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
 #why-us article:is(:first-child,:last-child) { grid-column:span 7 }
 #why-us article:is(:first-child,:last-child)::before {
   content:""; position:absolute; inset:0; z-index:-1; opacity:.22;
-  background:url(wave.svg) right top / 55% auto no-repeat;
+  background:url(../images/patterns/wave.svg) right top / 55% auto no-repeat;
   mask-image:radial-gradient(ellipse 55% 78% at right top,black 25%,transparent);
 }
-#why-us article:last-child::before { background-image:url(rings.svg) }
+#why-us article:last-child::before { background-image:url(../images/patterns/rings.svg) }
 #why-us article span {
   padding:8px 20px; background:#f0a23c; color:#18202e;
   font-size:14px; font-weight:600; border-radius:30px;
@@ -774,7 +774,7 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
 
 /* Source Han Sans CN variable subset, see han-license.txt */
 @font-face {
-  font-family:"XT Han CN"; src:url(han-cn.woff2) format("woff2");
+  font-family:"XT Han CN"; src:url(../fonts/source-han-sans/han-cn.woff2) format("woff2");
   font-weight:250 900; font-display:swap;
 }
 html[lang="zh-Hans"] body, html[lang="zh-Hans"] .font-body {
@@ -887,11 +887,11 @@ footer.bg-navy-deep { border-top:1px solid #ffffff1a }
   .wechat-row p { font-size:13px }
 }
 @font-face {
-  font-family:"Sarasa UI SC"; src:url(sarasa-regular.woff2) format("woff2");
+  font-family:"Sarasa UI SC"; src:url(../fonts/sarasa/sarasa-regular.woff2) format("woff2");
   font-weight:400; font-display:swap;
 }
 @font-face {
-  font-family:"Sarasa UI SC"; src:url(sarasa-semibold.woff2) format("woff2");
+  font-family:"Sarasa UI SC"; src:url(../fonts/sarasa/sarasa-semibold.woff2) format("woff2");
   font-weight:600; font-display:swap;
 }
 html[lang="zh-Hans"] :is(body,.font-body) {

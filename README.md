@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/favicon.svg" alt="X Termite &amp; Pest Control" width="88">
+  <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88">
 </p>
 
 # X Termite & Pest Control
@@ -25,11 +25,16 @@ Open the [English homepage](http://127.0.0.1:8080/) or the [Simplified Chinese h
 
 | File | Purpose |
 | --- | --- |
-| [public/index.html](public/index.html) | English content and contact links |
-| [public/zh.html](public/zh.html) | Simplified Chinese content and contact links |
-| [public/style.css](public/style.css) | Shared layout, typography and responsive styles |
-| [public/language.js](public/language.js) | Language switching and section navigation |
-| [brand/](brand/) | Editable Illustrator and SVG logo files |
-| [Dockerfile](Dockerfile) | Copies the contents of `public/` into the Nginx image |
+| [frontend/public/index.html](frontend/public/index.html) | English content and contact links |
+| [frontend/public/zh.html](frontend/public/zh.html) | Simplified Chinese content and contact links |
+| [frontend/public/assets/css/style.css](frontend/public/assets/css/style.css) | Shared layout, typography and responsive styles |
+| [frontend/public/assets/js/language.js](frontend/public/assets/js/language.js) | Language switching and section navigation |
+| [design/brand/](design/brand/) | Editable Illustrator and SVG logo files |
+| [frontend/public/assets/](frontend/public/assets/) | Styles, scripts, fonts and licences, images, icons and animations |
+| [frontend/public/data/](frontend/public/data/) | Schedule settings. Disable demo mode and supply real slots before launch |
+| [backend/](backend/) | Planned backend. Login currently validates locally only |
+| [server/nginx/](server/nginx/) | Nginx site configuration |
+| [design/exports/](design/exports/) | Brand exports excluded from deployment |
+| [Dockerfile](Dockerfile) | Copies the contents of `frontend/public/` into the Nginx image |
 
 Keep section IDs in sync across both pages. The Chinese fonts are subsetted, so check that any new characters display correctly. Rebuild the image and restart the container to preview changes.

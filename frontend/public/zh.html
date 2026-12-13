@@ -11,28 +11,28 @@
 <meta content="website" property="og:type"/>
 <meta content="X Termite &amp; Pest Control" property="og:image:alt"/>
 <meta content="summary_large_image" name="twitter:card"/>
-<link href="style.css" rel="stylesheet"/>
+<link href="assets/css/style.css" rel="stylesheet"/>
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"/>
-<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any"/>
-<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
-<link href="index.html" hreflang="en-AU" rel="alternate"/><link href="zh.html" hreflang="zh-Hans" rel="alternate"/><link rel="preload" href="han-cn.woff2" as="font" type="font/woff2" crossorigin/><link rel="preload" href="sarasa-regular.woff2" as="font" type="font/woff2" crossorigin/><link rel="stylesheet" href="calendar.css"/>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" sizes="any"/>
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"/>
+<link href="index.html" hreflang="en-AU" rel="alternate"/><link href="zh.html" hreflang="zh-Hans" rel="alternate"/><link rel="preload" href="assets/fonts/source-han-sans/han-cn.woff2" as="font" type="font/woff2" crossorigin/><link rel="preload" href="assets/fonts/sarasa/sarasa-regular.woff2" as="font" type="font/woff2" crossorigin/><link rel="stylesheet" href="assets/css/calendar.css"/>
 </head>
 <body>
 <script>
 if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
     (!document.referrer || new URL(document.referrer).origin !== location.origin ||
      performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
-  document.body.insertAdjacentHTML('afterbegin', '<div id="xt-intro" aria-hidden="true"><img src="intro-van.svg" fetchpriority="high" alt=""></div>');
+  document.body.insertAdjacentHTML('afterbegin', '<div id="xt-intro" aria-hidden="true"><img src="assets/animations/intro-van.svg" fetchpriority="high" alt=""></div>');
 }
 </script>
-<script async src="intro.js"></script>
+<script async src="assets/js/intro.js"></script>
 <div id="root">
 <div class="min-h-screen bg-white font-body text-navy">
 <header class="sticky top-0 z-50 bg-navy text-white shadow-sm">
 <div class="mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
 <div class="flex h-16 items-center justify-between gap-4">
 <a class="flex items-center gap-3" href="#top">
-<img alt="X Termite &amp; Pest Control 标志" class="h-10 w-10 rounded" height="40" src="logo-light.svg" width="40"/>
+<img alt="X Termite &amp; Pest Control 标志" class="h-10 w-10 rounded" height="40" src="assets/images/brand/logo-light.svg" width="40"/>
 <span class="flex flex-col leading-none">
 <span class="text-lg font-extrabold italic tracking-tight">
           TERMITE
@@ -84,7 +84,7 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
 </ul>
 </div>
 <div class="order-1 flex justify-center md:order-2 md:justify-end">
-<img alt="X Termite &amp; Pest Control 标志" class="w-full max-w-[380px]" height="380" src="logo-light.svg" width="380"/>
+<img alt="X Termite &amp; Pest Control 标志" class="w-full max-w-[380px]" height="380" src="assets/images/brand/logo-light.svg" width="380"/>
 </div>
 </div>
 </div>
@@ -100,7 +100,7 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
 
 </div>
 <div class="service-list"><article>
-<img alt="" height="136" src="inspect.svg" width="220"/>
+<img alt="" height="136" src="assets/images/illustrations/inspect.svg" width="220"/>
 <h3>白蚁检查</h3>
 <p>我们会检查房屋、地板下方、屋顶夹层和庭院，查找白蚁等木材害虫，并按澳大利亚标准 AS 4349.3 出具书面报告。</p>
 <ul>
@@ -112,7 +112,7 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
 每项发现均附现场照片</li>
 </ul>
 </article><article>
-<img alt="" height="136" src="monitor.svg" width="220"/>
+<img alt="" height="136" src="assets/images/illustrations/monitor.svg" width="220"/>
 <h3>白蚁诱杀与监测</h3>
 <p>我们会在房屋周围安装白蚁诱饵站，定期上门检查，跟踪白蚁活动并诱杀蚁群。</p>
 <ul>
@@ -124,7 +124,7 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
 现场勘查后报价</li>
 </ul>
 </article><article>
-<img alt="" height="136" src="treat.svg" width="220"/>
+<img alt="" height="136" src="assets/images/illustrations/treat.svg" width="220"/>
 <h3>常见虫害防治</h3>
 <p>我们会根据虫害出现的位置，处理室内、房屋外围和屋顶夹层的虫害。</p>
 <ul>
@@ -170,8 +170,8 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
     </div>
   </div>
 </section>
-<script defer src="schedule.js"></script>
-<script defer src="calendar.js"></script>
+<script defer src="data/schedule.js"></script>
+<script defer src="assets/js/calendar.js"></script>
 <section aria-labelledby="why-us-heading" class="bg-cream py-16 md:py-24" id="why-us">
 <div class="mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
 <div class="section-intro">
@@ -215,7 +215,7 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
   </summary>
   <div class="business-body">
     <p>我们可安排年度白蚁检查、退租除虫和灭蚤，也可上门处理租客反映的虫害。欢迎索取中介服务价目表。</p>
-    <figure><a class="business-photo" href="https://commons.wikimedia.org/wiki/File:Weatherboard_house_in_Lockleys,_South_Australia.jpg" title="Lockleys · pjf3984 · CC BY-SA 2.0 · 裁切、黑白与网格处理" aria-label="Lockleys · pjf3984 · CC BY-SA 2.0 · 裁切、黑白与网格处理"><img src="house.jpg" style="object-position:center top" loading="lazy" alt=""/></a></figure>
+    <figure><a class="business-photo" href="https://commons.wikimedia.org/wiki/File:Weatherboard_house_in_Lockleys,_South_Australia.jpg" title="Lockleys · pjf3984 · CC BY-SA 2.0 · 裁切、黑白与网格处理" aria-label="Lockleys · pjf3984 · CC BY-SA 2.0 · 裁切、黑白与网格处理"><img src="assets/images/photos/house.jpg" style="object-position:center top" loading="lazy" alt=""/></a></figure>
   </div>
 </details>
 <details name="business-services">
@@ -226,7 +226,7 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
   </summary>
   <div class="business-body">
     <p>我们为办公室、商店、咖啡馆和餐厅提供单次除虫、季度虫害防治和每月灭鼠服务。每次上门后都会提供书面报告。</p>
-    <div class="business-photo"><img src="mall.jpg" loading="lazy" alt=""/></div>
+    <div class="business-photo"><img src="assets/images/photos/mall.jpg" loading="lazy" alt=""/></div>
   </div>
 </details>
 </div>
@@ -253,11 +253,11 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
     <p class="contact-area">服务范围覆盖阿德莱德都会区的住宅和商业场所。</p>
   </div>
   <div class="contact-visual">
-    <img src="contact.svg" width="500" height="232" alt=""/>
+    <img src="assets/images/illustrations/contact.svg" width="500" height="232" alt=""/>
     <div class="wechat-row">
-      <div class="wechat-code"><img src="wechat-code.png" width="135" height="135" alt="微信二维码"/></div>
+      <div class="wechat-code"><img src="assets/images/wechat-code.png" width="135" height="135" alt="微信二维码"/></div>
       <div><h3>加微信咨询</h3><p>扫码预约上门或咨询报价。</p>
-      <a download="X-Termite-WeChat.png" href="wechat-code.png">保存二维码<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a></div>
+      <a download="X-Termite-WeChat.png" href="assets/images/wechat-code.png">保存二维码<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a></div>
     </div>
   </div>
 </div>
@@ -273,5 +273,5 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
 </footer>
 </div>
 </div>
-<script defer="" src="language.js"></script></body>
+<script defer="" src="assets/js/language.js"></script></body>
 </html>

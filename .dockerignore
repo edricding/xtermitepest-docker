@@ -1,0 +1,7 @@
+**
+!frontend/
+!frontend/public/
+!frontend/public/**
+!server/
+!server/nginx/
+!server/nginx/default.conf
