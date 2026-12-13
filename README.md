@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/X.svg" alt="X Termite &amp; Pest Control" width="88">
+  <img src="public/favicon.svg" alt="X Termite &amp; Pest Control" width="88">
 </p>
 
 # X Termite & Pest Control
