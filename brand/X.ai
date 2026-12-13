@@ -1,0 +1,41 @@
+%!PS-Adobe-3.0 EPSF-3.0
+%%Creator: Adobe Illustrator(TM) 3.0
+%%BoundingBox: 0 0 800 800
+%%DocumentProcessColors: Cyan Magenta Yellow Black
+%%EndComments
+%%BeginProlog
+/m {moveto} bind def
+/l {lineto} bind def
+/f {closepath fill} bind def
+/k {setcmykcolor} bind def
+%%EndProlog
+%%Page: 1 1
+0 .325 .75 .058824 k
+0 793 m
+259 793 l
+381 618 l
+267 454 l
+f
+0 0 0 0 k
+22 27 m
+537 773 l
+742 773 l
+406 340 l
+374 381 l
+319 381 l
+366 320 l
+391 320 l
+162 27 l
+f
+0 .325 .75 .058824 k
+394 418 m
+449 418 l
+488 378 l
+520 418 l
+795 6 l
+622 6 l
+408 275 l
+445 322 l
+f
+%%Trailer
+%%EOF
