@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="form-action 'none'">
+<title>登录 | X Termite &amp; Pest Control</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="login.css">
+<script defer src="login.js"></script>
+</head>
+<body class="login-page">
+<header>
+  <a class="wordmark" href="zh.html"><img src="logo-light.svg" width="43" height="43" alt="X"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
+  <a class="switch" href="login.html" lang="en">English</a>
+</header>
+<aside>
+  <img src="contact.svg" alt="" width="500" height="232">
+  <a href="tel:0433458491">南澳大利亚州阿德莱德 <span>0433 458 491</span></a>
+</aside>
+<main>
+<div class="login-box">
+  <a class="return" href="zh.html">←　返回首页</a>
+  <span class="section-label">客户中心</span>
+  <h1>欢迎回来</h1>
+  <p>登录您的 X Termite 账户。</p>
+  <form>
+    <label for="email">电子邮箱</label>
+    <input type="email" id="email" autocomplete="username" placeholder="name@example.com" required>
+    <label for="password">密码</label>
+    <div class="password">
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="button" aria-controls="password" aria-label="显示密码" data-hide="隐藏密码">
+       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+      </button>
+    </div>
+    <button type="submit" disabled>登录 <span>→</span></button>
+    <p role="status">当前为界面预览，暂未接入登录服务。</p>
+  </form>
+  <div class="support">需要帮助？ <a href="zh.html#contact">联系我们</a></div>
+</div>
+</main>
+</body></html>

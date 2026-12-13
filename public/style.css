@@ -658,9 +658,9 @@ header a[href^="tel"] { white-space: nowrap }
 .actions, .actions > * { display:flex; align-items:center; justify-content:center }
 .actions { gap:12px; flex-shrink:0 }
 .language { gap:6px; font-size:14px; font-weight:600; min-height:44px; padding:0 5px }
-.language svg, .actions button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round }
+.language svg, .actions .account svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round }
 .language:hover { color:#f0a23c }
-.actions button { width:34px; height:34px; border:1px solid #ffffff40; border-radius:50%; color:#d4d9df; background:#ffffff08; cursor:default }
+.actions .account { width:34px; height:34px; border:1px solid #ffffff40; border-radius:50%; color:#d4d9df; background:#ffffff08; cursor:pointer }
 html[lang="zh-Hans"] body { font-family:Montserrat,"PingFang SC","Microsoft YaHei",sans-serif }
 html[lang="zh-Hans"] main :is(h1,h2,h3,p) { letter-spacing:normal; line-height:1.7 }
 html[lang="zh-Hans"] main :is(h1,h2,h3) { line-height:1.32; text-wrap:balance }
@@ -917,3 +917,6 @@ html[lang="zh-Hans"] :is(.section-intro p, article p) { text-wrap:balance }
 @keyframes xt-fallback { to { opacity:0; visibility:hidden } }
 @keyframes xt-out { from { opacity:1 } to { opacity:0; visibility:hidden } }
 @media (prefers-reduced-motion:reduce), print { #xt-intro { display:none } }
+
+.actions .account { display:grid; place-items:center }
+.actions .account:hover { color:#f0a23c; border-color:currentColor }

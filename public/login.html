@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="form-action 'none'">
+<title>Log in | X Termite &amp; Pest Control</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="login.css">
+<script defer src="login.js"></script>
+</head>
+<body class="login-page">
+<header>
+  <a class="wordmark" href="index.html"><img src="logo-light.svg" width="43" height="43" alt="X"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
+  <a class="switch" href="login-zh.html" lang="zh-Hans">中文</a>
+</header>
+<aside>
+  <img src="contact.svg" alt="" width="500" height="232">
+  <a href="tel:0433458491">Adelaide, South Australia <span>0433 458 491</span></a>
+</aside>
+<main>
+<div class="login-box">
+  <a class="return" href="index.html">←　Back to home</a>
+  <span class="section-label">Customer portal</span>
+  <h1>Welcome back</h1>
+  <p>Log in to your X Termite account.</p>
+  <form>
+    <label for="email">Email address</label>
+    <input type="email" id="email" autocomplete="username" placeholder="name@example.com" required>
+    <label for="password">Password</label>
+    <div class="password">
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="button" aria-controls="password" aria-label="Show password" data-hide="Hide password">
+       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+      </button>
+    </div>
+    <button type="submit" disabled>Log in <span>→</span></button>
+    <p role="status">Preview only. Login is not connected yet.</p>
+  </form>
+  <div class="support">Need help? <a href="index.html#contact">Contact us</a></div>
+</div>
+</main>
+</body></html>
