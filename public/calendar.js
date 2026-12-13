@@ -14,12 +14,18 @@
     {...options,timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
   const labels = {open:tr('Available','可预约'), full:tr('Unavailable','不可预约'), unknown:tr('Unconfirmed','待确认')};
   const periods = [tr('Morning','上午'),tr('Afternoon','下午')];
+  const note = document.createElement('p');
+  note.className = 'sample-note';
+  note.textContent = tr(
+    'Availability updates may be delayed. Contact us to confirm current openings or request an extra appointment for urgent treatment.',
+    '排期更新可能有延迟。请联系我们确认最新空档，或申请额外的加急上门时段。'
+  );
+  get('.month-panel').prepend(note);
   if (window.demoSchedule) {
-    const note = document.createElement('p');
-    note.className = 'sample-note';
-    note.textContent = tr('Sample schedule only. Contact us for actual availability.',
-      '以下为模拟排期，实际可预约时间请联系我们确认。');
-    get('.month-panel').prepend(note);
+    const badge = document.createElement('span');
+    badge.className = 'demo-label';
+    badge.textContent = tr('Sample schedule', '模拟排期');
+    get('.calendar-copy .section-label').append(badge);
   }
   function sample(day) {
     const date = new Date(day+'T00:00:00Z');
