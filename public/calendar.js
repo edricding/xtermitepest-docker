@@ -14,8 +14,22 @@
     {...options,timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
   const labels = {open:tr('Available','可预约'), full:tr('Unavailable','不可预约'), unknown:tr('Unconfirmed','待确认')};
   const periods = [tr('Morning','上午'),tr('Afternoon','下午')];
+  if (window.demoSchedule) {
+    const note = document.createElement('p');
+    note.className = 'sample-note';
+    note.textContent = tr('Sample schedule only. Contact us for actual availability.',
+      '以下为模拟排期，实际可预约时间请联系我们确认。');
+    get('.month-panel').prepend(note);
+  }
+  function sample(day) {
+    const date = new Date(day+'T00:00:00Z');
+    const index = date.getTime()/86400000;
+    if (date.getUTCDay() === 0) return {am:false,pm:false};
+    return {am:index%9===0 ? null : index%3!==0,
+            pm:index%7===3 ? null : index%4<2};
+  }
   const states = day => ['am','pm'].map(slot => {
-    const value = window.visitSchedule?.[day]?.[slot];
+    const value = window.demoSchedule ? sample(day)[slot] : window.visitSchedule?.[day]?.[slot];
     return value === true ? 'open' : value === false ? 'full' : 'unknown';
   });
   const grid = get('.month-days');

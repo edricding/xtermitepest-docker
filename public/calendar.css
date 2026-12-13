@@ -25,7 +25,6 @@
 }
 #availability .month-days button:disabled { color:#aeb3bb; cursor:default; padding-bottom:11px }
 #availability [aria-current=date] { border-color:#ee9d30; background:#fff5e2 }
-#availability [aria-current=date]::after { content:""; width:6px; height:6px; background:#ee9d30; border-radius:50%; position:absolute; right:12%; top:12% }
 #availability button[aria-pressed=true] { background:#18202e; color:white }
 .month-days span { display:flex; gap:4px }
 #availability i { width:7px; height:7px; border-radius:50%; display:inline-block; flex-shrink:0 }
@@ -82,3 +81,5 @@
  .cal-key span { gap:4px }
  .cal-hint { font-size:12px }
 }
+
+#availability .sample-note { margin:0 0 14px; padding:8px 12px; text-align:center; font-size:13px; line-height:1.5; color:#704514; background:#fff4df; border-radius:10px }
