@@ -131,18 +131,28 @@ guard: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" fill="none
 
 .scan{animation:search 6s ease-in-out infinite}
 @keyframes search{
-0%,100%{transform:translate(184px,232px) scale(.78)}
-19%{transform:translate(230px,152px) scale(.83)}
-38%,59%{transform:translate(364px,232px);opacity:1}
-64%,89%{transform:translate(382px,219px) scale(.65);opacity:0}
-90%{transform:translate(150px,240px) scale(.65);opacity:0}}
+  0%,100%{transform:translate(184px,232px) scale(.78)}
+  18%{transform:translate(230px,152px) scale(.83)}
+  37%,84%{transform:translate(364px,232px)}
+}
 .hidden-bug{animation:detect 6s ease-in-out infinite}
-@keyframes detect{0%,31%,68%,100%{opacity:0;transform:scale(.4)}39%,60%{opacity:1;transform:scale(1)}48%{transform:rotate(15deg)}}
-.fort{transform-origin:280px 200px;animation:protect 6s ease-in-out infinite}
-@keyframes protect{0%,57%,98%,100%{opacity:0;transform:scale(.8)}69%,87%{opacity:1;transform:scale(1)}}
-.mark{stroke-dasharray:1;animation:mark 6s infinite}
-@keyframes mark{0%,68%{stroke-dashoffset:1}78%,100%{stroke-dashoffset:0}}
-
+@keyframes detect{
+  0%,31%,61%,100%{opacity:0;transform:scale(.5)}
+  38%,55%{opacity:1;transform:scale(1)}
+  46%{transform:rotate(12deg)}
+}
+.rays{animation:signal 6s ease-out infinite}
+@keyframes signal{
+  0%,39%,57%,100%{opacity:0;transform:scale(.84)}
+  44%,51%{opacity:1;transform:scale(1)}
+}
+.safe{animation:protect 6s ease-in-out infinite}
+@keyframes protect{
+  0%,58%,91%,100%{opacity:0;transform:scale(.5)}
+  67%,84%{opacity:1;transform:scale(1)}
+}
+.tick{stroke-dasharray:1;animation:check 6s ease-in-out infinite}
+@keyframes check{0%,66%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.login-scene *{animation-play-state:paused!important}}
 </style>
 <g transform="translate(72 128) scale(0.7)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(115 73) scale(0.45)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(485 188) scale(0.6)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(372 43) scale(0.6)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(293 69) scale(0.38)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(470 97) scale(1)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(61 246) scale(0.48)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g><g transform="translate(415 294) scale(0.7)"><path fill="#fff0cd" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" opacity=".8"/></g>
@@ -168,13 +178,17 @@ guard: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" fill="none
 <g class="hidden-bug"><circle r="51" fill="#fff0d6"/>
 <g stroke="#182537" stroke-width="4" transform="rotate(-28)"><path d="M-10-5l-15-10v-9m35 19 15-10v-9M-10 4h-20m40 0h20m-20 9 14 9v9m-34-18-14 9v9m17-51-6-12m20 12 6-12"/>
 <circle cy="-16" r="10" fill="#faae3a"/><rect x="-14" y="-8" width="28" height="36" rx="14" fill="#ffb641"/><path d="M-14 4h28M-12 15h24"/></g></g>
-<path d="M-41-16q6-16 22-23" stroke="white" stroke-width="6"/>
+<g class="rays" stroke="#ffb643" stroke-width="5">
+  <path d="M55-49l14-13M68-28l20-8M74-5l15-1"/>
 </g>
-<g class="fort">
-<path d="M280 32Q347 74 453 83V171Q449 300 280 367Q111 300 107 171V83Q213 74 280 32Z" fill="#77e6c5" fill-opacity=".15" stroke="#ffe2a0" stroke-width="6"/>
-<path d="M280 43Q350 85 441 94V171Q437 293 280 354Q123 293 119 171V94Q210 85 280 43Z" stroke="#fff" stroke-width="2" opacity=".8"/>
-<circle cx="280" cy="288" r="47" fill="#18293b" stroke="#ffbc4b" stroke-width="6"/>
-<path class="mark" d="M258 288l15 15 31-34" stroke="#fff" stroke-width="9" pathLength="1"/>
+<g class="safe" stroke="#182537" stroke-width="3.5">
+  <circle r="51" stroke="none" fill="#fff0d6"/>
+  <g transform="scale(1.18)">
+    <path fill="#ffb444" d="M0-29L25-20V-4Q25 16 0 30Q-25 16-25-4V-20Z"/>
+    <path class="tick" pathLength="1" d="M-12-2L-3 7 13-10" stroke-width="5"/>
+  </g>
+</g>
+<path d="M-41-16q6-16 22-23" stroke="white" stroke-width="6"/>
 </g>
 </svg>`
 };
