@@ -1,29 +1,22 @@
-/* Play once per tab. The page remains usable if this script never runs. */
 (() => {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  if (reduced.matches || location.hash || document.hidden || performance.now() > 1400) return;
-  const preview = /^(van|spray)$/.test(new URLSearchParams(location.search).get("loading"));
-  if (!preview) try {
-    if (sessionStorage.getItem('xt-intro')) return;
-    sessionStorage.setItem('xt-intro','1');
-  } catch {}
-  const stage = document.createElement('div');
-  stage.id = 'xt-intro';
-  stage.setAttribute('aria-hidden','true');
-  const variant = new URLSearchParams(location.search).get('loading');
-  const image = new Image();
-  image.alt = '';
-  image.src = variant === 'van' ? 'intro-van.svg' : 'intro-spray.svg';
-  image.onerror = finish;
-  stage.append(image);
-  document.body.append(stage);
+  const stage = document.getElementById('xt-intro');
+  if (!stage) return;
+  const van = stage.querySelector('img');
+  const events = ['keydown', 'pointerdown', 'wheel', 'pagehide'];
   function finish() {
     stage.remove();
-    removeEventListener('keydown',finish);
-    removeEventListener('pointerdown',finish);
-    removeEventListener('wheel',finish);
-    removeEventListener('pagehide',finish);
+    for (const event of events) window.removeEventListener(event, finish);
   }
-  for(const event of ['keydown','pointerdown','wheel','pagehide']) addEventListener(event,finish,{once:true,passive:true});
-  setTimeout(finish,1850);
+  function fade() {
+    if (!stage.isConnected || stage.classList.contains('leaving')) return;
+    stage.classList.add('leaving');
+    setTimeout(finish, 450);
+  }
+  for (const event of events) window.addEventListener(event, finish, {once:true, passive:true});
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const ready = document.readyState === 'complete'
+    ? Promise.resolve()
+    : new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+  const driving = van.decode().then(() => delay(1450));
+  Promise.race([Promise.all([ready, driving]), delay(4000)]).then(fade, finish);
 })();

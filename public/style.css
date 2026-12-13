@@ -909,9 +909,11 @@ html[lang="zh-Hans"] :is(.section-intro p, article p) { text-wrap:balance }
 /* Branded opening sequence */
 #xt-intro {
   position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
-  background:#fcfbf8; animation:xt-out .34s 1.44s both;
+  background:#fcfbf8; animation:xt-fallback .4s 4s forwards;
 }
+#xt-intro.leaving { animation:xt-out .4s ease-out forwards; pointer-events:none }
 #xt-intro img { width:min(88vw,500px,130vh); height:auto; animation:xt-in .25s ease-out both }
 @keyframes xt-in { from { opacity:0; transform:translateY(8px) } }
+@keyframes xt-fallback { to { opacity:0; visibility:hidden } }
 @keyframes xt-out { from { opacity:1 } to { opacity:0; visibility:hidden } }
 @media (prefers-reduced-motion:reduce), print { #xt-intro { display:none } }
