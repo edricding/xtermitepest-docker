@@ -616,13 +616,13 @@ html { scroll-padding-top: 76px }
 :focus-visible { outline: 3px solid #efa33e; outline-offset: 4px }
 header { border-bottom: 1px solid #ffffff12 }
 header a[href^="tel"] { white-space: nowrap }
-#top, #contact {
+#top {
   background-image: radial-gradient(ellipse at 80% 48%, #2b3a50 0%, transparent 56%);
 }
 #top img { filter: drop-shadow(0 22px 28px #080f1c42) }
 #top p:not(:first-child), article p { text-wrap: pretty }
 #contact a { overflow-wrap: anywhere }
-#contact a[href="wechat.png"] { display: block }
+
 @media (prefers-reduced-motion:no-preference) {
   html { scroll-behavior: smooth }
   #top a { transition: transform .22s, box-shadow .22s, background-color .22s }
@@ -830,7 +830,7 @@ main .section-title {
   font-size:clamp(32px,3.2vw,43px); line-height:1.13; letter-spacing:-.038em;
   text-wrap:balance;
 }
-#contact :is(.section-label,.section-title) { color:white }
+
 #contact .section-title + p { font-size:16px; line-height:1.65; margin-top:20px }
 #agents .section-title { margin-bottom:40px; max-width:22ch }
 #agents summary { color:#18202e }
@@ -844,3 +844,59 @@ html[lang="zh-Hans"] main .section-label { font-size:14px; letter-spacing:.1em }
   #why-us .grid { margin-top:26px }
   #contact .section-title + p { margin-top:14px }
 }
+
+
+/* Contact */
+#contact { background:#fff8ea; color:#18202e }
+.contact-layout { display:grid; grid-template-columns:1.1fr 1fr; align-items:center; gap:8% }
+.contact-layout > div { min-width:0 }
+#contact .section-title + p { color:#495568; max-width:460px }
+.contact-actions,.contact-actions a,.contact-email,.wechat-row a[download] { display:flex; align-items:center; gap:10px; font-weight:700 }
+.contact-actions { margin:28px 0 14px; flex-wrap:wrap }
+.contact-actions a { padding:14px 20px; border-radius:11px; background:#f0a23c; min-height:52px }
+.contact-actions a + a { background:transparent; border:1px solid #a59c89 }
+.contact-actions a:hover { background:#18202e; color:white }
+.contact-email { width:fit-content; min-height:44px; font-size:17px }
+.contact-email:hover,.wechat-row a[download]:hover { text-decoration:underline }
+.contact-area { margin-top:18px; font-size:14px; color:#536073 }
+.contact-visual > img { width:94%; margin:0 auto 10px }
+.wechat-row { display:flex; align-items:center; gap:16px; padding:10px 18px 10px 10px; border-radius:22px; background:white; border:1px solid #eee2ce }
+.wechat-row > a { flex:none; width:164px }
+.wechat-row img { width:100%; height:auto }
+.wechat-row h3 { font-size:21px; font-weight:700; letter-spacing:-.03em }
+.wechat-row p { color:#495568; font-size:14px; margin:5px 0 }
+.wechat-row a[download] { gap:7px; min-height:40px; font-size:14px; width:fit-content }
+@media(max-width:980px) {
+  .contact-layout { gap:4% }
+  .wechat-row > a { width:123px }
+  .wechat-row { gap:8px }
+  .contact-actions a { padding:12px; font-size:15px }
+}
+@media(max-width:760px) {
+  .contact-layout { grid-template-columns:100%; gap:30px }
+  .contact-visual { width:min(100%,460px); justify-self:center }
+  .contact-actions { margin:22px 0 8px }
+  .contact-area { margin-top:10px }
+  .wechat-row h3 { font-size:18px }
+  .wechat-row { padding:8px }
+}
+@media(max-width:374px) {
+  .contact-actions a { font-size:14px; gap:6px; padding:10px }
+  .wechat-row { gap:3px; padding:6px }
+  .wechat-row h3 { font-size:16px }
+  .wechat-row p { font-size:13px }
+}
+@font-face {
+  font-family:"Smiley Sans"; src:url(smiley.woff2) format("woff2");
+  font-weight:400; font-display:swap;
+}
+html[lang="zh-Hans"] :is(body,.font-body) {
+  font-family:"Smiley Sans","XT Han CN",sans-serif;
+  font-synthesis:none;
+}
+html[lang="zh-Hans"] :is(header,h1,h2,h3,summary,.section-label,.service-intro,.section-intro > span,#top .order-2 > p:first-child) {
+  font-family:"XT Han CN","Microsoft YaHei",sans-serif;
+}
+html[lang="zh-Hans"] main :is(article p,li,.wechat-row p,.contact-area) { font-size:16px; line-height:1.65 }
+html[lang="zh-Hans"] main :is(.section-intro p,#contact .section-title + p,.business-body p) { font-size:18px }
+html[lang="zh-Hans"] #top li { font-size:14px }
