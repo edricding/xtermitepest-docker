@@ -684,8 +684,8 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
 
 
 /* Why choose X Termite */
-:root { --ivory:#fcfbf8; --apricot:#fff8ea }
-#why-us { --surface:var(--apricot); background:var(--surface) }
+:root { --ivory:#fcfbf8; --mist:#e6e9ee }
+#why-us { --surface:var(--mist); background:var(--surface) }
 #why-us .grid { grid-template-columns:repeat(12,minmax(0,1fr)) }
 #why-us article {
   grid-column:span 5; position:relative; isolation:isolate; overflow:hidden;
@@ -845,20 +845,20 @@ html[lang="zh-Hans"] main .section-label { font-size:14px; letter-spacing:.1em }
 
 
 /* Contact */
-#contact { background:var(--apricot); color:#18202e }
+#contact { background:var(--mist); color:#18202e }
 .contact-layout { display:grid; grid-template-columns:1.1fr 1fr; align-items:center; gap:8% }
 .contact-layout > div { min-width:0 }
 #contact .section-title + p { color:#495568; max-width:460px }
 .contact-actions,.contact-actions a,.contact-email,.wechat-row a[download] { display:flex; align-items:center; gap:10px; font-weight:700 }
 .contact-actions { margin:28px 0 14px; flex-wrap:wrap }
 .contact-actions a { padding:14px 20px; border-radius:11px; background:#f0a23c; min-height:52px }
-.contact-actions a + a { background:transparent; border:1px solid #a59c89 }
+.contact-actions a + a { background:transparent; border:1px solid #949fad }
 .contact-actions a:hover { background:#18202e; color:white }
 .contact-email { width:fit-content; min-height:44px; font-size:17px }
 .contact-email:hover,.wechat-row a[download]:hover { text-decoration:underline }
 .contact-area { margin-top:18px; font-size:14px; color:#536073 }
 .contact-visual > img { width:94%; margin:0 auto 10px }
-.wechat-row { display:flex; align-items:center; gap:16px; padding:10px 18px 10px 10px; border-radius:22px; background:white; border:1px solid #eee2ce }
+.wechat-row { display:flex; align-items:center; gap:16px; padding:10px 18px 10px 10px; border-radius:22px; background:white; border:1px solid #d6dce5 }
 .wechat-row > a { flex:none; width:164px }
 .wechat-row img { width:100%; height:auto }
 .wechat-row h3 { font-size:21px; font-weight:700; letter-spacing:-.03em }
@@ -885,16 +885,21 @@ html[lang="zh-Hans"] main .section-label { font-size:14px; letter-spacing:.1em }
   .wechat-row p { font-size:13px }
 }
 @font-face {
-  font-family:"Smiley Sans"; src:url(smiley.woff2) format("woff2");
+  font-family:"Sarasa UI SC"; src:url(sarasa-regular.woff2) format("woff2");
   font-weight:400; font-display:swap;
 }
+@font-face {
+  font-family:"Sarasa UI SC"; src:url(sarasa-semibold.woff2) format("woff2");
+  font-weight:600; font-display:swap;
+}
 html[lang="zh-Hans"] :is(body,.font-body) {
-  font-family:"Smiley Sans","XT Han CN",sans-serif;
+  font-family:"Sarasa UI SC","XT Han CN",sans-serif;
   font-synthesis:none;
 }
 html[lang="zh-Hans"] :is(header,h1,h2,h3,summary,.section-label,.service-intro,.section-intro > span,#top .order-2 > p:first-child) {
   font-family:"XT Han CN","Microsoft YaHei",sans-serif;
 }
 html[lang="zh-Hans"] main :is(article p,li,.wechat-row p,.contact-area) { font-size:16px; line-height:1.65 }
-html[lang="zh-Hans"] main :is(.section-intro p,#contact .section-title + p,.business-body p) { font-size:18px }
+html[lang="zh-Hans"] main :is(.section-intro p,#contact .section-title + p,.business-body p) { font-size:17px; line-height:1.75 }
 html[lang="zh-Hans"] #top li { font-size:14px }
+html[lang="zh-Hans"] :is(.section-intro p, article p, .contact-area) { text-wrap:balance }
