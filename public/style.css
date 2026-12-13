@@ -909,9 +909,28 @@ html[lang="zh-Hans"] :is(.section-intro p, article p) { text-wrap:balance }
 /* Branded opening sequence */
 #xt-intro {
   position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
-  background:radial-gradient(ellipse at center,#27384e,#10151f 75%);
-  pointer-events:none; animation:xt-fallback 2.5s forwards;
+  background:#fcfbf8; animation:xt-out .34s 1.44s both;
 }
-#xt-intro svg { width:min(96vw,600px,135vh); height:auto }
-@keyframes xt-fallback { 99% { visibility:visible } 100% { visibility:hidden } }
+#xt-intro svg { width:min(82vw,420px,125vh); height:auto; animation:xt-in .3s ease-out both }
+#xt-pump { transform-origin:95px 31px; animation:xt-pump .43s .18s 2 }
+#xt-wand { transform-origin:145px 70px; animation:xt-aim 1.38s ease-in-out both }
+#xt-mist circle { animation:xt-spray .4s linear 2 both }
+.xt-run { transform-origin:0 0; animation:xt-run .58s .7s ease-in both }
+.xt-small { animation-delay:.83s; }
+@keyframes xt-in { from { opacity:0; transform:translateY(10px) } }
+@keyframes xt-out { from { opacity:1 } to { opacity:0; visibility:hidden } }
+@keyframes xt-pump { 45%,60% { transform:scaleY(.25) } }
+@keyframes xt-aim { 0%,100% { transform:rotate(12deg) } 30% { transform:rotate(-6deg) } 75% { transform:rotate(4deg) } }
+@keyframes xt-spray {
+  0% { opacity:0 }
+  12%,65% { opacity:1 }
+  100% { opacity:0; transform:translate(var(--dx),var(--dy)) }
+}
+@keyframes xt-run {
+  0% { transform:none }
+  20% { transform:translate(-3px,-6px) rotate(-14deg) }
+  40% { transform:translate(10px,0) }
+  68% { opacity:1; transform:translate(30px,-3px) }
+  100% { opacity:0; transform:translate(60px,0) scale(.2) }
+}
 @media (prefers-reduced-motion:reduce), print { #xt-intro { display:none } }
