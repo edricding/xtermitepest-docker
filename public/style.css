@@ -685,3 +685,50 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
   header .h-16 > a span:last-child { letter-spacing:.08em }
 }
 
+
+/* Why choose X Termite */
+#why-us { --surface:#e6e9ee; background:var(--surface) }
+#why-us .grid { grid-template-columns:repeat(12,minmax(0,1fr)) }
+#why-us article {
+  grid-column:span 5; position:relative; isolation:isolate; overflow:hidden;
+  display:flex; flex-direction:column; align-items:flex-start;
+  min-height:305px; padding:28px; border-radius:26px;
+  background:white; box-shadow:none;
+}
+#why-us article:is(:first-child,:last-child) { grid-column:span 7 }
+#why-us article:is(:first-child,:last-child)::before {
+  content:""; position:absolute; inset:0; z-index:-1; opacity:.22;
+  background:url(wave.svg) right top / 55% auto no-repeat;
+  mask-image:radial-gradient(ellipse 55% 78% at right top,black 25%,transparent);
+}
+#why-us article:last-child::before { background-image:url(rings.svg) }
+#why-us article span {
+  padding:8px 20px; background:#f0a23c; color:#18202e;
+  font-size:14px; font-weight:600; border-radius:30px;
+}
+#why-us article h3 { font-size:clamp(21px,2vw,27px); line-height:1.24; letter-spacing:-.025em; margin:14px 0 36px }
+#why-us article p { margin:auto 48px 0 0; font-size:15px; line-height:1.55; color:#303b4c }
+#why-us article::after {
+  content:""; position:absolute; bottom:0; right:0; width:72px; height:72px;
+  background:var(--surface); border-radius:24px 0 0;
+}
+#why-us article a {
+  position:absolute; right:0; bottom:0; z-index:1; display:grid; place-items:center;
+  width:56px; height:56px; color:#f0a23c; background:#18202e; border-radius:50%;
+}
+#why-us article a::before,#why-us article a::after {
+  content:""; position:absolute; width:24px; height:24px; border-radius:0 0 24px;
+  box-shadow:8px 8px 0 7px var(--surface); pointer-events:none;
+}
+#why-us article a::before { right:72px; bottom:0 }
+#why-us article a::after { right:0; bottom:72px }
+#why-us article a:is(:hover,:focus-visible) { color:#18202e; background:#f0a23c; outline-offset:-5px; outline-color:#18202e }
+@media(max-width:940px) {
+  #why-us .grid { gap:16px }
+  #why-us .grid article:nth-child(n) { grid-column:span 6; padding:22px }
+  #why-us article p { margin-right:54px; font-size:14px }
+}
+@media(max-width:700px) {
+  #why-us .grid article:nth-child(n) { grid-column:span 12; min-height:235px }
+  #why-us article h3 { margin-bottom:26px }
+}
