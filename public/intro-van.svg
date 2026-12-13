@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 248" fill="none" stroke="#19283b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+<style>
+.street{animation:drive 2.4s linear infinite}
+@keyframes drive{to{transform:translateX(-330px)}}
+.tire{animation:spin .53s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cab{animation:bounce .56s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.road{stroke-dasharray:26 20 8 36;animation:dash .37s linear infinite}
+@keyframes dash{to{stroke-dashoffset:90}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<defs>
+<clipPath id="town"><rect x="27" y="10" width="346" height="191" rx="48"/></clipPath>
+<g id="homes" stroke="#a2aeb5" stroke-width="2.4">
+<path d="M8 198v-85l52-45 52 45v85m-112-81 60-52 60 52m-84 33v-31h17v31zm34-31h16v31H70zM215 198V97l47-36 53 36v101M207 102l55-44 63 44m-44-30V55h13v27" fill="#fffaf1"/>
+<path d="M158 190V90m0 56-20-19m20-14 17-17"/>
+<path d="M158 94q-17-16 0-49 18 35 0 49m16 4q-4-21 19-29-3 25-19 29m-36 30q-19-2-21-26 23 6 21 26" fill="#ffcf7c"/>
+</g>
+<g id="wheel">
+<circle r="23" fill="#19283b"/><circle r="14" fill="white"/>
+<g class="tire" stroke-width="3"><path d="M0-11v5M0 6v5M6 0h5M-11 0h5"/><circle r="2" fill="#19283b"/></g>
+</g>
+</defs>
+<circle cx="200" cy="128" r="107" fill="#ffedcf" stroke="none"/>
+<g clip-path="url(#town)"><g class="street"><use href="#homes"/><use href="#homes" x="330"/><use href="#homes" x="660"/></g></g>
+<path d="M26 201h348" stroke-width="2.6"/>
+<path class="road" d="M60 215h285" stroke="#99a5b1" stroke-width="2.4"/>
+<g class="cab">
+<path d="M108 93V82h93v11m-114-11h137" stroke-width="5"/>
+<path d="M82 176v-69q0-14 15-14h133q14 0 23 11l34 37 22 6q12 3 12 16v17H82Z" fill="white"/>
+<path d="M84 155h234v18H84z" fill="#ffad38" stroke="none"/>
+<path d="M84 169h235v9H84z" fill="#19283b"/>
+<path d="M228 105h9q5 0 9 5l27 31h-45Z" fill="#bed7e3"/>
+<path d="M236 134l11-13m-6 15 10-11" stroke="white"/>
+<path d="M216 94v76m13-21h12M86 113h4v17h-4" stroke-width="2.8"/>
+<rect x="308" y="155" width="13" height="10" rx="3" fill="#fff6d8"/>
+<path d="M80 177h246" stroke-width="9"/>
+<path d="M102 178a29 29 0 0 1 58 0m83 0a29 29 0 0 1 58 0" fill="#fff"/>
+<g transform="translate(101 106) scale(.049)" stroke="none"><polygon fill="#F0A23C" points="0,0 200,0 388,250.66667 288,384 "/><polygon fill="#18202E" points="315,420 375,420 430,493.33331 430,493.33331 800,0 600,0 0,800 200,800 400,533.33337 "/><polygon fill="#F0A23C" points="390,380 450,380 494.5,439.33334 512,416 800,800 600,800 412,549.33331 464.5,479.33334 "/></g>
+<g font-family="Arial,sans-serif" fill="#18202e" font-weight="900" stroke="none">
+<text x="146" y="124" font-size="12.8" letter-spacing="-.4">TERMITE</text>
+<text x="146" y="136" font-size="6.7" letter-spacing=".1">&amp; PEST CONTROL</text></g>
+</g>
+<use href="#wheel" x="131" y="177"/><use href="#wheel" x="272" y="177"/>
+<path d="M47 148h23m-38 11h31m-10 11h17" stroke="#18202e" stroke-width="3"/>
+</svg>
