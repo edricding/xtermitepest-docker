@@ -1,0 +1,96 @@
+@font-face{font-family:Site;src:local("Futura LT Book"),local("FuturaLT-Book"),local("Futura Book BT")}
+@font-face{font-family:Site;font-weight:700;src:local("Futura LT Bold"),local("FuturaLT-Bold"),local("Futura Bold BT")}
+*{box-sizing:border-box}
+:root{--ink:#18202e;--gold:#f0a23c;--paper:#e8eaee}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse 58% 420px at 35% 530px,white,transparent),var(--paper);font:17px/1.5 Site,Futura,"Futura LT","Century Gothic",Arial,sans-serif}
+.wrap{width:min(88%,1180px);margin:auto}
+.row,nav{display:flex;align-items:center;gap:14px}
+a,button{color:inherit;text-decoration:none;transition:.2s}
+button{font:inherit;border:none;background:none;cursor:pointer}
+a:hover,button:hover{opacity:.75}
+.dark,.strip{background:#18202e;color:white}
+.strip{font-size:14px;padding:10px 0}
+.strip a:last-child{margin-left:auto;color:var(--gold)}
+header{padding-top:22px;position:relative;z-index:1}
+.bar{background:white;padding:8px 22px 8px 10px;flex:1;justify-content:space-between;border-radius:15px}
+.logo{gap:9px;font-size:13px;font-weight:bold;line-height:1.12}
+.logo img{background:var(--ink);padding:5px;border-radius:9px}
+nav{gap:3vw;font-size:16px}
+header button{display:none}
+.btn{display:inline-block;padding:15px 26px;border-radius:13px;font-size:15px;font-weight:bold;white-space:nowrap}
+.btn:not(.dark,.line),.local,b,.card small{background:var(--gold);color:var(--ink)}
+.line{border:1px solid;padding:14px 22px}
+header>.btn{padding:18px 30px}
+.hero{padding:clamp(62px,7vw,110px) 0;justify-content:space-between}
+h1,h2,h3{line-height:1.18;letter-spacing:-.043em;margin:0}
+h1{font-size:min(4.06vw,55px)}
+.hero p{max-width:490px;margin:26px 0 40px;font-size:19px}
+.hero>div:first-child{width:56%}
+.tiles{width:41%;aspect-ratio:1;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:6px;font-size:clamp(14px,1.32vw,19px)}
+.tiles>img{width:100%;height:100%;min-height:0;object-fit:cover;filter:grayscale(1);border-radius:55% 0 0 55%}
+.tiles>img+img{border-radius:0 55% 0 0}
+.local,.tiles a{border-radius:14%;display:flex;flex-direction:column;justify-content:center;padding:14%}
+.local strong{font-size:1.6em}
+.tiles a{position:relative;align-items:center;padding:0;gap:10px}
+.tiles a img{width:32%}
+.tiles span{position:absolute;right:0;top:0;background:var(--paper);color:var(--ink);font-size:2em;width:26%;text-align:center;border-bottom-left-radius:50%}
+#about,#services,#faq,footer{padding:85px 0}
+#about,aside{background:repeating-radial-gradient(ellipse at 18% 160%,transparent 0 10px,#ffffff08 11px,transparent 13px),linear-gradient(125deg,#10151f,#27364e)}
+.why{display:grid;grid-template-columns:30% 70%}
+small{display:inline-block;padding:5px 16px;border:1px solid #929baa;border-radius:50px}
+h2{font-size:clamp(34px,3.6vw,50px);margin:18px 0 38px}
+.slider{min-width:0}
+.track{display:flex;gap:16px;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+article{flex:0 0 36%;border:1px solid #ffffff55;background:#ffffff06;padding:26px;border-radius:26px;scroll-snap-align:start}
+b,i{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;font:30px Arial}
+b{margin-bottom:48px}
+h3{font-size:clamp(23px,2vw,30px)}
+article p{color:#dde1ea}
+.controls button{font-size:26px}
+hr{flex:1;border:0;border-top:1px solid #ffffff60}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.card{position:relative;background:radial-gradient(circle at 100% 100%,transparent 65px,white 66px);border-radius:28px;padding:32px}
+.card small{border:none;margin-bottom:15px}
+.card p{margin:46px 40px 0 0}
+i{position:absolute;right:0;bottom:0;background:var(--ink);color:var(--gold);border-radius:50%}
+aside,footer .row{justify-content:space-between}
+aside{margin-top:55px;padding:6%;border-radius:80px 0}
+#faq{background:#fafafa}
+details{padding:24px 0;border-top:1px solid #ccd1da}
+summary{cursor:pointer;font-size:21px;list-style:none}
+summary:after{content:'+';float:right}
+[open] summary:after{content:'−'}
+details p{max-width:640px}
+footer img{border-radius:14px}
+@media(prefers-reduced-motion:no-preference){html,.track{scroll-behavior:smooth}}
+@media(max-width:1000px){article{flex-basis:55%}.tiles{font-size:13px}.hero p{font-size:17px}.btn{padding:14px 15px}}
+@media(max-width:820px){
+.wrap{width:90%}
+.strip a:first-child,nav{display:none}
+header button{display:block;font-size:15px;padding:8px 2px}
+.bar{padding:6px 10px;gap:3px}
+.logo{font-size:10px;gap:5px}
+.logo img{width:35px}
+header.row{gap:6px;padding-top:14px}
+header>.btn{font-size:13px;padding:14px 11px}
+nav.show{position:absolute;top:105%;left:0;right:0;padding:20px;background:white;display:grid;border-radius:14px;box-shadow:0 14px 28px #18202e20}
+nav a{padding:8px}
+.hero,aside,footer .row{flex-direction:column;align-items:start}
+.hero{padding:46px 0;gap:38px}
+.hero>div:first-child{width:100%}
+h1{font-size:clamp(26px,7.9vw,50px)}
+.hero p{margin:18px 0 24px}
+.hero .row{gap:8px}
+.btn{font-size:clamp(12px,3.5vw,15px);padding:14px 12px}
+.tiles{width:min(100%,440px);align-self:center;font-size:clamp(12px,3.6vw,17px)}
+.why,.grid{grid-template-columns:100%;gap:26px}
+article{flex-basis:85%}
+#about,#services,#faq,footer{padding:52px 0}
+h2{margin:14px 0 24px}
+.why br{display:none}
+.why br:after{content:' '}
+.card{padding:24px}
+.card p{margin-top:28px}
+aside{padding:40px;border-radius:44px 0}
+summary{font-size:17px}
+}
