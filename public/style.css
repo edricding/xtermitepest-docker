@@ -611,3 +611,48 @@ a.\[a\&\]\:hover\:bg-destructive\/90:hover { background-color: oklch(var(--destr
 a.\[a\&\]\:hover\:bg-primary\/90:hover { background-color: oklch(var(--primary) / 0.9); }
 a.\[a\&\]\:hover\:bg-secondary\/90:hover { background-color: oklch(var(--secondary) / 0.9); }
 a.\[a\&\]\:hover\:text-accent-foreground:hover { --tw-text-opacity: 1; color: oklch(var(--accent-foreground) / var(--tw-text-opacity, 1)); }
+/* Responsive refinements */
+html { scroll-padding-top: 76px }
+:focus-visible { outline: 3px solid #efa33e; outline-offset: 4px }
+header { border-bottom: 1px solid #ffffff12 }
+header a[href^="tel"] { white-space: nowrap }
+#top, #contact {
+  background-image: radial-gradient(ellipse at 80% 48%, #2b3a50 0%, transparent 56%);
+}
+#top img { filter: drop-shadow(0 22px 28px #080f1c42) }
+#top p:not(:first-child), article p { text-wrap: pretty }
+#services article, #why-us article { box-shadow: 0 8px 28px #18202e09 }
+#services article:first-child { box-shadow: 0 12px 30px #18202e22 }
+#contact a { overflow-wrap: anywhere }
+#contact a[href="wechat.png"] { display: block }
+@media (prefers-reduced-motion:no-preference) {
+  html { scroll-behavior: smooth }
+  #top a, #services article { transition: transform .22s, box-shadow .22s, background-color .22s }
+  @media (hover:hover) {
+    #top a:hover { transform: translateY(-2px) }
+    #services article:hover { transform: translateY(-4px); box-shadow: 0 16px 36px #18202e1c }
+  }
+}
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto } }
+@media (min-width:768px) and (max-width:960px) {
+  header nav { gap: 14px }
+  #top h1 { font-size: 4.75vw }
+}
+@media (max-width:767px) {
+  #top { background-image: radial-gradient(ellipse at 50% 16%, #2a394e, transparent 47%) }
+  #top .grid { padding-block: 32px 44px; gap: 28px }
+  #top img { width: clamp(145px, 48vw, 224px) }
+  #top h1 { font-size: clamp(28px, 8.65vw, 44px) }
+  #top h1 + p { font-size: 16px; line-height: 1.6; margin-top: 18px }
+  #top ul { gap: 6px }
+  #top li { font-size: 12px; padding-inline: 10px }
+  #top .order-2 > p:first-child { font-size: 12px; letter-spacing: .13em }
+  #contact a[href^="mailto"] { font-size: clamp(14px,4.25vw,18px) }
+}
+@media (max-width:374px) {
+  header .h-16 { gap: 4px }
+  header a:first-child { gap: 6px }
+  header img { width: 32px; height: 32px }
+  header a[href^="tel"] { gap: 4px; font-size: 13px }
+  #top li { padding-inline: 7px }
+}
