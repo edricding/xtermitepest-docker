@@ -22,10 +22,7 @@
   );
   get('.month-panel').prepend(note);
   if (window.demoSchedule) {
-    const badge = document.createElement('span');
-    badge.className = 'demo-label';
-    badge.textContent = tr('Sample schedule', '模拟排期');
-    get('.calendar-copy .section-label').append(badge);
+    note.prepend(tr('Times shown are examples. ', '模拟排期。'));
   }
   function sample(day) {
     const date = new Date(day+'T00:00:00Z');
