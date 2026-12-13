@@ -68,7 +68,7 @@ img { max-width: 100%; height: auto; }
 * { --tw-border-opacity: 1; border-color: oklch(var(--border) / var(--tw-border-opacity, 1)); }
 html { scroll-behavior: smooth; }
 body { --tw-bg-opacity: 1; background-color: oklch(var(--background) / var(--tw-bg-opacity, 1)); font-family: Montserrat, var(--font-body), sans-serif; --tw-text-opacity: 1; color: oklch(var(--foreground) / var(--tw-text-opacity, 1)); -webkit-font-smoothing: antialiased; }
-section[id] { scroll-margin-top: 88px; }
+section[id] { scroll-margin-top: 0; }
 .sticky { position: sticky; }
 .top-0 { top: 0px; }
 .z-50 { z-index: 50; }
@@ -656,3 +656,32 @@ header a[href^="tel"] { white-space: nowrap }
   header a[href^="tel"] { gap: 4px; font-size: 13px }
   #top li { padding-inline: 7px }
 }
+
+/* Header actions */
+.actions, .actions > * { display:flex; align-items:center; justify-content:center }
+.actions { gap:12px; flex-shrink:0 }
+.language { gap:6px; font-size:14px; font-weight:600; min-height:44px; padding:0 5px }
+.language svg, .actions button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round }
+.language:hover { color:#f0a23c }
+.actions button { width:34px; height:34px; border:1px solid #ffffff40; border-radius:50%; color:#d4d9df; background:#ffffff08; cursor:default }
+html[lang="zh-Hans"] body { font-family:Montserrat,"PingFang SC","Microsoft YaHei",sans-serif }
+html[lang="zh-Hans"] main :is(h1,h2,h3,p) { letter-spacing:normal; line-height:1.7 }
+html[lang="zh-Hans"] main :is(h1,h2,h3) { line-height:1.32; text-wrap:balance }
+html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
+@media(max-width:1050px) {
+  header nav { gap:12px }
+  header .h-16 { gap:6px }
+  .actions { gap:4px }
+}
+@media(min-width:768px) and (max-width:920px), (max-width:530px) {
+  .actions a[href^="tel"] span { display:none }
+  .actions a[href^="tel"] { width:44px }
+  .actions a[href^="tel"] svg { width:21px; height:21px }
+}
+@media(max-width:374px) {
+  .actions { gap:0 }
+  .language svg { display:none }
+  .language { min-width:44px }
+  header .h-16 > a span:last-child { letter-spacing:.08em }
+}
+
