@@ -80,15 +80,17 @@
 <div aria-hidden="true" class="stripe-orange">
 </div>
 </section>
-<section class="bg-white py-16 md:py-24" id="services">
-<div class="mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
-<div class="max-w-2xl">
-<p class="text-sm font-bold uppercase tracking-[0.16em] text-orange-deep">服务项目</p>
-<h2 class="mt-3 text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">白蚁检查与常见虫害防治</h2>
-<p class="mt-4 text-base leading-relaxed text-[#4A5568] sm:text-lg">白蚁会蛀蚀房屋的木结构，维修费用可能很高。我们会上门查找白蚁活动的迹象，解释检查结果，和您商量如何处理。家里有其他虫害，也可以联系我们。</p>
-</div>
-<div class="mt-10 grid gap-6 md:grid-cols-3">
-<article class="flex flex-col rounded-2xl bg-navy p-7 text-white">
+<section id="services" aria-labelledby="service-title">
+<div class="service-layout">
+  <div class="service-intro">
+    <span>服务项目</span>
+    <h2 id="service-title">白蚁检查与常见虫害防治</h2>
+    <p>白蚁会蛀蚀房屋的木结构，维修费用可能很高。我们会上门查找白蚁活动的迹象，解释检查结果，和您商量如何处理。家里有其他虫害，也可以联系我们。</p>
+    <a href="#contact">咨询报价</a>
+  </div>
+  <div class="service-slider">
+    <div id="service-track" tabindex="0" role="group" aria-label="服务项目">
+    <article>
 <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-orange text-navy">
 <svg aria-hidden="true" class="lucide lucide-search h-6 w-6" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="m21 21-4.34-4.34">
@@ -110,8 +112,7 @@
 <span aria-hidden="true" class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-orange">
 </span>每项发现均附现场照片</li>
 </ul>
-</article>
-<article class="flex flex-col rounded-2xl border border-line bg-white p-7 text-navy">
+</article><article>
 <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-orange text-navy">
 <svg aria-hidden="true" class="lucide lucide-bug h-6 w-6" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="m8 2 1.88 1.88">
@@ -151,8 +152,7 @@
 <span aria-hidden="true" class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-orange">
 </span>现场勘查后报价</li>
 </ul>
-</article>
-<article class="flex flex-col rounded-2xl border border-line bg-white p-7 text-navy">
+</article><article>
 <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-orange text-navy">
 <svg aria-hidden="true" class="lucide lucide-spray-can h-6 w-6" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
 <path d="M3 3h.01">
@@ -194,9 +194,16 @@
 </span>退租除虫</li>
 </ul>
 </article>
-</div>
+    </div>
+    <div class="service-controls">
+      <button type="button" aria-controls="service-track" aria-label="上一项服务"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+      <div aria-hidden="true"><span></span></div>
+      <button type="button" aria-controls="service-track" aria-label="下一项服务"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+    </div>
+  </div>
 </div>
 </section>
+<script defer src="services.js"></script>
 <section class="bg-cream py-16 md:py-24" id="why-us">
 <div class="mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
 <div class="max-w-2xl">
