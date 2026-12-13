@@ -4,8 +4,6 @@
 @keyframes drive{to{transform:translateX(-330px)}}
 .tire{animation:spin .53s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.cab{animation:bounce .56s ease-in-out infinite}
-@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .road{stroke-dasharray:26 20 8 36;animation:dash .37s linear infinite}
 @keyframes dash{to{stroke-dashoffset:90}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -26,7 +24,7 @@
 <g clip-path="url(#town)"><g class="street"><use href="#homes"/><use href="#homes" x="330"/><use href="#homes" x="660"/></g></g>
 <path d="M26 201h348" stroke-width="2.6"/>
 <path class="road" d="M60 215h285" stroke="#99a5b1" stroke-width="2.4"/>
-<g class="cab">
+<g>
 <path d="M108 93V82h93v11m-114-11h137" stroke-width="5"/>
 <path d="M82 176v-69q0-14 15-14h133q14 0 23 11l34 37 22 6q12 3 12 16v17H82Z" fill="white"/>
 <path d="M84 155h234v18H84z" fill="#ffad38" stroke="none"/>

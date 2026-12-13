@@ -913,7 +913,7 @@ html[lang="zh-Hans"] :is(.section-intro p, article p) { text-wrap:balance }
 }
 #xt-intro.leaving { animation:xt-out .4s ease-out forwards; pointer-events:none }
 #xt-intro img { width:min(88vw,500px,130vh); height:auto; animation:xt-in .25s ease-out both }
-@keyframes xt-in { from { opacity:0; transform:translateY(8px) } }
+@keyframes xt-in { from { opacity:0 } }
 @keyframes xt-fallback { to { opacity:0; visibility:hidden } }
 @keyframes xt-out { from { opacity:1 } to { opacity:0; visibility:hidden } }
 @media (prefers-reduced-motion:reduce), print { #xt-intro { display:none } }
