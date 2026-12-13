@@ -905,3 +905,13 @@ html[lang="zh-Hans"] main :is(article p,li,.wechat-row p,.contact-area) { font-s
 html[lang="zh-Hans"] main :is(.section-intro p,#contact .section-title + p,.business-body p) { font-size:17px; line-height:1.75 }
 html[lang="zh-Hans"] #top li { font-size:14px }
 html[lang="zh-Hans"] :is(.section-intro p, article p) { text-wrap:balance }
+
+/* Branded opening sequence */
+#xt-intro {
+  position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
+  background:radial-gradient(ellipse at center,#27384e,#10151f 75%);
+  pointer-events:none; animation:xt-fallback 2.5s forwards;
+}
+#xt-intro svg { width:min(96vw,600px,135vh); height:auto }
+@keyframes xt-fallback { 99% { visibility:visible } 100% { visibility:hidden } }
+@media (prefers-reduced-motion:reduce), print { #xt-intro { display:none } }
