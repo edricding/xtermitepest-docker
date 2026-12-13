@@ -774,6 +774,8 @@ html[lang="zh-Hans"] #top h1 { font-size:clamp(32px,5vw,56px) }
   #agents .business-body p { font-size:15px }
   #agents .business-photo { border-radius:18px }
 }
-#agents figcaption { margin-top:7px; font-size:11px; color:#555; line-height:1.5 }
-#agents figcaption a { text-decoration:underline; text-underline-offset:2px }
 #agents figure { margin:0 }
+
+.photo-credit { text-align:center; margin:12px auto 0; padding:0 20px; font-size:13px }
+.photo-credit summary { cursor:pointer; width:fit-content; margin:auto; padding:6px }
+.photo-credit a { text-decoration:underline; text-underline-offset:3px }
