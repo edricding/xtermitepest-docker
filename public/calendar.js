@@ -21,9 +21,6 @@
     '排期更新可能有延迟。请联系我们确认最新空档，或申请额外的加急上门时段。'
   );
   get('.month-panel').prepend(note);
-  if (window.demoSchedule) {
-    note.prepend(tr('Times shown are examples. ', '模拟排期。'));
-  }
   function sample(day) {
     const date = new Date(day+'T00:00:00Z');
     const index = date.getTime()/86400000;
