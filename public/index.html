@@ -17,7 +17,8 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"/>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any"/>
 <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
-<link href="index.html" hreflang="en-AU" rel="alternate"/><link href="zh.html" hreflang="zh-Hans" rel="alternate"/></head>
+<link href="index.html" hreflang="en-AU" rel="alternate"/><link href="zh.html" hreflang="zh-Hans" rel="alternate"/><link rel="stylesheet" href="calendar.css"/>
+</head>
 <body>
 <script>
 if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
@@ -142,6 +143,37 @@ End-of-lease pest treatments</li>
 <div class="service-quote"><a href="#contact">Get a quote</a></div>
 </div>
 </section>
+<section id="availability" aria-labelledby="availability-title">
+  <div class="calendar-layout mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
+    <div class="calendar-copy">
+      <span class="section-label">Availability</span>
+      <h2 class="section-title" id="availability-title">Plan your visit</h2>
+      <p>Choose a date to check morning and afternoon availability. All times are local to Adelaide.</p>
+    </div>
+    <div class="month-panel">
+      <div class="month-bar">
+        <h3 aria-live="polite"></h3>
+        <button type="button" class="cal-today">Today</button>
+        <button type="button" class="cal-prev" aria-label="Previous month"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+        <button type="button" class="cal-next" aria-label="Next month"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button>
+      </div>
+      <div class="weekdays" aria-hidden="true"></div>
+      <div class="month-days"></div>
+      <div class="cal-key">
+        <span><i class="open"></i>Available</span>
+        <span><i class="full"></i>Unavailable</span>
+        <span><i class="unknown"></i>Unconfirmed</span>
+      </div>
+      <p class="cal-hint">Left mark: morning · Right mark: afternoon</p>
+    </div>
+    <div class="visit">
+      <div class="visit-info" aria-live="polite" aria-atomic="true"></div>
+      <a href="#contact">Enquire about a visit <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+<script defer src="schedule.js"></script>
+<script defer src="calendar.js"></script>
 <section aria-labelledby="why-us-heading" class="bg-cream py-16 md:py-24" id="why-us">
 <div class="mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
 <div class="section-intro">

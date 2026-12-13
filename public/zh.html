@@ -15,7 +15,8 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"/>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any"/>
 <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
-<link href="index.html" hreflang="en-AU" rel="alternate"/><link href="zh.html" hreflang="zh-Hans" rel="alternate"/><link rel="preload" href="han-cn.woff2" as="font" type="font/woff2" crossorigin/><link rel="preload" href="sarasa-regular.woff2" as="font" type="font/woff2" crossorigin/></head>
+<link href="index.html" hreflang="en-AU" rel="alternate"/><link href="zh.html" hreflang="zh-Hans" rel="alternate"/><link rel="preload" href="han-cn.woff2" as="font" type="font/woff2" crossorigin/><link rel="preload" href="sarasa-regular.woff2" as="font" type="font/woff2" crossorigin/><link rel="stylesheet" href="calendar.css"/>
+</head>
 <body>
 <script>
 if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
@@ -140,6 +141,37 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
 <div class="service-quote"><a href="#contact">咨询报价</a></div>
 </div>
 </section>
+<section id="availability" aria-labelledby="availability-title">
+  <div class="calendar-layout mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
+    <div class="calendar-copy">
+      <span class="section-label">上门时间</span>
+      <h2 class="section-title" id="availability-title">查看可预约时段</h2>
+      <p>选择日期，查看当天上午和下午能否预约。时间以阿德莱德当地时间为准。</p>
+    </div>
+    <div class="month-panel">
+      <div class="month-bar">
+        <h3 aria-live="polite"></h3>
+        <button type="button" class="cal-today">今天</button>
+        <button type="button" class="cal-prev" aria-label="上个月"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+        <button type="button" class="cal-next" aria-label="下个月"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button>
+      </div>
+      <div class="weekdays" aria-hidden="true"></div>
+      <div class="month-days"></div>
+      <div class="cal-key">
+        <span><i class="open"></i>可预约</span>
+        <span><i class="full"></i>不可预约</span>
+        <span><i class="unknown"></i>待确认</span>
+      </div>
+      <p class="cal-hint">左侧代表上午，右侧代表下午</p>
+    </div>
+    <div class="visit">
+      <div class="visit-info" aria-live="polite" aria-atomic="true"></div>
+      <a href="#contact">咨询上门时间 <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+<script defer src="schedule.js"></script>
+<script defer src="calendar.js"></script>
 <section aria-labelledby="why-us-heading" class="bg-cream py-16 md:py-24" id="why-us">
 <div class="mx-auto w-full max-w-[1140px] px-5 sm:px-6 lg:px-8">
 <div class="section-intro">

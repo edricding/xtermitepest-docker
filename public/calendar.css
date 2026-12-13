@@ -1,0 +1,80 @@
+#availability { background:#fcfbf8; color:#18202e }
+.calendar-layout {
+  display:grid; grid-template-columns: .8fr 1.32fr; column-gap:7%; align-content:center;
+  grid-template-rows:auto auto; border-top:1px solid #e1dfd8;
+  padding-block:clamp(48px,6vw,88px);
+}
+.calendar-copy { align-self:end }
+.calendar-copy p { margin-top:16px; color:#485263; line-height:1.65 }
+.month-panel { grid-area:1/2/3; padding:26px 30px 20px; border-radius:24px; border:1px solid #e5e3dc; background:white; box-shadow:0 10px 32px #18202e07; align-self:center }
+.month-bar,.visit-info div,.visit-info span,.visit a,.cal-key,.cal-key span { display:flex; align-items:center }
+.month-bar { gap:8px; margin-bottom:18px }
+.month-bar h3,.visit-info h3 { font-weight:700; letter-spacing:-.03em; font-size:22px }
+.month-bar h3 { flex:1 }
+#availability button { cursor:pointer; background:none; color:inherit; padding:0 }
+.month-bar button { display:grid; place-items:center; height:40px; min-width:40px; border-radius:12px; border:1px solid #dce0e4 }
+.month-bar svg { width:18px; fill:none; stroke:currentColor; stroke-width:2 }
+#availability .cal-today { padding-inline:14px; font-size:14px; font-weight:600 }
+#availability .month-bar button:disabled { opacity:.32; cursor:default }
+.weekdays,.month-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; gap:5px }
+.weekdays { color:#646d79; font-weight:600; font-size:13px; margin-bottom:10px }
+#availability .month-days button {
+  position:relative; border:1px solid transparent; border-radius:12px;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  height:55px; gap:5px; font-size:16px; font-weight:600;
+}
+#availability .month-days button:disabled { color:#aeb3bb; cursor:default; padding-bottom:11px }
+#availability [aria-current=date] { border-color:#ee9d30; background:#fff5e2 }
+#availability [aria-current=date]::after { content:""; width:6px; height:6px; background:#ee9d30; border-radius:50%; position:absolute; right:10%; top:12% }
+#availability button[aria-pressed=true] { background:#18202e; color:white }
+.month-days span { display:flex; gap:4px }
+#availability i { width:10px; height:6px; border-radius:6px; display:inline-block; flex-shrink:0 }
+#availability .open { background:#16846b }
+#availability .full { background:#bf554c; border-radius:1px }
+#availability .unknown { border:1px solid #8e98a5 }
+#availability [aria-pressed=true] .open { background:#67dec1 }
+#availability [aria-pressed=true] .full { background:#ff9484 }
+#availability [aria-pressed=true] .unknown { border-color:white }
+.cal-key { margin-top:16px; padding-top:18px; border-top:1px solid #edece8; gap:18px; justify-content:center; flex-wrap:wrap; font-size:13px }
+.cal-key span,.visit-info span { gap:7px }
+.cal-hint { font-size:13px; color:#606b79; text-align:center; margin-top:8px }
+.visit { margin-top:30px }
+.visit-info h3 { font-size:19px; margin-bottom:10px }
+.visit-info div { justify-content:space-between; font-size:15px; padding:12px 0; border-bottom:1px solid #dedfdc }
+.visit-info span { font-weight:600; font-size:14px }
+.visit a { width:fit-content; margin-top:26px; padding:14px 19px; font-weight:700; gap:18px; background:#f0a23c; border-radius:11px; font-size:15px }
+.visit a:hover { background:#ffb654 }
+@media(hover:hover){
+ #availability button:enabled:not([aria-pressed=true]):hover { background:#fff0d6; border-color:#efa741 }
+}
+@media(prefers-reduced-motion:no-preference){
+ #availability button { transition:background-color .16s, border-color .16s, transform .16s }
+ #availability button:enabled:active { transform:scale(.93) }
+ #availability [aria-current=date]::after { animation:today-ring 1.7s ease-out 2 }
+ @keyframes today-ring { from { box-shadow:0 0 0 0 #efa13399 } to { box-shadow:0 0 0 7px #efa13300 } }
+ .visit-info h3 { animation:reveal-date .2s ease-out }
+ @keyframes reveal-date { from { opacity:.4; transform:translateY(3px) } }
+}
+@media(max-width:960px){
+ .calendar-layout { column-gap:4%; grid-template-columns: .74fr 1.26fr }
+ .month-panel { padding:18px 12px }
+ .cal-key { gap:10px; font-size:12px }
+}
+@media(max-width:800px){
+ .calendar-layout { grid-template-columns:100%; gap:20px }
+ .month-panel { grid-area:auto }
+ .visit { margin:0 }
+ .visit a { width:100%; justify-content:center; margin-top:18px }
+}
+@media(max-width:560px){
+ .month-panel { padding:16px 8px; margin-inline:-6px; border-radius:18px }
+ .month-bar { gap:4px; margin:0 2px 15px }
+ .month-bar h3 { font-size:clamp(14px,4.1vw,19px) }
+ #availability .cal-today { padding-inline:7px; font-size:12px }
+ .month-bar button { min-width:35px; border-radius:10px }
+ .month-days,.weekdays { gap:2px }
+ #availability .month-days button { height:46px; font-size:14px; border-radius:10px }
+ .cal-key { gap:9px; font-size:11px }
+ .cal-key span { gap:4px }
+ .cal-hint { font-size:12px }
+}
