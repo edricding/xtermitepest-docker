@@ -42,7 +42,7 @@ Leave the login fields blank and select **Log in**. Press Ctrl+C in the terminal
 - **Accounts** lets you create and edit profiles, assign roles and change account status. Employee IDs look like `XT001`.
 - **Customers** lists contact details. Select the eye icon to open a profile, read notes or add a service record.
 - **Service records** includes the technician, time, location, pest issue, solution, outcome, follow-up and separate before and after photos. A code such as `XT00120261214001` combines XT, employee 001, the service date and the day's sequence number. Unassigned visits use 000. Editing a record keeps its original code.
-- **Availability** lets you set each half-day to available, unavailable or unconfirmed through the month 12 months ahead. The public site shows the current and following month in Adelaide time. Dates you haven't edited show sample slots.
+- **Availability** groups services by Adelaide time. Visits before noon reserve the morning, and visits from noon reserve the afternoon. Select a date to open a service record. Rescheduling frees the old slot when no other visits remain. The dashboard shows up to 12 months ahead, while the website shows this month and next.
 - **Homepage** hides or shows the calendar in both languages. Hiding it preserves the schedule.
 
 ## Data and files
@@ -53,7 +53,7 @@ Open the site and dashboard in the same browser profile at the same origin (prot
 | --- | --- |
 | `frontend/public/` | Website, login pages and shared assets |
 | `frontend/public/dashboard/` | Boron and Bootstrap 5 interface, Select2, Flatpickr and Dropzone |
-| `frontend/public/data/schedule.js` | Shared schedule and sample slots |
+| `frontend/public/data/schedule.js` | Availability derived from service records |
 | `localStorage` | Accounts, customers and visits in `xt.office.v1`, calendar settings in `xt.availability.v1` |
 | `IndexedDB` | Photos in `xt.servicePhotos` |
 | `design/` | Brand assets and exports outside the web root |

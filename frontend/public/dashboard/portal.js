@@ -7,7 +7,7 @@ document.documentElement.lang=lang;
 const site=tr('../index.html','../zh.html');
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=n=>'<i aria-hidden="true" class="ti ti-'+n+'"></i>';
-const key='xt.office.v1', store=window.availabilityStore;
+const store=window.availabilityStore, key=store.officeKey;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Adelaide'}).format(new Date());
 const iso=d=>d.toISOString().slice(0,10);
 function plus(day,n){
@@ -123,8 +123,8 @@ function dayButton(day,state,week=false){
  const past=day<today(),s=store.get(day,state);
  const marks=Object.keys(periods).map(k=>`<i class="dot ${s[k]===true?'open':s[k]===false?'full':''}"></i>`).join('');
  const desc=fmt(day)+' '+Object.keys(periods).map(k=>periods[k]+' '+states[s[k]]).join(', ');
- return `<button class="day" data-day="${day}" aria-label="${desc}" title="${desc}" ${past?'disabled':''} ${day===today()?'aria-current="date"':''} aria-pressed="${!week&&day===selected}">
- ${week?'<small>'+fmt(day,{weekday:'short'})+'</small>':''}${Number(day.slice(-2))}${past?'':'<span class="marks">'+marks+'</span>'}</button>`;
+ return `<button class="day" data-day="${day}" aria-label="${desc}" title="${desc}" ${past?'data-past':''} ${day===today()?'aria-current="date"':''} aria-pressed="${!week&&day===selected}">
+ ${week?'<small>'+fmt(day,{weekday:'short'})+'</small>':''}${Number(day.slice(-2))}${past&&!state.days[day]?'':'<span class="marks">'+marks+'</span>'}</button>`;
 }
 function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
@@ -420,7 +420,7 @@ function openForm(kind,id,customer){
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
   body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:'')+
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',false,location)+
-  field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',false)+
+  field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
   field('staff',tr('Technician','服务人员'),{'':tr('Unassigned','未指派'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},false)+field('done',tr('Status','状态'),doneLabels,true,'yes')+
   field('issue',tr('Service details and pest issue','具体服务内容与虫害问题'),'area')+field('work',tr('Solution','解决方案'),'area')+
   field('result',tr('Outcome','最终结果'),'area',false)+field('plan',tr('Follow-up plan','后续跟进计划'),'area',false)+field('due',due,'date',false)+photoFields();
@@ -450,6 +450,7 @@ function openForm(kind,id,customer){
     alert.scrollIntoView({block:'nearest'});
   };
   form.classList.add('was-validated');
+  if(kind==='visits'&&store.period(v.time)==='unknown')return error(tr('Choose a service time.','请选择服务时间。'));
   if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
   if([...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return error(tr('Complete all required fields.','请填写必填项。'));
   if(kind==='visits'&&v.due&&v.due<v.day)return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
@@ -485,7 +486,24 @@ function openForm(kind,id,customer){
  releasePickers=attachPickers(editor,form);
  const savePhotos=kind==='visits'?editPhotos(form,data.photoSet):null;
 }
-function calendar(state){
+function daySchedule(db,state){
+ const slots=store.get(selected,state);
+ const visits=db.visits.filter(v=>v.day===selected).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const groups={...periods,unknown:tr('Time missing','未填写时间')};
+ return Object.entries(groups).map(([slot,label])=>{
+  const rows=visits.filter(v=>store.period(v.time)===slot);
+  if(slot==='unknown'&&!rows.length)return '';
+  const items=rows.map(v=>{
+   const tech=db.accounts.find(a=>a.id===v.staff);
+   return `<a class="entry" href="#calendar/${selected}/${v.id}">
+   <div><b>${esc(v.time)} ${esc(owner(db,v))}</b><small>${esc(v.code)}</small>
+   <small>${icon('user')} ${esc(tech?.name||tr('Unassigned','未指派'))}</small></div>${icon('chevron-right')}</a>`;
+  }).join('');
+  return `<section class="schedule-group"><div class="pair"><strong>${label}</strong>
+   ${slot==='unknown'?'':`<span class="badge ${slots[slot]===true?'bg-success-subtle text-success':slots[slot]===false?'bg-danger-subtle text-danger':'bg-light text-dark'}">${states[slots[slot]]}</span>`}</div>${items}</section>`;
+ }).join('');
+}
+function calendar(state,db){
  const first=selected.slice(0,8)+'01',next=plus(first,32).slice(0,8)+'01';
  let days='<span></span>'.repeat((new Date(first).getUTCDay()+6)%7);
  for(let d=first;d<next;d=plus(d,1))days+=dayButton(d,state);
@@ -499,10 +517,9 @@ function calendar(state){
  const controls=`<div class="tools"><button class="btn btn-outline-primary" data-day="${today()}">${tr('Today','今天')}</button>
  <button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===month(0)?'disabled':''}>${icon('chevron-left')}</button>
  <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===month(12)?'disabled':''}>${icon('chevron-right')}</button></div>`;
- const slots=store.get(selected,state);
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
- <div class="col-xl-4">${card(fmt(selected),Object.entries(periods).map(([k,v])=>`<div class="mb-3"><label class="form-label" for="slot-${k}">${v}</label><select id="slot-${k}" data-slot="${k}" class="form-select">${options(states,slots[k])}</select></div>`).join('')+`<small>${tr('Changes save automatically.','更改自动保存。')}</small>`)}
- ${card(labels.settings,`<p>${tr('Only this month and next month appear on the website. You can edit up to 12 months ahead here.','官网仅显示本月和下月。后台最多可设置到 12 个月后。')}</p>${go('settings',labels.settings)}`,status(state.visible))}</div></div>`;
+ <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state))}
+ ${card(labels.settings,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',labels.settings)}`,status(state.visible))}</div></div>`;
 }
 function render(){
  clearImages($('#content'));
@@ -513,11 +530,17 @@ function render(){
  let view='',action=add[page]?create(page):'';
  if(page==='home'){view=dashboard(db,state);action=create('visits')}
  else if(page==='calendar'){
-   if(selected<today()||selected>=month(13))selected=today();
-   view=calendar(state);
+   if(selected<month(0)||selected>=month(13))selected=today();
+   const record=location.hash.split('/')[2];
+   if(record){
+     const visit=db.visits.find(v=>v.id===record);
+     const customer=visit&&db.customers.find(c=>c.id===visit.customer);
+     view=customer?`<div class="customer-profile">${card(person(customer.id,customer.name),`<dl class="facts">${detail(phone,customer.phone,'phone')}${detail(email,customer.email,'mail')}${detail(address,customer.address,'map-pin')}</dl>`)}${serviceCard(db,visit)}</div>`:empty();
+     action=`<a class="btn btn-outline-primary" href="#calendar/${selected}">${icon('arrow-left')} ${labels.calendar}</a>`;
+   }else view=calendar(state,db);
  }else if(page==='settings'){
    view=card(labels.calendar,`<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="visible" ${state.visible?'checked':''}><label for="visible">${tr('Show availability on both homepages','在中英文首页显示预约日历')}</label></div>
-   <p class="mt-3">${tr('Hiding the calendar keeps all saved time slots.','隐藏日历不会删除排期，仍可在后台修改。')}</p>${go('calendar',labels.calendar)}`,status(state.visible));
+   <p class="mt-3">${tr('Hiding the calendar keeps all saved time slots.','隐藏日历不会删除排期，仍可在后台查看。')}</p>${go('calendar',labels.calendar)}`,status(state.visible));
  }else{
    if(page==='customers'&&filter){
      const c=db.customers.find(x=>x.id===filter);
@@ -525,7 +548,7 @@ function render(){
      action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
    }else view=table(db);
  }
- const heading=page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
+ const heading=page==='calendar'&&location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  showPhotos();
  enhanceSelects($('#content'));
@@ -537,6 +560,7 @@ function render(){
    const last=plus(plus(first,32).slice(0,8)+'01',-1);
    const day=first.slice(0,8)+selected.slice(-2);
    selected=day<today()?today():day>last?last:day;
+   history.replaceState(null,'','#calendar/'+selected);
    queueMicrotask(render);
  });
 }
@@ -544,25 +568,22 @@ $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  const {kind,id,customer,day}=btn.dataset;
  if(kind)openForm(kind,id,customer);
- if(day){selected=day;if(page==='calendar')render();else location.hash='calendar'}
+ if(day){selected=day;
+ if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
+ if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
 };
-jq('#content').on('change','#visible,[data-slot]',e=>{
- const el=e.target;
- if(el.id==='visible'){store.save({visible:el.checked});render()}
- else if(el.dataset.slot){
-   store.save({day:selected,slots:{[el.dataset.slot]:JSON.parse(el.value)}});
-   const current=$('.day[aria-pressed=true]');
-   if(current)current.outerHTML=dayButton(selected,store.read());
- }
- else return;
+jq('#content').on('change','#visible',e=>{
+ store.save({visible:e.target.checked});
+ render();
  notify(tr('Saved locally','已保存到本机'));
 });
 function route(){
  const [name,id]=location.hash.slice(1).split('/');
  page=Object.hasOwn(labels,name)?name:'home';
+ if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id)))selected=id;
  if(editor.classList.contains('show'))closeForm();
  query='';filter=id==='pending'||page==='customers'?id||'':'';
- render();window.scrollTo(0,0);
+ render();window.scrollTo({top:0,behavior:'instant'});
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id)){
   history.replaceState(null,'','#visits');openForm('visits',id);
  }

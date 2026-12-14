@@ -214,3 +214,8 @@ html{--bs-topbar-height:66px}
 .calendar-period .select2-container .select2-selection--single:hover,.calendar-period .select2-container--focus .select2-selection--single{border-color:var(--bs-border-color)}
 .calendar-period .select2-selection__rendered{font-size:16px;font-weight:700;color:var(--bs-primary)!important}
 .calendar-period .select2-container{margin:0}
+
+.schedule-group + .schedule-group{border-top:1px dashed var(--bs-border-color);margin-top:18px;padding-top:18px}
+.schedule-group .entry{padding-bottom:4px}
+.schedule-group .entry>div{min-width:0}
+.day[data-past]:not([aria-pressed=true]){color:#87909c;background:#f6f7f9}
