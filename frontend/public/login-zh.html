@@ -30,18 +30,18 @@
   <span class="section-label">控制面板</span>
   <h1>欢迎回来</h1>
   <p>登录您的 X Termite 账户。</p>
-  <form>
+  <form novalidate>
     <label for="email">电子邮箱</label>
-    <input type="email" id="email" autocomplete="username" placeholder="name@example.com" required>
+    <input type="email" id="email" autocomplete="username" placeholder="name@example.com">
     <label for="password">密码</label>
     <div class="password">
-      <input id="password" type="password" autocomplete="current-password" required>
+      <input id="password" type="password" autocomplete="current-password">
       <button type="button" aria-controls="password" aria-label="显示密码" data-hide="隐藏密码">
        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
       </button>
     </div>
     <button type="submit" disabled>登录 <span>→</span></button>
-    <p role="status">当前为界面预览，暂未接入登录服务。</p>
+    <p role="status">本地预览，直接点击登录即可，无需填写账号和密码。</p>
   </form>
   <div class="support">需要帮助？ <a href="zh.html#contact">联系我们</a></div>
 </div>

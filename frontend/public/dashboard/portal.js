@@ -1,0 +1,633 @@
+'use strict';
+const $=s=>document.querySelector(s);
+const zh=new URLSearchParams(location.search).get('lang')==='zh';
+const tr=(a,b)=>zh?b:a;
+const lang=tr('en-AU','zh-Hans');
+document.documentElement.lang=lang;
+const site=tr('../index.html','../zh.html');
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const icon=n=>'<i aria-hidden="true" class="ti ti-'+n+'"></i>';
+const key='xt.office.v1', store=window.availabilityStore;
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Adelaide'}).format(new Date());
+const iso=d=>d.toISOString().slice(0,10);
+function plus(day,n){
+  const d=new Date(day); d.setUTCDate(d.getUTCDate()+n);return iso(d);
+}
+function month(n){
+  const [y,m]=today().split('-').map(Number);
+  return iso(new Date(Date.UTC(y,m-1+n,1)));
+}
+const fmt=(day,options={day:'numeric',month:'short',year:'numeric'})=>new Date(day).toLocaleDateString(lang,{timeZone:'UTC',...options});
+const defaults={
+ accounts:[{id:'admin',name:'Alex Li',email:'admin@example.com',role:'admin',active:'yes'},
+ {id:'staff',name:'Sam Lee',email:'sam@example.com',role:'staff',active:'yes'}],
+ customers:[{id:'one',name:'Jamie Taylor',phone:'0400 000 001',email:'jamie@example.com',address:'Norwood, SA',notes:''},
+ {id:'two',name:'Morgan Wu',phone:'0400 000 002',email:'morgan@example.com',address:'Glenelg, SA',notes:''}],
+ visits:[{id:'a',customer:'one',day:plus(today(),-2),staff:'staff',issue:tr('Ants in the kitchen','厨房有蚂蚁'),work:tr('Checked entry points and placed bait.','检查入侵路径并放置诱饵。'),plan:tr('Check activity by phone','电话回访蚁情'),due:plus(today(),2),done:'no'},
+ {id:'b',customer:'two',day:plus(today(),-6),staff:'admin',issue:tr('Annual termite inspection','年度白蚁检查'),work:tr('Inspected accessible timber and sent the report.','检查可见木结构并发送报告。'),plan:'',due:'',done:'yes'}]
+};
+if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(defaults));
+const read=()=>JSON.parse(localStorage.getItem(key));
+const existing=read();
+const originalAdmin=existing.accounts.find(a=>a.id==='admin'&&a.name==='Alex Chen'&&a.email==='admin@example.com');
+if(originalAdmin){
+  originalAdmin.name='Alex Li';
+  localStorage.setItem(key,JSON.stringify(existing));
+}
+const labels={
+ home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
+ visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Homepage','首页设置')
+};
+const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
+const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Record service','录入服务')};
+const edit=tr('Edit','编辑'), save=tr('Save','保存'),cancel=tr('Cancel','取消');
+const periods={am:tr('Morning','上午'),pm:tr('Afternoon','下午')};
+const states={true:tr('Available','可预约'),false:tr('Unavailable','不可预约'),null:tr('Unconfirmed','待确认')};
+let page='home',selected=today(),filter='',query='',timer;
+const editor=$('#editor');
+function notify(text){
+  const n=$('#notice');n.textContent=text;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,2200);
+}
+function menu(show){
+  const root=document.documentElement,small=innerWidth<992;
+  root.dataset.sidenavSize=small||!show?'full':'default';
+  root.classList.toggle('sidebar-enable',small&&show);
+  $('#shade').hidden=!(small&&show);
+}
+function resetMenu(){menu(innerWidth>=992)}
+resetMenu();
+matchMedia('(min-width:992px)').onchange=resetMenu;
+$('#shade').onclick=resetMenu;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')resetMenu()});
+const flag=code=>`<img src="boron/${code}.svg" height="18" width="19" alt="">`;
+const outline='btn btn-outline-primary';
+const drop=(key,title,trigger,body,wide=false)=>`<div class="topbar-item dropdown">
+ <button class="topbar-link ${outline} ${wide?'profile':'btn-icon'}" data-pop="${key}" aria-label="${title}" title="${title}" aria-expanded="false">${trigger}</button>
+ <div class="dropdown-menu dropdown-menu-end" id="${key}">${body}</div></div>`;
+const item=(url,label,i)=>`<a class="dropdown-item" href="${url}">${icon(i)} ${label}</a>`;
+function closePop(){
+ document.querySelectorAll('[data-pop][aria-expanded=true]').forEach(btn=>{
+  btn.setAttribute('aria-expanded','false');
+  btn.nextElementSibling.classList.remove('show');
+ });
+}
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-pop]');
+ const show=btn?.getAttribute('aria-expanded')==='false';
+ closePop();
+ if(!show)return;
+ const pop=btn.nextElementSibling;
+ btn.setAttribute('aria-expanded','true');
+ pop.classList.add('show');
+ pop.style.right='0px';
+ pop.style.right=Math.min(0,pop.getBoundingClientRect().left-10)+'px';
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
+window.addEventListener('resize',closePop);
+function quickbar(db,user){
+ const todo=pending(db);
+ const links=[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
+ return `<div class="quickbar">
+ ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
+ ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/'+v.id,esc(owner(db,v))+' · '+(v.due?fmt(v.due):'—'),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
+ ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item(site,tr('Website','官网'),'external-link'))}
+ <div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#settings" aria-label="${labels.settings}" title="${labels.settings}">${icon('settings')}</a></div>
+ ${drop('profileMenu',esc(user.name),`<img src="boron/avatar-1.jpg" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
+ </div>`;
+}
+function shell(db){
+ const user=db.accounts.find(x=>x.active==='yes'&&x.role==='admin');
+ $('#bar').innerHTML=`<button class="btn btn-secondary btn-icon" id="toggle" aria-label="${tr('Menu','菜单')}">${icon('menu-deep')}</button>${quickbar(db,user)}`;
+ $('#record').onclick=()=>openForm('visits');
+ $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
+ const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
+ $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
+ <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('calendar','calendar-event')}${link('settings','settings')}
+ <li class="side-nav-title">${tr('Staff','普通员工')}</li><li class="px-4 small" style="color:#97aac1">${tr('No staff-only tools yet','暂无员工专属功能')}</li></ul>`;
+ $('#nav').onclick=resetMenu;
+}
+const card=(title,body,action='')=>`<section class="card"><div class="card-header"><h2>${title}</h2>${action}</div><div class="card-body">${body}</div></section>`;
+const go=(id,label)=>`<a href="#${id}">${label} ${icon('arrow-up-right')}</a>`;
+const create=(kind,id='')=>`<button class="btn btn-outline-primary" data-kind="${kind}" data-customer="${id}">${icon('plus')} ${add[kind]}</button>`;
+function rowAction(kind,id,adding=false){
+ const label=adding?add[kind]:edit;
+ return `<button type="button" class="link-reset fs-20 p-1 bg-transparent border-0" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
+}
+const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
+const pending=db=>db.visits.filter(v=>v.done==='no').sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
+const recent=db=>[...db.visits].sort((a,b)=>b.day.localeCompare(a.day)||(b.time||"").localeCompare(a.time||""));
+const empty=()=>`<div class="text-muted py-3">${tr('No records found','暂无记录')}</div>`;
+const status=v=>`<span class="badge ${v?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${v?tr('Visible','已显示'):tr('Hidden','已隐藏')}</span>`;
+const legend=()=>`<div class="legend">${Object.entries(states).map(([k,v])=>`<span><i class="dot ${k==='true'?'open':k==='false'?'full':''}"></i>${v}</span>`).join('')}</div><small class="text-muted">${tr('Left dot: morning · Right dot: afternoon · Adelaide time','左点为上午，右点为下午，均为阿德莱德时间')}</small>`;
+function dayButton(day,state,week=false){
+ const past=day<today(),s=store.get(day,state);
+ const marks=Object.keys(periods).map(k=>`<i class="dot ${s[k]===true?'open':s[k]===false?'full':''}"></i>`).join('');
+ const desc=fmt(day)+' '+Object.keys(periods).map(k=>periods[k]+' '+states[s[k]]).join(', ');
+ return `<button class="day" data-day="${day}" aria-label="${desc}" title="${desc}" ${past?'disabled':''} ${day===today()?'aria-current="date"':''} aria-pressed="${!week&&day===selected}">
+ ${week?'<small>'+fmt(day,{weekday:'short'})+'</small>':''}${Number(day.slice(-2))}${past?'':'<span class="marks">'+marks+'</span>'}</button>`;
+}
+function dashboard(db,state){
+ const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
+ const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
+ const row=(v,follow)=>`<a href="#visits/${v.id}" class="entry"><div><b>${esc(owner(db,v))}</b><small>${esc(follow?v.plan||v.issue:v.issue)}</small></div><span class="text-nowrap ${follow&&v.due&&v.due<today()?'text-danger':''}">${follow&&!v.due?'—':fmt(follow?v.due:v.day,{day:'numeric',month:'short'})} ${icon('chevron-right')}</span></a>`;
+ return `<div class="row gx-3">${stats.map(([id,title,count,i])=>`<div class="col-6 col-xl-3"><a href="#${id}" class="card metric"><div class="card-body pair"><div>${title}<strong>${count}</strong></div>${icon(i)}</div></a></div>`).join('')}</div>
+ <div class="row"><div class="col-xl-7">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
+ ${card(tr('Recent services','最近服务'),recent(db).slice(0,5).map(v=>row(v,false)).join('')||empty(),go('visits',tr('View all','查看全部')))}</div>
+ <div class="col-xl-5">${card(tr('Follow-ups','待跟进'),todo.slice(0,5).map(v=>row(v,true)).join('')||empty(),go('visits/pending',tr('View all','查看全部')))}
+ ${card(labels.settings,`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
+}
+const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
+const doneLabels={no:tr('Follow-up needed','待跟进'),yes:tr('Closed','已完成')};
+const activeLabels={yes:tr('Active','正常'),no:tr('Disabled','已停用')};
+// Keep employee numbers and issued codes stable across later edits.
+const employeeCode=a=>a.employeeNo?'XT'+a.employeeNo:'—';
+function assignNumbers(db){
+ let last=Math.max(0,...db.accounts.map(a=>Number(a.employeeNo)||0));
+ for(const a of [...db.accounts].reverse()){
+  if(!a.employeeNo&&a.role!=='customer')a.employeeNo=String(++last).padStart(3,'0');
+ }
+}
+function issueCode(db,visit){
+ const employee=db.accounts.find(a=>a.id===visit.staff)?.employeeNo||'000';
+ const date=visit.day.replaceAll('-','');
+ let last=0;
+ for(const row of db.visits){
+  if(row.code?.slice(5,13)===date)last=Math.max(last,Number(row.code.slice(13)));
+ }
+ return 'XT'+employee+date+String(last+1).padStart(3,'0');
+}
+function upgradeRecords(){
+ const db=read();
+ assignNumbers(db);
+ for(const v of [...db.visits].reverse()){
+  if(!v.code){
+   v.code=issueCode(db,v);
+   v.place=db.customers.find(c=>c.id===v.customer)?.address||'';
+   v.time='';
+   v.result='';
+  }
+ }
+ const next=JSON.stringify(db);
+ if(next!==localStorage.getItem(key))localStorage.setItem(key,next);
+}
+upgradeRecords();
+
+// Files stay in IndexedDB. Only the photo set ID is stored with the service.
+const photoLabels={before:tr('Before treatment','处理前'),after:tr('After treatment','处理后')};
+let photoDatabase;
+function photoDB(){
+ if(!photoDatabase)photoDatabase=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('xt.servicePhotos',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('sets');
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+ return photoDatabase;
+}
+async function photoData(method,id,files){
+ const db=await photoDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('sets',method==='get'?'readonly':'readwrite');
+  const sets=tx.objectStore('sets');
+  const req=method==='put'?sets.put(files,id):sets[method](id);
+  tx.oncomplete=()=>resolve(req.result);
+  tx.onabort=()=>reject(tx.error);
+ });
+}
+function photoFields(){
+ return Object.entries(photoLabels).map(([group,label])=>`<div class="col-6 photo-field">
+ <div class="form-label fw-semibold">${label}</div>
+ <div class="dropzone photo-drop" data-group="${group}" role="button" tabindex="0" aria-label="${label}">
+ <div class="dz-message">${icon('cloud-upload')} ${tr('Choose photos or drop them here','选择照片或拖放到此处')}</div></div>
+ <div class="photo-list"></div><small class="text-danger" role="status"></small></div>`).join('');
+}
+function photoCards(id){
+ return Object.entries(photoLabels).map(([group,label])=>`<figure><figcaption>${label}</figcaption>
+ <div class="photo-list" data-set="${esc(id)}" data-group="${group}"><div class="placeholder-photo">${icon('photo')}${tr('No photo yet','暂无图片')}</div></div></figure>`).join('');
+}
+function clearImages(el){
+ el.querySelectorAll('img[src^="blob:"]').forEach(img=>URL.revokeObjectURL(img.src));
+}
+function thumbnails(el,files,label,remove){
+ clearImages(el);
+ el.replaceChildren();
+ files.forEach((file,i)=>{
+  const tile=document.createElement('div');
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(file);
+  link.target='_blank';link.rel='noopener';
+  const img=new Image();
+  img.src=link.href;img.alt=label+' '+(i+1);
+  link.append(img);tile.append(link);
+  if(remove){
+   const btn=document.createElement('button');
+   btn.type='button';btn.className='btn-close';
+   btn.setAttribute('aria-label',tr('Remove ','移除')+img.alt);
+   btn.onclick=()=>remove(i);
+   tile.append(btn);
+  }
+  el.append(tile);
+ });
+}
+async function showPhotos(){
+ const cache=new Map();
+ for(const el of document.querySelectorAll('.photo-list[data-set]')){
+  const {set,group}=el.dataset;
+  if(!set)continue;
+  try{
+   if(!cache.has(set))cache.set(set,await photoData('get',set));
+   const files=cache.get(set)[group];
+   if(el.isConnected&&files.length)thumbnails(el,files,photoLabels[group]);
+  }catch{el.textContent=tr('Photos unavailable on this device','本机无法读取照片')}
+ }
+}
+function editPhotos(form,set){
+ const zones=[],submit=form.querySelector('.btn-secondary');
+ let changed=false,files={before:[],after:[]},pending=0;
+ function busy(n){pending+=n;submit.disabled=pending>0}
+ function mount(){
+  if(!form.isConnected)return;
+  for(const area of form.querySelectorAll('.photo-drop')){
+   const group=area.dataset.group;
+   const list=area.nextElementSibling,warning=list.nextElementSibling;
+   const refresh=()=>thumbnails(list,files[group],photoLabels[group],i=>{
+    files[group].splice(i,1);changed=true;refresh();
+   });
+   refresh();
+   const dz=new Dropzone(area,{
+    url:'/',autoQueue:false,autoProcessQueue:false,disablePreviews:true,createImageThumbnails:false,
+    acceptedFiles:'image/jpeg,image/png,image/webp,image/avif',maxFilesize:20,
+    dictInvalidFileType:tr('Choose a JPG, PNG, WebP or AVIF image.','请使用 JPG、PNG、WebP 或 AVIF 图片。'),
+    dictFileTooBig:tr('Each photo must be 20 MB or smaller.','单张照片不能超过 20 MB。'),
+    accept(file,done){
+     busy(1);warning.textContent='';
+     createImageBitmap(file).then(bitmap=>{
+      bitmap.close();
+      if(form.isConnected){files[group].push(file);changed=true;refresh()}
+      done();
+     },()=>done(tr('Cannot read this photo.','无法读取这张图片。'))).finally(()=>busy(-1));
+    }
+   });
+   dz.on('error',(_,message)=>warning.textContent=message);
+   area.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dz.hiddenFileInput.click()}};
+   zones.push(dz);
+  }
+ }
+ if(set){
+  busy(1);
+  photoData('get',set).then(data=>{
+   if(!data)throw Error();
+   files=data;mount();busy(-1);
+  }).catch(()=>{form.querySelector('[role=alert]').classList.add('d-block');form.querySelector('[role=alert]').textContent=tr('Could not load saved photos.','无法读取已保存的照片。')});
+ }else mount();
+ editor.addEventListener('hidden.bs.modal',()=>{zones.forEach(z=>z.destroy());clearImages(form)},{once:true});
+ return async ()=>{
+  if(!changed)return set;
+  if(!files.before.length&&!files.after.length)return '';
+  const next=crypto.randomUUID();
+  await photoData('put',next,files);
+  return next;
+ };
+}
+
+function viewCustomer(id){
+ const title=tr('View customer profile','查看客户档案');
+ return `<a class="link-reset fs-20 p-1" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
+}
+function detail(label,value,symbol=''){
+ return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
+}
+function serviceCard(db,v){
+ const tech=db.accounts.find(a=>a.id===v.staff);
+ const techName=tech?tech.name+' · '+employeeCode(tech):tr('Unassigned','未指派');
+ const images=photoCards(v.photoSet);
+ return `<article class="card service-card">
+ <header class="card-header"><div class="tools"><h3><small>${tr('Service code','服务编号')}</small>${esc(v.code)}</h3>
+ <span class="badge ${v.done==='yes'?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${doneLabels[v.done]}</span></div>
+ <div class="row-actions text-muted">${rowAction('visits',v.id)}</div></header>
+ <div class="card-body">
+ <dl class="facts">
+ ${detail(tr('Service time','服务时间'),fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock')}
+ ${detail(tr('Service location','服务地点'),v.place,'map-pin')}
+ ${detail(tr('Assigned technician','指派员工'),techName,'user')}
+ </dl>
+ <div class="record-body"><dl class="report">
+ ${detail(tr('Service details','具体服务内容'),v.issue)}
+ ${detail(tr('Solution','解决方案'),v.work)}
+ ${detail(tr('Outcome','最终结果'),v.result)}
+ ${v.plan||v.due?detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')):''}
+ </dl><div class="photos">${images}</div></div></div></article>`;
+}
+function profile(db,c){
+ const visits=recent(db).filter(v=>v.customer===c.id);
+ document.title=c.name+' · X Termite';
+ return `<div class="customer-profile col-12">
+ <section class="card"><header class="card-header"><h2>${person(c.id,c.name)}</h2>
+ <div class="row-actions text-muted">${rowAction('customers',c.id)}</div></header>
+ <div class="card-body"><dl class="facts">${detail(phone,c.phone,'phone')}${detail(email,c.email,'mail')}${detail(address,c.address,'map-pin')}</dl>
+ <dl class="col-12 report customer-notes border-top pt-3 mt-3">${detail(tr('Notes','备注'),c.notes||tr('No notes yet','暂无备注'),'notes')}</dl></div></section>
+ <div class="pair mb-3"><h2>${labels.visits} (${visits.length})</h2>${create('visits',c.id)}</div>
+ ${visits.map(v=>serviceCard(db,v)).join('')||empty()}</div>`;
+}
+
+function person(id,name){
+ const n=id==='admin'?1:2+Array.from(id).reduce((a,c)=>a+c.charCodeAt(0),0)%7;
+ return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="boron/avatar-${n}.jpg">${esc(name)}</span>`;
+}
+function table(db){
+ let list=page==='visits'?recent(db):db[page];
+ if(filter==='pending') list=pending(db);
+ else if(filter) list=list.filter(v=>v.customer===filter);
+ const cols={accounts:[nameLabel,tr('Employee ID','员工编号'),email,role,tr('Status','状态')],customers:[client,phone,email,address,labels.visits],visits:[tr('Code','服务编号'),client,dateLabel,issue,due,tr('Status','状态')]};
+ const rows=list.map(v=>{
+ const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roles[v.role],activeLabels[v.active]]:
+ page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),db.visits.filter(r=>r.customer===v.id).length]:
+ [esc(v.code),person(v.customer,owner(db,v)),fmt(v.day),esc(v.issue),v.due?fmt(v.due):'—',doneLabels[v.done]];
+ return `<tr data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
+ }).join('');
+ return `<div class="card"><div class="card-header"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
+ ${page==='visits'?`<select id="filter" class="form-select w-auto mw-100">${options({'':tr('All records','全部记录'),pending:tr('Follow-ups','待跟进'),...Object.fromEntries(db.customers.map(c=>[c.id,c.name]))},filter)}</select>`:''}</div>
+ <div class="card-body"><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${empty()}</div></div></div>`;
+}
+function search(){
+ let found=false;
+ for(const row of document.querySelectorAll('[data-search]')){
+   row.hidden=!row.dataset.search.toLowerCase().includes(query.trim().toLowerCase());
+   if(!row.hidden)found=true;
+ }
+ $('#empty').hidden=found;
+}
+const options=(items,pick)=>Object.entries(items).map(([k,v])=>`<option value="${esc(k)}" ${String(pick)===k?'selected':''}>${esc(v)}</option>`).join('');
+const jq=window.jQuery;
+let modal;
+// Forward label activation to the visible picker, including rerendered forms.
+document.addEventListener('click',event=>{
+ const label=event.target.closest('label[for]');
+ const field=label?.control;
+ if(!field)return;
+ if(field.matches('select.select2-hidden-accessible')){
+   event.preventDefault();
+   if(!field.disabled)jq(field).select2('open');
+ }
+});
+function enhanceSelects(container){
+ for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
+   const searchable=['customer','staff'].includes(el.name)||el.id==='filter';
+   const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
+   el.dataset.toggle='select2';
+   jq(el).select2({
+     width:'100%',language:zh?'zh-CN':'en',
+     minimumResultsForSearch:searchable?0:Infinity,
+     dropdownParent:container===editor?jq(editor):jq(document.body)
+   });
+   const trigger=el.nextElementSibling.querySelector('[role=combobox]');
+   trigger.setAttribute('aria-label',label);
+   if(searchable)jq(el).on('select2:open.portal',()=>{
+     const field=document.querySelector('.select2-container--open .select2-search__field');
+     if(field){field.placeholder=tr('Search','搜索');field.focus()}
+   });
+ }
+}
+function releaseSelects(container){
+ jq(container).find('select.select2-hidden-accessible').off('.portal').select2('destroy');
+}
+function closeForm(){modal.hide()}
+editor.addEventListener('hidden.bs.modal',()=>{
+ releasePickers?.();
+ releasePickers=null;
+ releaseSelects(editor);
+ modal.dispose();
+ editor.replaceChildren();
+});
+function openForm(kind,id,customer){
+ const db=read(),data=db[kind].find(v=>v.id===id)||{};
+ const field=(k,title,type='text',required=true,initial='')=>{
+  const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
+  const prefix={name:'user',email:'mail',phone:'phone',address:'map-pin',place:'map-pin'}[k];
+  const input=`<input type="${type}" class="form-control" ${attrs} value="${value}">`;
+  return `<div class="${(k==='due'||(type==='area'&&k!=='issue'&&k!=='work'))?'col-12':'col-sm-6'}"><label class="form-label" for="field-${k}">${title}${required?' <span class="text-danger">*</span>':''}</label>
+  ${typeof type==='object'?`<select class="form-select" ${attrs}>${options(type,value)}</select>`:
+  type==='area'?`<textarea rows="2" class="form-control" ${attrs}>${value}</textarea>`:
+  prefix?`<div class="input-group"><span class="input-group-text">${icon(prefix)}</span>${input}</div>`:input}</div>`;
+ };
+ const choices=items=>Object.fromEntries(items.map(x=>[x.id,x.name+(x.employeeNo?' · '+employeeCode(x):'')+(x.phone?' · '+x.phone:'')]));
+ let body='';
+ if(kind==='accounts'){
+  body=field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
+ }else if(kind==='customers'){
+  body=field('name',nameLabel)+field('phone',phone,'tel',false)+field('email',email,'email',false)+field('address',address,'text',false)+field('notes',tr('Notes','备注'),'area',false);
+ }else{
+  const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
+  body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:'')+
+  field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',false,location)+
+  field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',false)+
+  field('staff',tr('Technician','服务人员'),{'':tr('Unassigned','未指派'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},false)+field('done',tr('Status','状态'),doneLabels,true,'yes')+
+  field('issue',tr('Service details and pest issue','具体服务内容与虫害问题'),'area')+field('work',tr('Solution','解决方案'),'area')+
+  field('result',tr('Outcome','最终结果'),'area',false)+field('plan',tr('Follow-up plan','后续跟进计划'),'area',false)+field('due',due,'date',false)+photoFields();
+ }
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${id?edit+' · '+labels[kind]:add[kind]}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
+ <div class="modal-body"><div class="row g-3">${body}</div><div class="invalid-feedback" role="alert"></div></div>
+ <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
+ const form=editor.querySelector('form');
+ editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
+ if(kind==='visits'){
+  let previousPlace=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
+  jq(form.elements.customer).on('change.portal',()=>{
+   const address=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
+   const place=form.elements.place;
+   if(!place.value||place.value===previousPlace)place.value=address;
+   previousPlace=address;
+  });
+  form.elements.plan.oninput=form.elements.due.oninput=()=>jq(form.elements.done).val('no').trigger('change.select2');
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
+  const error=text=>{
+    const alert=editor.querySelector('[role=alert]');
+    alert.textContent=text;
+    alert.classList.add('d-block','mt-2');
+    alert.scrollIntoView({block:'nearest'});
+  };
+  form.classList.add('was-validated');
+  if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
+  if([...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return error(tr('Complete all required fields.','请填写必填项。'));
+  if(kind==='visits'&&v.due&&v.due<v.day)return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
+  const submit=form.querySelector('.btn-secondary');
+  if(submit.disabled)return;
+  if(kind==='visits'){
+   submit.disabled=true;
+   try{v.photoSet=await savePhotos()}
+   catch{submit.disabled=false;return error(tr('Unable to save photos. Check your browser storage.','无法保存图片，请检查浏览器存储空间。'))}
+   submit.disabled=false;
+   if(!form.isConnected)return;
+  }
+  const latest=read();
+  if(kind==='accounts'){
+   if(latest.accounts.some(a=>a.id!==id&&a.email.toLowerCase()===v.email.toLowerCase()))return error(tr('This email is already in use.','该邮箱已使用。'));
+   if(![...latest.accounts.filter(a=>a.id!==id),v].some(a=>a.active==='yes'&&a.role==='admin'))return error(tr('Keep at least one active administrator.','请保留至少一个正常使用的管理员账号。'));
+  }
+  v.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
+  const original=latest[kind].find(row=>row.id===id);
+  if(kind==='accounts'&&original?.employeeNo)v.employeeNo=original.employeeNo;
+  if(kind==='visits')v.code=original?.code||issueCode(latest,v);
+  if(id)latest[kind]=latest[kind].map(a=>a.id===id?v:a);
+  else latest[kind].unshift(v);
+  assignNumbers(latest);
+  try{localStorage.setItem(key,JSON.stringify(latest))}
+  catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
+  if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
+  closeForm();query='';render();notify(tr('Saved locally','已保存到本机'));
+ };
+ modal=new bootstrap.Modal(editor);
+ modal.show();
+ enhanceSelects(editor);
+ releasePickers=attachPickers(editor,form);
+ const savePhotos=kind==='visits'?editPhotos(form,data.photoSet):null;
+}
+function calendar(state){
+ const first=selected.slice(0,8)+'01',next=plus(first,32).slice(0,8)+'01';
+ let days='<span></span>'.repeat((new Date(first).getUTCDay()+6)%7);
+ for(let d=first;d<next;d=plus(d,1))days+=dayButton(d,state);
+ const months=Array.from({length:13},(_,i)=>month(i));
+ const year=first.slice(0,4);
+ const years=Object.fromEntries(months.map(d=>[d.slice(0,4),d.slice(0,4)+tr('','年')]));
+ const choices=Object.fromEntries(months.filter(d=>d.startsWith(year)).map(d=>[d,fmt(d,{month:'long'})]));
+ const monthField=`<span class="month-field"><select aria-label="${tr('Month','月份')}" id="month">${options(choices,first)}</select></span>`;
+ const yearField=`<span class="year-field"><select aria-label="${tr('Year','年份')}" id="year">${options(years,year)}</select></span>`;
+ const heading=`<span class="calendar-period">${zh?yearField+monthField:monthField+yearField}</span>`;
+ const controls=`<div class="tools"><button class="btn btn-outline-primary" data-day="${today()}">${tr('Today','今天')}</button>
+ <button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===month(0)?'disabled':''}>${icon('chevron-left')}</button>
+ <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===month(12)?'disabled':''}>${icon('chevron-right')}</button></div>`;
+ const slots=store.get(selected,state);
+ return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
+ <div class="col-xl-4">${card(fmt(selected),Object.entries(periods).map(([k,v])=>`<div class="mb-3"><label class="form-label" for="slot-${k}">${v}</label><select id="slot-${k}" data-slot="${k}" class="form-select">${options(states,slots[k])}</select></div>`).join('')+`<small>${tr('Changes save automatically.','更改自动保存。')}</small>`)}
+ ${card(labels.settings,`<p>${tr('Only this month and next month appear on the website. You can edit up to 12 months ahead here.','官网仅显示本月和下月。后台最多可设置到 12 个月后。')}</p>${go('settings',labels.settings)}`,status(state.visible))}</div></div>`;
+}
+function render(){
+ clearImages($('#content'));
+ releaseSelects($('#content'));
+ const db=read(),state=store.read();
+ shell(db);
+ document.title=labels[page]+' · X Termite';
+ let view='',action=add[page]?create(page):'';
+ if(page==='home'){view=dashboard(db,state);action=create('visits')}
+ else if(page==='calendar'){
+   if(selected<today()||selected>=month(13))selected=today();
+   view=calendar(state);
+ }else if(page==='settings'){
+   view=card(labels.calendar,`<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="visible" ${state.visible?'checked':''}><label for="visible">${tr('Show availability on both homepages','在中英文首页显示预约日历')}</label></div>
+   <p class="mt-3">${tr('Hiding the calendar keeps all saved time slots.','隐藏日历不会删除排期，仍可在后台修改。')}</p>${go('calendar',labels.calendar)}`,status(state.visible));
+ }else{
+   if(page==='customers'&&filter){
+     const c=db.customers.find(x=>x.id===filter);
+     view=c?profile(db,c):empty();
+     action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
+   }else view=table(db);
+ }
+ const heading=page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
+ $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
+ showPhotos();
+ enhanceSelects($('#content'));
+ if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
+ jq('#filter').on('change.portal',e=>{filter=e.target.value;queueMicrotask(render)});
+ jq('#month,#year').on('change.portal',e=>{
+   const start=e.target.id==='month'?e.target.value:e.target.value+selected.slice(4,7)+'-01';
+   const first=start<month(0)?month(0):start>month(12)?month(12):start;
+   const last=plus(plus(first,32).slice(0,8)+'01',-1);
+   const day=first.slice(0,8)+selected.slice(-2);
+   selected=day<today()?today():day>last?last:day;
+   queueMicrotask(render);
+ });
+}
+$('#content').onclick=e=>{
+ const btn=e.target.closest('button');if(!btn)return;
+ const {kind,id,customer,day}=btn.dataset;
+ if(kind)openForm(kind,id,customer);
+ if(day){selected=day;if(page==='calendar')render();else location.hash='calendar'}
+};
+jq('#content').on('change','#visible,[data-slot]',e=>{
+ const el=e.target;
+ if(el.id==='visible'){store.save({visible:el.checked});render()}
+ else if(el.dataset.slot){
+   store.save({day:selected,slots:{[el.dataset.slot]:JSON.parse(el.value)}});
+   const current=$('.day[aria-pressed=true]');
+   if(current)current.outerHTML=dayButton(selected,store.read());
+ }
+ else return;
+ notify(tr('Saved locally','已保存到本机'));
+});
+function route(){
+ const [name,id]=location.hash.slice(1).split('/');
+ page=Object.hasOwn(labels,name)?name:'home';
+ if(editor.classList.contains('show'))closeForm();
+ query='';filter=id==='pending'||page==='customers'?id||'':'';
+ render();window.scrollTo(0,0);
+ if(page==='visits'&&id&&read().visits.some(v=>v.id===id)){
+  history.replaceState(null,'','#visits');openForm('visits',id);
+ }
+}
+window.onhashchange=route;
+window.addEventListener('storage',()=>{if(!editor.classList.contains('show'))render()});
+route();
+function attachPickers(dialog,form){
+ const instances=[];
+ function position(fp){
+   const panel=fp.calendarContainer,rect=fp._input.getBoundingClientRect();
+   const height=panel.offsetHeight;
+   const below=rect.bottom+6;
+   const top=below+height<=innerHeight-6?below:rect.top-height-6;
+   Object.assign(panel.style,{
+     position:'fixed',left:Math.max(6,Math.min(rect.left,innerWidth-panel.offsetWidth-6))+'px',
+     top:Math.max(6,Math.min(top,innerHeight-height-6))+'px',right:'auto'
+   });
+ }
+ for(const input of form.querySelectorAll('input[type=date],input[type=time],input[type=datetime-local]')){
+   const time=input.type!=='date',onlyTime=input.type==='time';
+   input.dataset.provider=onlyTime?'timepickr':'flatpickr';
+   input.type='text';
+   input.placeholder=onlyTime?'HH:mm':tr('Select date','选择日期');
+   const fp=flatpickr(input,{
+     monthSelectorType:'static',locale:zh?'zh':'default',disableMobile:true,appendTo:dialog,position,
+     noCalendar:onlyTime,enableTime:time,time_24hr:true,altInput:true,
+     dateFormat:onlyTime?'H:i':time?'Y-m-d\\TH:i':'Y-m-d',
+     altFormat:onlyTime?'H:i':tr('d M, Y','Y年m月d日')+(time?' H:i':''),
+     onReady:(_,__,instance)=>{
+       instance.altInput.setAttribute('aria-label',input.parentElement.querySelector('label').textContent.trim());
+     },
+     onChange:(_,value)=>{
+       if(input.name==='day'){
+         const due=form.elements.due;
+         if(due.value && due.value<value)due._flatpickr.clear(false);
+         due._flatpickr.set('minDate',value);
+       }
+     },
+     minDate:input.name==='due'?form.elements.day.value:undefined
+   });
+   instances.push(fp);
+   if(input.name==='due'){
+     const clear=document.createElement('button');
+     clear.type='button';clear.className='clear-date btn btn-link';
+     clear.setAttribute('aria-label',tr('Clear follow-up date','清除跟进日期'));
+     clear.innerHTML=icon('x');
+     clear.onclick=e=>{e.preventDefault();fp.clear(false);fp.close()};
+     fp.altInput.after(clear);
+   }
+ }
+ const align=()=>instances.forEach(fp=>{if(fp.isOpen)position(fp)});
+ dialog.addEventListener('scroll',align);
+ window.addEventListener('resize',align);
+ dialog.addEventListener('keydown',escape,true);
+ function escape(e){
+   if(e.key!=='Escape')return;
+   const active=instances.find(fp=>fp.isOpen);
+   if(active){e.preventDefault();e.stopPropagation();active.close()}
+ }
+ return ()=>{
+   dialog.removeEventListener('scroll',align);
+   window.removeEventListener('resize',align);
+   dialog.removeEventListener('keydown',escape,true);
+   instances.forEach(fp=>fp.destroy());
+ };
+}
+let releasePickers;

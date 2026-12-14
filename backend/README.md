@@ -1,5 +1,5 @@
 # Backend
 
-The site currently runs without an API or database. The login form validates input locally and sends no credentials. The calendar reads simulated slots from the frontend.
+The prototype runs entirely in the browser. The login button opens the dashboard without checking credentials. See the [project README](../README.md) for local storage and preview instructions.
 
-Before going live, connect authentication and replace the demo schedule with verified availability for Adelaide. Keep credentials and private booking data outside the public directory.
+Before launch, implement authentication, enforce permissions on the server and move records, photo storage and schedule updates to shared services. Allocate unique service codes on the server. Keep credentials and private records outside the web root.

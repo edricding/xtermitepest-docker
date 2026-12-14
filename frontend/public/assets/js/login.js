@@ -9,9 +9,7 @@ toggle.onclick = () => {
 const form = document.querySelector('form');
 form.onsubmit = event => {
   event.preventDefault();
-  password.value = '';
-  form.querySelector('[role=status]').textContent = document.documentElement.lang === 'zh-Hans'
-    ? '登录服务暂未开放，您输入的信息未发送。'
-    : 'Login is unavailable. Your details were not sent.';
+  form.reset();
+  location.href = 'dashboard/index.html' + (document.documentElement.lang==='zh-Hans'?'?lang=zh':'');
 };
 form.querySelector('[type=submit]').disabled = false;

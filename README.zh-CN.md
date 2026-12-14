@@ -1,40 +1,61 @@
 <p align="center">
-  <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88">
+  <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
+  &nbsp;&nbsp;
+  <img src="design/brand/bug-logo/Preview.gif" alt="X Termite" width="88" height="88">
 </p>
 
 # X Termite & Pest Control
 
 [English](README.md) · **简体中文**
 
-这是 X Termite & Pest Control 的中英文官网，面向阿德莱德的住宅和商业客户。访客可以了解白蚁检查、白蚁诱杀与监测、常见虫害防治等服务，通过电话、短信、邮件或微信咨询报价。
+X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务。访客可以在中英文官网了解服务、查看上门时间并咨询报价。后台用于管理客户档案、服务记录和后续跟进。
 
-网站使用 HTML、CSS 和 JavaScript 编写，由 Nginx 提供静态文件服务。中英文页面均适配电脑和手机，切换语言后会保留当前浏览的栏目。
+**当前版本仅供本地演示，请使用模拟数据。** 登录页不验证身份，角色分组只用于展示。任何能打开后台的人都能使用全部功能。
 
-## 在本地运行
+## 本地运行
 
-安装并启动 Docker 后，在项目根目录运行以下命令。
+在项目根目录使用 Python 3 启动静态服务器。
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public
+```
+
+也可以使用 Docker 和 Nginx，两种启动方式任选一种。
 
 ```sh
 docker build -t xtermitepest-docker .
 docker run --rm -p 127.0.0.1:8080:80 xtermitepest-docker
 ```
 
-在浏览器中打开[中文首页](http://127.0.0.1:8080/zh.html)或[英文首页](http://127.0.0.1:8080/)。按 Ctrl+C 停止服务。
+| 页面 | 中文 | English |
+| --- | --- | --- |
+| 官网 | [首页](http://127.0.0.1:8080/zh.html) | [Home](http://127.0.0.1:8080/) |
+| 登录 | [登录页](http://127.0.0.1:8080/login-zh.html) | [Log in](http://127.0.0.1:8080/login.html) |
+| 后台 | [工作台](http://127.0.0.1:8080/dashboard/?lang=zh) | [Dashboard](http://127.0.0.1:8080/dashboard/) |
 
-## 更新网站
+登录时无需填写邮箱和密码，直接点击「登录」即可进入工作台。在终端按 Ctrl+C 可停止服务。
 
-| 文件 | 用途 |
+## 后台功能
+
+- **账号管理**支持创建和编辑账号、设置角色及启停状态。员工编号示例为 `XT001`。
+- **客户管理**列出客户联系方式。点击操作栏的眼睛图标，进入客户档案，查看备注和服务历史，或录入新服务。
+- **服务记录**包括上门时间、地点、指派员工、虫害问题、解决方案、最终结果和跟进计划。处理前、处理后的照片分开保存。编号 `XT00120261214001` 由 XT、员工号 001、服务日期和当天流水号组成。未指派时员工号用 000，编辑后保留原编号。
+- **预约日历**可分别设置每天上午和下午的可预约、不可预约或待确认状态，最远可设置到 12 个月后。官网按阿德莱德时间显示本月和下月。未修改的日期使用模拟排期。
+- **首页设置**可同时显示或隐藏中英文官网的日历。隐藏后仍能在后台编辑排期。
+
+## 数据保存与项目结构
+
+请在同一浏览器配置下，用相同的协议、主机名和端口打开官网与后台。修改会同步到其他同源标签页，换浏览器或设备后数据不互通。清除网站数据会删除本地记录和照片。
+
+| 位置 | 内容 |
 | --- | --- |
-| [frontend/public/index.html](frontend/public/index.html) | 英文页面内容及联系方式 |
-| [frontend/public/zh.html](frontend/public/zh.html) | 简体中文页面内容及联系方式 |
-| [frontend/public/assets/css/style.css](frontend/public/assets/css/style.css) | 两个版本共用的布局、字体和响应式样式 |
-| [frontend/public/assets/js/language.js](frontend/public/assets/js/language.js) | 切换语言并定位到对应栏目 |
-| [design/brand/](design/brand/) | 可编辑的 Illustrator 和 SVG 标志文件 |
-| [frontend/public/assets/](frontend/public/assets/) | 样式、脚本、字体与许可、图片、图标及动画 |
-| [frontend/public/data/](frontend/public/data/) | 排期配置。上线前请关闭模拟模式并填入真实排期 |
-| [backend/](backend/) | 后端规划。登录页目前仅做本地校验 |
-| [server/nginx/](server/nginx/) | Nginx 站点配置 |
-| [design/exports/](design/exports/) | 非部署用的品牌导出文件 |
-| [Dockerfile](Dockerfile) | 将 `frontend/public/` 目录中的文件复制到 Nginx 镜像 |
+| `frontend/public/` | 中英文官网、登录页和共用资源 |
+| `frontend/public/dashboard/` | Boron、Bootstrap 5 后台及 Select2、Flatpickr、Dropzone 组件 |
+| `frontend/public/data/schedule.js` | 官网与后台共用的排期逻辑和模拟数据 |
+| `localStorage` | `xt.office.v1` 保存账号、客户和服务记录，`xt.availability.v1` 保存排期与显示设置 |
+| `IndexedDB` | `xt.servicePhotos` 保存服务照片 |
+| `design/` | 品牌源文件和导出素材，位于网站目录之外 |
+| `server/nginx/default.conf` | 静态服务器配置 |
+| `backend/` | 后续接口开发说明 |
 
-修改栏目时，请保持中英文页面对应的栏目 ID 一致。中文字体经过精简，新增文案后请检查新用到的汉字能否正常显示。修改完成后，重新构建镜像并启动容器即可预览。
+Docker 镜像只提供静态前端。正式使用客户信息前，需要接入服务端身份验证、权限控制和共享存储。

@@ -21,15 +21,9 @@
     '排期更新可能有延迟。请联系我们确认最新空档，或申请额外的加急上门时段。'
   );
   get('.month-panel').prepend(note);
-  function sample(day) {
-    const date = new Date(day+'T00:00:00Z');
-    const index = date.getTime()/86400000;
-    if (date.getUTCDay() === 0) return {am:false,pm:false};
-    return {am:index%9===0 ? null : index%3!==0,
-            pm:index%7===3 ? null : index%4<2};
-  }
+  let settings = availabilityStore.read();
   const states = day => ['am','pm'].map(slot => {
-    const value = window.demoSchedule ? sample(day)[slot] : window.visitSchedule?.[day]?.[slot];
+    const value = availabilityStore.get(day,settings)[slot];
     return value === true ? 'open' : value === false ? 'full' : 'unknown';
   });
   const grid = get('.month-days');
@@ -51,7 +45,9 @@
       tr('Could you confirm a pest control visit on ','请帮我确认这天的上门时间：');
     link.href='sms:0433458491?body='+encodeURIComponent(message+day);
   }
-  function render() {
+  function render(keep=false) {
+    section.hidden = !settings.visible;
+    if(section.hidden) return;
     const [y,m] = today.split('-').map(Number);
     const start = new Date(Date.UTC(y,m-1+offset,1));
     const count = new Date(Date.UTC(y,m+offset,0)).getUTCDate();
@@ -85,7 +81,7 @@
       btn.setAttribute('aria-label',description);
       grid.append(btn);
     }
-    select(offset ? prefix+'01' : today);
+    select(keep && selected.startsWith(prefix) && selected>=today ? selected : offset ? prefix+'01' : today);
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
       grid.animate([{opacity:.4, transform:'translateX('+(offset?9:-9)+'px)'},{opacity:1,transform:'none'}],{duration:210,easing:'ease-out'});
   }
@@ -93,8 +89,11 @@
   get('.cal-next').onclick=()=>{offset=1;render()};
   function refresh() {
     const now=localDate();
+    const latest=availabilityStore.read();
+    if(JSON.stringify(latest)!==JSON.stringify(settings)){settings=latest;render(true)}
     if(now!==today){today=now;offset=0;render()}
   }
+  window.addEventListener('storage',refresh);
   window.addEventListener('pageshow',refresh);
   document.addEventListener('visibilitychange',refresh);
   setInterval(refresh,30000);

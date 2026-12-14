@@ -1,40 +1,61 @@
 <p align="center">
-  <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88">
+  <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
+  &nbsp;&nbsp;
+  <img src="design/brand/bug-logo/Preview.gif" alt="X Termite" width="88" height="88">
 </p>
 
 # X Termite & Pest Control
 
 **English** · [简体中文](README.zh-CN.md)
 
-A bilingual website for an Adelaide pest control business. Visitors can compare termite inspections, baiting and monitoring, and general pest treatments, then request a quote by phone, text, email or WeChat.
+X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual site explains pest treatments, shows morning and afternoon availability and lets visitors request a quote. The dashboard tracks customers, service visits and follow-ups.
 
-The site serves static HTML, CSS and JavaScript through Nginx. Both language versions work on desktop and mobile. Switching languages keeps the current section in view.
+**Local prototype. Use sample data only.** Anyone who opens the dashboard can access every feature. The login screen skips authentication, and roles are labels only.
 
 ## Run locally
 
-From the repository root, build the Docker image and start the web server.
+From the project root, start a static server with Python 3.
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public
+```
+
+Alternatively, use Docker with Nginx on the same port.
 
 ```sh
 docker build -t xtermitepest-docker .
 docker run --rm -p 127.0.0.1:8080:80 xtermitepest-docker
 ```
 
-Open the [English homepage](http://127.0.0.1:8080/) or the [Simplified Chinese homepage](http://127.0.0.1:8080/zh.html). Press Ctrl+C to stop the server.
+| Page | English | 简体中文 |
+| --- | --- | --- |
+| Website | [Home](http://127.0.0.1:8080/) | [首页](http://127.0.0.1:8080/zh.html) |
+| Sign in | [Log in](http://127.0.0.1:8080/login.html) | [登录](http://127.0.0.1:8080/login-zh.html) |
+| Dashboard | [Dashboard](http://127.0.0.1:8080/dashboard/) | [工作台](http://127.0.0.1:8080/dashboard/?lang=zh) |
 
-## Update the site
+Leave the login fields blank and select **Log in**. Press Ctrl+C in the terminal to stop the server.
 
-| File | Purpose |
+## Try the dashboard
+
+- **Accounts** lets you create and edit profiles, assign roles and change account status. Employee IDs look like `XT001`.
+- **Customers** lists contact details. Select the eye icon to open a profile, read notes or add a service record.
+- **Service records** includes the technician, time, location, pest issue, solution, outcome, follow-up and separate before and after photos. A code such as `XT00120261214001` combines XT, employee 001, the service date and the day's sequence number. Unassigned visits use 000. Editing a record keeps its original code.
+- **Availability** lets you set each half-day to available, unavailable or unconfirmed through the month 12 months ahead. The public site shows the current and following month in Adelaide time. Dates you haven't edited show sample slots.
+- **Homepage** hides or shows the calendar in both languages. Hiding it preserves the schedule.
+
+## Data and files
+
+Open the site and dashboard in the same browser profile at the same origin (protocol, host and port). Changes sync across tabs. Other devices and browser profiles have separate data. Clearing site data removes records and photos.
+
+| Location | Contents |
 | --- | --- |
-| [frontend/public/index.html](frontend/public/index.html) | English content and contact links |
-| [frontend/public/zh.html](frontend/public/zh.html) | Simplified Chinese content and contact links |
-| [frontend/public/assets/css/style.css](frontend/public/assets/css/style.css) | Shared layout, typography and responsive styles |
-| [frontend/public/assets/js/language.js](frontend/public/assets/js/language.js) | Language switching and section navigation |
-| [design/brand/](design/brand/) | Editable Illustrator and SVG logo files |
-| [frontend/public/assets/](frontend/public/assets/) | Styles, scripts, fonts and licences, images, icons and animations |
-| [frontend/public/data/](frontend/public/data/) | Schedule settings. Disable demo mode and supply real slots before launch |
-| [backend/](backend/) | Planned backend. Login currently validates locally only |
-| [server/nginx/](server/nginx/) | Nginx site configuration |
-| [design/exports/](design/exports/) | Brand exports excluded from deployment |
-| [Dockerfile](Dockerfile) | Copies the contents of `frontend/public/` into the Nginx image |
+| `frontend/public/` | Website, login pages and shared assets |
+| `frontend/public/dashboard/` | Boron and Bootstrap 5 interface, Select2, Flatpickr and Dropzone |
+| `frontend/public/data/schedule.js` | Shared schedule and sample slots |
+| `localStorage` | Accounts, customers and visits in `xt.office.v1`, calendar settings in `xt.availability.v1` |
+| `IndexedDB` | Photos in `xt.servicePhotos` |
+| `design/` | Brand assets and exports outside the web root |
+| `server/nginx/default.conf` | Static server configuration |
+| `backend/` | Notes for future API work |
 
-Keep section IDs in sync across both pages. The Chinese fonts are subsetted, so check that any new characters display correctly. Rebuild the image and restart the container to preview changes.
+The Docker image serves only the static frontend. Before using real customer information, add server-side authentication, access controls and shared storage.
