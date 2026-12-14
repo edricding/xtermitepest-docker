@@ -1,6 +1,8 @@
 <p align="center">
   <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
   &nbsp;&nbsp;
+  <img src="design/brand/intro-van.gif" alt="X Termite service van" height="88">
+  &nbsp;&nbsp;
   <img src="design/brand/bug-logo/Preview.gif" alt="X Termite" width="88" height="88">
 </p>
 
