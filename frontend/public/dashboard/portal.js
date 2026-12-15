@@ -112,7 +112,7 @@ const go=(id,label)=>`<a href="#${id}">${label} ${icon('arrow-up-right')}</a>`;
 const create=(kind,id='')=>`<button class="btn btn-outline-primary" data-kind="${kind}" data-customer="${id}">${icon('plus')} ${add[kind]}</button>`;
 function rowAction(kind,id,adding=false){
  const label=adding?add[kind]:edit;
- return `<button type="button" class="link-reset fs-20 p-1 bg-transparent border-0" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
+ return `<button type="button" class="btn btn-soft-${adding?'success':'warning'} btn-icon btn-sm rounded-circle" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
 }
 const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
 const pending=db=>db.visits.filter(v=>v.done==='no'&&!['booked','inspected'].includes(v.stage)).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
@@ -138,7 +138,6 @@ function dashboard(db,state){
  ${card(labels.settings,`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
 }
 const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
-const doneLabels={no:tr('Follow-up needed','待跟进'),yes:tr('Closed','已完成')};
 const activeLabels={yes:tr('Active','正常'),no:tr('Disabled','已停用')};
 // Keep employee numbers and issued codes stable across later edits.
 const employeeCode=a=>a.employeeNo?'XT'+a.employeeNo:'—';
@@ -216,7 +215,18 @@ function thumbnails(el,files,label,remove){
   const tile=document.createElement('div');
   const link=document.createElement('a');
   link.href=URL.createObjectURL(file);
-  link.target='_blank';link.rel='noopener';
+  link.onclick=e=>{
+   e.preventDefault();
+   const viewer=document.createElement('dialog');
+   viewer.className='photo-viewer';
+   viewer.innerHTML=`<div class="d-flex align-items-center justify-content-between p-2"><strong></strong><button class="btn-close m-1" aria-label="${tr('Close','关闭')}"></button></div>`;
+   viewer.querySelector('strong').textContent=img.alt;
+   viewer.append(img.cloneNode());
+   (el.closest('.modal')||document.body).append(viewer);
+   viewer.onclick=event=>{if(event.target===viewer||event.target.closest('button'))viewer.close()};
+   viewer.onclose=()=>viewer.remove();
+   viewer.showModal();
+  };
   const img=new Image();
   img.src=link.href;img.alt=label+' '+(i+1);
   link.append(img);tile.append(link);
@@ -293,7 +303,7 @@ function editPhotos(form,set){
 
 function viewCustomer(id){
  const title=tr('View customer profile','查看客户档案');
- return `<a class="link-reset fs-20 p-1" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
+ return `<a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
 }
 function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
@@ -302,7 +312,31 @@ const inspection=tr('Initial inspection','现场初检'),summary=tr('Final revie
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
 const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
-const progress=v=>({booked:tr('Awaiting inspection','待初检'),inspected:tr('Awaiting review','待验收'),...outcomes})[v.stage]||doneLabels[v.done];
+const stages={booked:tr('Awaiting inspection','待初检'),inspected:tr('Awaiting review','待验收'),...outcomes};
+const stageOf=v=>v.stage||(v.done==='yes'?'closed':'followup');
+const tones={booked:['info','calendar-event'],inspected:['primary','clipboard-check'],closed:['success','check'],followup:['warning','clock'],revisit:['danger','calendar-event'],yes:['success','check'],no:['danger','x']};
+function badge(key,label){
+ const [tone,symbol]=tones[key];
+ return `<span class="badge badge-soft-${tone} fs-12 p-1">${icon(symbol)} ${esc(label)}</span>`;
+}
+const progress=v=>badge(stageOf(v),stages[stageOf(v)]);
+function orderDetails(db,v,c){
+ const tech=db.accounts.find(a=>a.id===v.staff);
+ const steps=[tr('Booking','预约派单'),inspection,summary];
+ const current=outcomes[v.stage]||(!v.stage&&v.done==='yes')?3:v.diagnosis?2:1;
+ const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 py-2"><span class="avatar-sm rounded-circle d-inline-flex align-items-center justify-content-center ${i<current?'bg-success-subtle text-success':'bg-light text-muted'}">${icon(i<current?'check':'clock')}</span>${step}</li>`).join('');
+ const facts=(...parts)=>`<dl class="report mb-0">${parts.join('')}</dl>`;
+ return `<div class="order-detail">
+ <div class="tools mb-3"><h2>${esc(v.code)}</h2>${progress(v)}<div class="ms-auto row-actions">${rowAction('visits',v.id)}</div></div>
+ <div class="row">
+ <div class="col-xl-4 col-lg-6">${card(tr('Timeline','服务进度'),`<ol class="list-unstyled mb-0">${timeline}</ol>`)}</div>
+ <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
+ <div class="col-xl-4">${card(person(c.id,c.name),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),viewCustomer(c.id))}</div>
+ </div><div class="row">
+ <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
+ <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment])))}<section class="card">${workflow(v)}</section></div>
+ </div></div>`;
+}
 function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
@@ -317,7 +351,7 @@ function serviceCard(db,v){
  const images=photoCards(v.photoSet);
  return `<article class="card service-card">
  <header class="card-header"><div class="tools"><h3><small>${tr('Service code','服务编号')}</small>${esc(v.code)}</h3>
- <span class="badge ${v.done==='yes'?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${progress(v)}</span></div>
+ ${progress(v)}</div>
  <div class="row-actions text-muted">${rowAction('visits',v.id)}</div></header>
  <div class="card-body">
  <dl class="facts">
@@ -351,6 +385,7 @@ function person(id,name){
  const n=id==='admin'?1:2+Array.from(id).reduce((a,c)=>a+c.charCodeAt(0),0)%7;
  return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="boron/avatar-${n}.jpg">${esc(name)}</span>`;
 }
+let stageFilter='',dates=[],rangePicker;
 function table(db){
  const tasks=page==='tasks';
  let list=tasks?recent(db).filter(v=>v.staff).reverse():page==='visits'?recent(db):db[page];
@@ -362,19 +397,24 @@ function table(db){
  cols.tasks[4]=technician;
  const staffNames=Object.fromEntries(db.accounts.filter(a=>a.role!=='customer'||db.visits.some(v=>v.staff===a.id)).map(a=>[a.id,a.name]));
  const rows=list.map(v=>{
- const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roles[v.role],activeLabels[v.active]]:
- page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),db.visits.filter(r=>r.customer===v.id).length]:
- [esc(v.code),person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
- return `<tr data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="link-reset fs-20 p-1" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${tasks?'':rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
+ const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),`<span class="badge border text-primary p-1">${roles[v.role]}</span>`,badge(v.active,activeLabels[v.active])]:
+ page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
+ [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
+ return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="btn btn-soft-primary btn-icon btn-sm rounded-circle" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${tasks?'':rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
  }).join('');
  return `<div class="card"><div class="card-header"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
- ${tasks||page==='visits'?`<select id="filter" class="form-select w-auto mw-100">${options(tasks?{'':tr('All technicians','全部技术人员'),...staffNames}:{'':tr('All records','全部记录'),pending:tr('Follow-ups','待跟进'),...Object.fromEntries(db.customers.map(c=>[c.id,c.name]))},filter)}</select>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${empty()}</div></div></div>`;
+ ${tasks||page==='visits'?`<div class="order-filters">
+ <div><select id="filter" aria-label="${tasks?technician:client}"  class="form-select w-auto mw-100">${options(tasks?{'':tr('All technicians','全部技术人员'),...staffNames}:{'':tr('All records','全部记录'),pending:tr('Follow-ups','待跟进'),...Object.fromEntries(db.customers.map(c=>[c.id,c.name]))},filter)}</select></div>
+ <div><select id="stage-filter" aria-label="${tr('Status','状态')}">${options({'':tr('All statuses','全部状态'),...stages},stageFilter)}</select></div>
+ <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${dateLabel}" placeholder="${tr('Service date range','服务日期范围')}"></div>
+ <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${empty()}</div></div></div>`;
 }
 function search(){
  let found=false;
  for(const row of document.querySelectorAll('[data-search]')){
-   row.hidden=!row.dataset.search.toLowerCase().includes(query.trim().toLowerCase());
+   const {stage,date}=row.dataset;
+   row.hidden=!!(stageFilter&&stage!==stageFilter)||!!(dates.length&&(date<dates[0]||date>(dates[1]||dates[0])))||!row.dataset.search.toLowerCase().includes(query.trim().toLowerCase());
    if(!row.hidden)found=true;
  }
  $('#empty').hidden=found;
@@ -534,7 +574,7 @@ function openForm(kind,id,customer,stage='booking'){
   try{localStorage.setItem(key,JSON.stringify(latest))}
   catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
   if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
-  closeForm();query='';render();notify(tr('Saved locally','已保存到本机'));
+  closeForm();render();notify(tr('Saved locally','已保存到本机'));
  };
  modal=new bootstrap.Modal(editor);
  modal.show();
@@ -578,6 +618,9 @@ function calendar(state,db){
  ${card(labels.settings,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',labels.settings)}`,status(state.visible))}</div></div>`;
 }
 function render(){
+ rangePicker?.destroy();
+ rangePicker=null;
+ document.querySelector('.photo-viewer')?.close();
  clearImages($('#content'));
  releaseSelects($('#content'));
  const db=read(),state=store.read();
@@ -591,7 +634,7 @@ function render(){
    if(record){
      const visit=db.visits.find(v=>v.id===record);
      const customer=visit&&db.customers.find(c=>c.id===visit.customer);
-     view=customer?`<div class="customer-profile">${card(person(customer.id,customer.name),`<dl class="facts">${detail(phone,customer.phone,'phone')}${detail(email,customer.email,'mail')}${detail(address,customer.address,'map-pin')}</dl>`)}${serviceCard(db,visit)}</div>`:empty();
+     view=customer?orderDetails(db,visit,customer):empty();
      action=`<a class="btn btn-outline-primary" href="#${page==='calendar'?'calendar/'+selected:page}">${icon('arrow-left')} ${labels[page]}</a>`;
    }else view=calendar(state,db);
  }else if(page==='settings'){
@@ -609,6 +652,19 @@ function render(){
  showPhotos();
  enhanceSelects($('#content'));
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
+ if($('#range')){
+   rangePicker=flatpickr($('#range'),{
+    mode:'range',locale:zh?'zh':'default',disableMobile:true,monthSelectorType:'static',
+    dateFormat:'Y-m-d',defaultDate:dates,
+    onChange:(selected,_,fp)=>{dates=selected.map(d=>fp.formatDate(d,'Y-m-d'));search()}
+   });
+   jq('#stage-filter').on('change.portal',e=>{stageFilter=e.target.value;search()});
+   $('#reset-filters').onclick=()=>{
+    query=filter=stageFilter='';dates=[];
+    if(page==='tasks'){taskStaff='';sessionStorage.removeItem('xt.taskStaff')}
+    render();
+   };
+ }
  jq('#filter').on('change.portal',e=>{filter=e.target.value;if(page==='tasks'){taskStaff=filter;sessionStorage.setItem('xt.taskStaff',filter)}queueMicrotask(render)});
  jq('#month,#year').on('change.portal',e=>{
    const start=e.target.id==='month'?e.target.value:e.target.value+selected.slice(4,7)+'-01';
@@ -635,11 +691,13 @@ jq('#content').on('change','#visible',e=>{
 });
 function route(){
  const [name,id]=location.hash.slice(1).split('/');
+ const returning=page===name&&['tasks','visits'].includes(name)&&id!=='pending';
+ if(!returning){dates=[];stageFilter='';query=''}
  page=Object.hasOwn(labels,name)?name:'home';
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id)))selected=id;
  if(editor.classList.contains('show'))closeForm();
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);
- query='';filter=page==='tasks'?taskStaff:id==='pending'||page==='customers'?id||'':'';
+ if(!returning)filter=page==='tasks'?taskStaff:id==='pending'||page==='customers'?id||'':'';
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
