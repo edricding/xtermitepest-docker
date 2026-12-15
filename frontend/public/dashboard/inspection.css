@@ -53,3 +53,18 @@ body:has(.report-shell) .page-content{margin:0;padding:0;width:100%}
  .inspection-paper{box-shadow:none;border:0;padding:0}
  .inspection-paper section,.inspection-paper tr{break-inside:avoid}
 }
+@media print{
+ body:has(.report-shell) :is(.wrapper,.page-content,#content){display:block!important;margin:0!important;padding:0!important;overflow:visible!important;height:auto!important}
+ .report-shell{padding:0}
+ .inspection-paper{font-size:12px;line-height:1.4}
+ .inspection-paper header{padding-bottom:8px}
+ .inspection-paper header .document-qr{margin-block:0;width:82px}
+ .inspection-paper section,.report-heading{margin-top:12px;padding-top:10px;line-height:1.4}
+ .inspection-meta{gap:10px}
+ .inspection-paper h1{font-size:23px;margin-bottom:4px}
+ .inspection-paper h2{font-size:15px;margin-bottom:6px}
+ .inspection-paper p{margin-bottom:8px}
+ .inspection-paper .photo-list{grid-template-columns:repeat(5,1fr)}
+ .inspection-paper .signed-mark{width:170px}
+ .inspection-lines :is(th,td),.quote-total{padding:6px}
+}

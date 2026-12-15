@@ -325,7 +325,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .bill-totals>div:last-of-type b{font-size:19px;font-weight:750}
 .bill-totals p{font-size:11px;text-align:right;margin:9px 0 0}
 .bill footer{border-top:1px dashed #adb7c4;padding-top:25px}
-.bill footer>b{display:block;font-size:16px;margin-bottom:4px}
+.bill-note>div>b{display:block;font-size:16px;margin-bottom:4px}
 .bill-end{border-top:2px solid var(--amber);margin-top:56px;padding:13px 0 0;font-size:11px;flex-wrap:wrap}
 @media screen and (max-width:780px){
  .bill{--amount-inset:8px;padding:18px 14px;font-size:12px}
@@ -350,7 +350,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
  body:has(.bill) *:has(.bill){display:block!important;margin:0!important;padding:0!important;overflow:visible!important;height:auto!important}
  .bill{padding:0;border:none;box-shadow:none;max-width:none;print-color-adjust:exact;font-size:12px}
  .bill-breakdown,.bill footer,.bill tr{break-inside:avoid}
- .bill-end{margin-top:24mm}
+ .bill-end{margin-top:6mm}
 }
 
 .avatar-choice{cursor:pointer;padding:2px;border:2px solid transparent}
@@ -385,3 +385,14 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .item-table label span{display:block;margin-bottom:4px;font-size:13px}
 }
 #editor .was-validated .item-table .form-control:valid{background-image:none}
+
+.document-qr{display:block;flex:none;width:104px;height:auto;aspect-ratio:1;margin-right:-8px}
+.inspection-paper header .document-qr{margin-left:auto;margin-block:-22px -8px}
+.bill-note{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.bill-note+.bill-end{margin-top:24px}
+@media screen and (max-width:575px){
+ .document-qr{width:74px;margin-right:-5px}
+ .inspection-paper header .document-qr{margin-block:0}
+ .inspection-paper header>div{min-width:0}
+ .bill-note{gap:8px}
+}

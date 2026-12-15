@@ -573,6 +573,9 @@ function invoicePage(v,back){
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
  return {action:tools,view:invoiceSheet(v)};
 }
+function documentQR(){
+ return `<img class="document-qr" src="document-placeholder.svg" width="100" height="100" alt="${tr('QR code placeholder','二维码占位图')}">`;
+}
 function invoiceSheet(v){
  const issuer=v.issuer||originalIssuer;
  const companyName=esc(issuer.name),companyEmail=esc(issuer.email);
@@ -604,8 +607,9 @@ function invoiceSheet(v){
  <div class="bill-totals">${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','−'+money(discount)):''}
  ${line('Total',money(v.cents))}${line('Amount paid',money(v.paidCents))}
  ${line('Amount due',balance)}<p>No GST has been charged.</p></div></section>
- <footer><b>Thank you for your business.</b>
+ <footer><div class="bill-note"><div><b>Thank you for your business.</b>
  ${!transfer||cancelled||paid?'':`<div>Please use <b>${esc(v.invoiceNo)}</b> as your bank transfer reference.</div>`}
+ </div>${documentQR()}</div>
  <div class="bill-end"><span>${companyName}</span><span>${companyPhone}</span><span>${companyEmail}</span></div></footer></article>`;
 }
 function invoiceSummary(){
