@@ -509,7 +509,7 @@ function paymentPreview(v,db){
 }
 function invoicePage(v,back){
  const editButton=`<button data-id="${v.id}" data-stage="invoice" data-kind="visits" class="btn btn-outline-primary">${icon('pencil')} ${register(v)}</button>`;
- const ready=!!methods[billMethod(v)]&&(billMethod(v)!=='transfer'||validBank(v))&&['billTo','jobLocation','description','qty','unit','discount','received','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
+ const ready=!!methods[billMethod(v)]&&(billMethod(v)!=='transfer'||validBank(v))&&invoiceItems(v).every(item=>item.description?.trim()&&item.qty>0&&String(item.unit??'').trim())&&['billTo','jobLocation','discount','received','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
  const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>${editButton}
  ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}${back}</div>`;
  if(!ready)return {action:tools,view:`<p>${tr('Complete the missing invoice details before printing.','请先编辑发票，补齐缺失的开票信息。')}</p>`};
@@ -538,7 +538,7 @@ function invoiceSheet(v){
  <div><small>Due date</small><b>${date(v.payBy)}</b></div>
  </section>
  <table><thead><tr><th>#</th><th>Service description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
- <tbody><tr><td>01</td><td>${esc(v.description)}</td><td>${esc(v.qty)}</td><td>${money(Math.round(v.unit*100))}</td><td>${money(subtotal)}</td></tr></tbody></table>
+   <tbody>${invoiceItems(v).map((item,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${esc(item.description)}</td><td>${esc(item.qty)}</td><td>${money(Math.round(item.unit*100))}</td><td>${money(itemAmount(item))}</td></tr>`).join('')}</tbody></table>
  <section class="bill-breakdown">
  <div class="bill-transfer">${cancelled?'This invoice has been cancelled.':paid?'Payment received.':''}
  ${!transfer?`<small>Payment method</small><b>${paymentNames[method]}</b>`:cancelled||paid?'<small>Payment method</small>Bank transfer':`<small>Bank transfer</small>
@@ -731,6 +731,36 @@ editor.addEventListener('hidden.bs.modal',()=>{
  modal.dispose();
  editor.replaceChildren();
 });
+function invoiceItems(v){
+ return v.invoiceItems?.length?v.invoiceItems:[{description:v.description,qty:v.qty,unit:v.unit}];
+}
+const itemAmount=item=>Math.round(item.unit*100)*item.qty;
+const itemSubtotal=items=>items.reduce((sum,item)=>sum+itemAmount(item),0);
+function itemRow(item={}){
+ const input=(key,label,control)=>`<div class="${key==='description'?'col-12 col-md-6':'col-6 col-md-3'}">
+  <label class="form-label w-100 mb-0">${label} <span class="text-danger">*</span>
+  ${control}</label></div>`;
+ return `<fieldset class="border-top pt-2 mb-2" data-item>
+  <div class="d-flex align-items-center justify-content-between">
+   <strong data-line></strong><div class="d-flex align-items-center gap-2">
+   <output class="fw-semibold"></output>
+   <button type="button" class="border-0 bg-transparent text-danger fs-20" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></div></div>
+  <div class="row g-2">
+  ${input('description',tr('Description','收费项目'),`<textarea class="form-control mt-1" rows="1" required>${esc(item.description??'')}</textarea>`)}
+  ${input('qty',tr('Quantity','数量'),`<input class="form-control mt-1" type="number" min="1" max="9999" step="1" required value="${esc(item.qty??1)}">`)}
+  ${input('unit',tr('Unit price (AUD)','单价（澳元）'),`<input class="form-control mt-1" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}">`)}
+  </div></fieldset>`;
+}
+function readItems(form){
+ return [...form.querySelectorAll('[data-item]')].map((row,i,rows)=>{
+  const [qty,unit]=row.querySelectorAll('input');
+  const item={description:row.querySelector('textarea').value.trim(),qty:qty.value,unit:unit.value};
+  row.querySelector('[data-line]').textContent=tr('Item ','项目 ')+(i+1);
+  row.querySelector('[data-remove]').hidden=rows.length===1;
+  row.querySelector('output').textContent=money(itemAmount(item));
+  return item;
+ });
+}
 function openForm(kind,id,customer,stage='booking'){
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
  const field=(k,title,type='text',required=true,initial='')=>{
@@ -751,9 +781,11 @@ function openForm(kind,id,customer,stage='booking'){
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,data.place||'')+
-   field('description',tr('Description','收费项目'),'area',true,data.pest||data.issue||'')+
-   field('qty',tr('Quantity','数量'),'number',true,'1')+
-   field('unit',tr('Unit price (AUD)','单价（澳元）'),'number',true,data.cents!=null?data.cents/100:data.quote||'')+
+   `<div class="col-12"><div id="invoice-items">${(data.invoiceItems?.length?data.invoiceItems:[{
+    description:data.description??data.pest??data.issue,qty:data.qty??1,
+    unit:data.unit??(data.cents!=null?data.cents/100:data.quote)
+   }]).map(itemRow).join('')}</div>
+   <button type="button" class="btn btn-outline-primary btn-sm" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`+
    field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
    field('reason',tr('Discount reason','折扣原因'),'text',false)+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
@@ -790,9 +822,21 @@ function openForm(kind,id,customer,stage='booking'){
  if(stage==='invoice'){
   const f=form.elements;
   f.invoiceNo.readOnly=true;
-  for(const k of ['qty','unit','discount','received'])Object.assign(f[k],{min:k==='qty'?1:0,max:k==='qty'?9999:99999999,step:k==='qty'?1:0.01});
+  for(const k of ['discount','received'])Object.assign(f[k],{min:0,max:99999999,step:0.01});
+  const list=form.querySelector('#invoice-items');
+  form.querySelector('#add-item').onclick=()=>{
+   list.insertAdjacentHTML('beforeend',itemRow());
+   calculate();
+   list.lastElementChild.querySelector('textarea').focus();
+  };
+  list.onclick=e=>{
+   const remove=e.target.closest('[data-remove]');
+   if(!remove||list.childElementCount<2)return;
+   remove.closest('[data-item]').remove();
+   calculate();
+  };
   function calculate(){
-   const total=Math.round(f.unit.value*100)*f.qty.value-Math.round(f.discount.value*100);
+   const total=itemSubtotal(readItems(form))-Math.round(f.discount.value*100);
    f.reason.required=Number(f.discount.value)>0;
    form.querySelector('[for="field-reason"]').textContent=tr('Discount reason','折扣原因')+(f.reason.required?' *':'');
    f.received.readOnly=f.paymentState.value==='paid';
@@ -854,9 +898,10 @@ function openForm(kind,id,customer,stage='booking'){
    }
    if(v.issuedOn>today()||v.payBy<v.issuedOn)return error(tr('Check the issue and due dates.','开票日期不能晚于今天，付款截止日不能早于开票日期。'));
    if(read().visits.some(row=>row.id!==id&&row.invoiceNo?.toLowerCase()===v.invoiceNo.toLowerCase()))return error(tr('Invoice ID already exists.','该发票编号已登记。'));
-   v.cents=Math.round(v.unit*100)*v.qty-Math.round(v.discount*100);
+   v.invoiceItems=readItems(form);
+   v.cents=itemSubtotal(v.invoiceItems)-Math.round(v.discount*100);
    v.paidCents=Math.round(v.received*100);
-   if(v.cents<0||v.paidCents>v.cents)return error(tr('Check the discount and payment against the total.','折扣不能超过小计，实收不能超过合计。'));
+   if(!Number.isSafeInteger(v.cents)||v.cents<0||v.paidCents>v.cents)return error(tr('Check the discount and payment against the total.','折扣不能超过小计，实收不能超过合计。'));
    if(v.paymentState!=='cancelled')v.paymentState=v.paidCents===v.cents?'paid':'open';
   }
   if(stage==='inspection'&&!form.elements.quote.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));
@@ -889,6 +934,7 @@ function openForm(kind,id,customer,stage='booking'){
   if(kind==='accounts'&&original?.employeeNo)v.employeeNo=original.employeeNo;
   if(kind==='visits'){
    const merged={...original,...v};
+   if(stage==='invoice')for(const k of ['description','qty','unit'])delete merged[k];
    if(stage==='invoice'&&v.invoicePayment!=='transfer')for(const k of Object.keys(bankFields))delete merged[k];
    Object.assign(v,merged,{code:original?.code||issueCode(latest,merged)});
   }

@@ -61,7 +61,7 @@ erDiagram
 |---|---|
 | invoiceNo、issuedOn、payBy | 发票编号、开票日、付款截止日。开票日不晚于当地今天，截止日不早于开票日，默认七天 |
 | billTo、jobLocation | 付款方、上门地址快照，默认客户姓名和服务单 place。三份地址独立保存 |
-| description、qty、unit | invoice_items 收费项目、正整数数量、澳元单价。当前一行，未来按行号排序 |
+| invoiceItems[] | invoice_items 按数组顺序保存行号、description、qty（正整数）、unit（澳元单价，入库转分）。每张发票至少一项，合计为各行金额之和减整单折扣。旧单的同名顶层字段作为首行导入 |
 | discount、reason | 非负折扣，不能超过小计。有折扣必须填写原因 |
 | cents、received、paidCents | 合计澳分、实收澳元输入、实收澳分。旧版只有 cents 时已付款按全额推算，其余待核对。不能虚构付款日期或支付渠道 |
 | paymentState | open、paid、cancelled。open 且 payBy 早于今天显示 overdue。逾期为计算值。作废不计入实收和待收 |
