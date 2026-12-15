@@ -404,13 +404,16 @@ function invoiceRow(db,v,headers){
  <button class="btn btn-soft-warning btn-icon btn-sm rounded-circle" data-kind="visits" data-id="${v.id}" data-stage="invoice" aria-label="${register(v)}">${icon('pencil')}</button>
  </div></td></tr>`;
 }
+// Keep legacy invoices accessible even if the original inspection was not imported.
+const canInvoice=v=>Boolean(v.invoiceNo||v.diagnosis);
 function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
  ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${badge(invoiceStatus(v),billingStates[invoiceStatus(v)])}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
- ${button('inspection',inspection,true)}${button('invoice',register(v),true)}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
+ ${button('inspection',inspection,true)}${button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
  ${button('summary',summary,v.diagnosis)}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
+ ${!canInvoice(v)?`<small class="text-muted">${tr('Save the initial inspection before creating an invoice.','保存现场初检后即可开票。')}</small>`:''}
  ${v.diagnosis?`<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small>`:''}</footer>`;
 }
 function serviceCard(db,v){
@@ -478,7 +481,7 @@ function table(db){
  <div><select id="stage-filter" aria-label="${tr('Status','状态')}">${options({'':tr('All statuses','全部状态'),...(billing?billingStates:stages)},stageFilter)}</select></div>
  <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${billing?issuedLabel:dateLabel}" placeholder="${billing?tr('Issue date range','开票日期范围'):tr('Service date range','服务日期范围')}"></div>
  <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Open a service record and select Create invoice.','打开服务详情，点击「开具发票」即可添加已开具的发票。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
 }
 function search(){
  let found=false;
@@ -546,6 +549,7 @@ function openForm(kind,id,customer,stage='booking'){
  const choices=items=>Object.fromEntries(items.map(x=>[x.id,x.name+(x.employeeNo?' · '+employeeCode(x):'')+(x.phone?' · '+x.phone:'')]));
  let body='';
  if(stage==='invoice'){
+  if(!canInvoice(data))return;
   const last=db.visits.find(row=>row.bankName&&row.bsb&&row.bankNumber);
   const next=Math.max(0,...db.visits.map(row=>Number(/^INV-(\d{1,9})$/.exec(row.invoiceNo)?.[1]||0)))+1;
   body=field('invoiceNo',invoiceLabel,'text',true,'INV-'+String(next).padStart(4,'0'))+
@@ -808,9 +812,10 @@ jq('#content').on('change','#visible',e=>{
  render();
  notify(tr('Saved locally','已保存到本机'));
 });
-function route(){
+function route(event){
  const [name,id]=location.hash.slice(1).split('/');
- const returning=page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
+ const leavingPending=event?.oldURL&&new URL(event.oldURL).hash==='#visits/pending'&&!id;
+ const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
  if(!returning){dates=[];stageFilter='';query=''}
  page=Object.hasOwn(labels,name)?name:'home';
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id)))selected=id;
