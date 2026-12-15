@@ -95,8 +95,8 @@ visits.parentVisitId 对应 services 表的可空自引用外键 parent_visit_id
 
 | 目标表 | 本地字段与关系 |
 |---|---|
-| inventory_products | inventory[].id 主键，name 在未归档商品中唯一，type 为 consumable、equipment 或 asset，unit 包装单位，price 售价，cost 最近采购单价，qty 结存数量，value 库存成本，archived 软删除 |
-| inventory_movements | movements[] 按发生顺序倒序，数据库增加流水主键。at 为 UTC 时间，type 为 receive、adjust、issue、reverse 或 archive。itemId 关联商品，name、unit 为快照，delta 为带符号数量，balance 为变动后数量，amount 为本次成本绝对值 |
+| inventory_products | inventory[].id 主键，name 与可选 brand 组合在未归档商品中唯一，notes 为选填内部描述备注（不进入报价与发票），type 为 consumable、equipment 或 asset，unit 包装单位，price 售价，cost 最近采购单价，qty 结存数量，value 库存成本，archived 软删除 |
+| inventory_movements | movements[] 按发生顺序倒序，数据库增加流水主键。at 为 UTC 时间，type 为 receive、adjust、issue、reverse 或 archive。itemId 关联商品，name、brand、unit 为快照，delta 为带符号数量，balance 为变动后数量，amount 为本次成本绝对值 |
 | 流水归属 | actorId、actor 为操作账号及姓名，静态版使用当前模拟管理员。staffId、staff 为订单技术人员及姓名。visitId、code、invoice 保存订单外键及编号快照，非订单变动可空。上线后操作人从服务端会话读取 |
 | quote_items、invoice_items | visits.quoteItems 和 invoiceItems 均按顺序保存 description、qty、unit（此处为澳元单价）、可空 stockId 商品外键。人工项目不动库存。仅耗材可选，保存报价时锁定价格快照，不预占库存 |
 

@@ -824,7 +824,7 @@ function readItems(form){
 }
 function itemEditor(db,items,lockStock=false){
  const stock=db.inventory.filter(x=>!x.archived&&x.type==='consumable');
- const picker=options({'':'',...Object.fromEntries(stock.map(x=>[x.id,`${x.name} · ${x.qty} ${x.unit} · ${money(x.price)}`]))},'');
+ const picker=options({'':'',...Object.fromEntries(stock.map(x=>[x.id,`${productLabel(x)} · ${x.qty} ${x.unit} · ${money(x.price)}`]))},'');
  return    `<div class="col-12">
    <label class="form-label" for="stock-choice">${tr('Add from inventory','从库存添加')}</label>
    <select class="form-select" name="stockChoice" id="stock-choice">${picker}</select>
@@ -917,7 +917,7 @@ function openForm(kind,id,customer,stage='booking'){
    if(match)match.querySelector('input').stepUp();
    else{
     if(placeholder&&list.childElementCount===1&&list.firstElementChild===placeholder&&!placeholder.dataset.edited)list.replaceChildren();
-    list.insertAdjacentHTML('beforeend',itemRow({stockId:x.id,description:x.name,unit:(x.price/100).toFixed(2)},quoting));
+    list.insertAdjacentHTML('beforeend',itemRow({stockId:x.id,description:productLabel(x),unit:(x.price/100).toFixed(2)},quoting));
    }
    calculate();
   });
