@@ -389,7 +389,7 @@ function settingsMenu(){
    <a class="side-nav-link ${current?'active':''}" href="#settings/${id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
   </li>`;
  }).join('');
- return `<li class="side-nav-item">
+ return `<li class="side-nav-item ${open?'active':''}">
   <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarSettings" role="button" aria-controls="sidebarSettings" aria-expanded="${open}">
    <span class="menu-icon">${icon('settings')}</span><span class="menu-text">${labels.settings}</span><span class="menu-arrow"></span>
   </a>

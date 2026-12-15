@@ -4,8 +4,6 @@ html{--bs-secondary:#f0a23c;--bs-secondary-rgb:240,162,60}
 .brand small{display:block;font-size:9px;letter-spacing:.9px}
 .sidenav-menu{overflow:auto;z-index:1031}
 .side-nav-title{margin-top:18px}
-#sidebarSettings a[aria-current=page]{color:#fff!important;background:#24201b;box-shadow:inset 3px 0 #f0a23c}
-#sidebarSettings a[aria-current=page] .menu-text{color:inherit}
 .topbar-menu,.tools,.heading,.pair{display:flex;align-items:center;gap:12px}
 .topbar-menu,.heading,.pair{justify-content:space-between}
 .tools,.heading{flex-wrap:wrap}
