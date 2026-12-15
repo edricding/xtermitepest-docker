@@ -1216,7 +1216,7 @@ function render(){
  for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
  showPhotos();
  enhanceSelects($('#content'));
- if(page==='inventory')bindStock(db);
+ if(page==='inventory')bindStock();
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
  if($('#range')){
    rangePicker=flatpickr($('#range'),{

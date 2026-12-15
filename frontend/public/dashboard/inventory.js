@@ -50,15 +50,14 @@ function inventoryView(db){
  const stats=stockSection()==='stats',items=db.inventory.filter(x=>!x.archived);
  const types=stockTypes(),events=movementTypes(),name=tr('Product','商品'),cost=tr('Cost (AUD)','成本（澳元）');
  const headers=stats?[tr('Date & time','时间'),name,tr('Movement','出入库类型'),tr('Change','变动'),tr('Balance','结存'),tr('Cost per unit','单位成本'),cost,tr('Recorded by','操作人'),technician,tr('Service / invoice','订单 / 发票')]:
- [name,tr('Category','类别'),tr('On hand','库存数量'),tr('Unit','单位'),tr('Avg. cost','平均成本'),tr('Selling price','销售单价'),tr('Value','库存价值'),tr('Actions','操作')];
+ [name,tr('Brand','品牌'),tr('Category','类别'),tr('On hand','库存数量'),tr('Unit','单位'),tr('Purchase cost','采购单价'),tr('Selling price','销售单价'),tr('Value','库存价值'),tr('Actions','操作')];
  const action=(x,op,symbol,title)=>`<button class="${tableButton}" data-stock="${op}" data-id="${x.id}" title="${title}" aria-label="${title}">${icon(symbol)}</button>`;
  const rows=stats?db.movements.map(m=>[
  new Date(m.at).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'short',timeStyle:'short'}),esc(productLabel(m)),events[m.type],
  `<span class="${m.delta<0?'text-danger':'text-success'}">${m.delta>0?'+':''}${m.delta} ${esc(m.unit)}</span>`,m.balance,m.delta?money(Math.round(m.amount/Math.abs(m.delta))):'—',money(m.amount),esc(m.actor),esc(m.staff||'—'),
  m.visitId?`<a class="link-primary" href="#visits/detail/${encodeURIComponent(m.visitId)}">${esc(m.code)}</a><br><a href="#invoices/detail/${encodeURIComponent(m.visitId)}">${esc(m.invoice)}</a>`:'—'
- ]):items.map(x=>[`<strong>${esc(x.name)}</strong>${x.brand?`<small class="d-block text-muted">${esc(x.brand)}</small>`:''}${x.notes?`<span class="visually-hidden"> ${esc(x.notes)}</span>`:''}`,types[x.type],
- `<form class="d-flex gap-1" data-adjust="${x.id}"><input class="form-control" style="width:100px" type="number" min="0" max="9999999" required value="${x.qty}" aria-label="${esc(x.name)}"><button class="btn btn-outline-primary btn-icon" title="${save}" aria-label="${save}">${icon('check')}</button></form>`,
- esc(x.unit),money(x.qty?Math.round(x.value/x.qty):x.cost),money(x.price),money(x.value),
+ ]):items.map(x=>[`<strong>${esc(x.name)}</strong>${x.notes?`<span class="visually-hidden"> ${esc(x.notes)}</span>`:''}`,esc(x.brand||'—'),types[x.type],x.qty,
+ esc(x.unit),money(x.cost),money(x.price),money(x.value),
  `<div class="row-actions text-muted">${action(x,'receive','plus',tr('Receive stock','入库'))}${action(x,'edit','pencil',edit)}${action(x,'archive','trash',tr('Delete','删除'))}</div>`]);
  const sum=fn=>db.movements.reduce((n,m)=>n+fn(m),0);
  const metrics=[[tr('Stock value','库存价值'),items.reduce((n,x)=>n+x.value,0)],[tr('Purchases','累计采购'),sum(m=>m.type==='receive'?m.amount:0)],[tr('Net service cost','服务净耗用成本'),sum(m=>m.type==='issue'?m.amount:m.type==='reverse'?-m.amount:0)],[tr('Net adjustments','净调整金额'),sum(m=>['archive','adjust'].includes(m.type)?Math.sign(m.delta)*m.amount:0)]];
@@ -71,7 +70,7 @@ function saveStock(db){
  catch{notify(tr('Browser storage is full.','浏览器存储空间已满。'));return false}
  render();notify(tr('Saved locally','已保存到本机'));return true;
 }
-function bindStock(db){
+function bindStock(){
  $('#stock-search').oninput=e=>{
   let count=0;
   for(const row of document.querySelectorAll('#content tbody tr')){
@@ -79,14 +78,6 @@ function bindStock(db){
    if(!row.hidden)count++;
   }
   $('#stock-empty').hidden=!!count;
- };
- for(const form of document.querySelectorAll('[data-adjust]'))form.onsubmit=e=>{
-  e.preventDefault();
-  const latest=read(),item=latest.inventory.find(x=>x.id===form.dataset.adjust);
-  if(!item||item.archived||item.qty!==db.inventory.find(x=>x.id===item.id).qty){render();return notify(tr('Stock changed. Check the quantity.','库存已变化，请重新确认数量。'))}
-  const delta=form.querySelector('input').valueAsNumber-item.qty;
-  if(!delta)return;
-  try{stockMove(latest,item,delta,'adjust');saveStock(latest)}catch(err){notify(err.message)}
  };
  for(const button of document.querySelectorAll('[data-stock]'))button.onclick=()=>stockDialog(button.dataset.stock,button.dataset.id);
 }
@@ -125,7 +116,7 @@ function stockDialog(op,id){
   if(!id)latest.inventory.push(item);
   try{
    if(remove){stockMove(latest,item,-item.qty,'archive');item.archived=true}
-   if(v.qty){item.cost=Math.round(v.cost*100);stockMove(latest,item,+v.qty,'receive',item.cost*v.qty)}
+   if(v.qty){item.cost=Math.round(v.cost*100);stockMove(latest,item,+v.qty,'receive',null,item.cost*v.qty)}
    if(saveStock(latest))closeForm();
   }catch(err){fail(err.message)}
  };
