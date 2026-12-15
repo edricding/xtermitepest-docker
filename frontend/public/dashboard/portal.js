@@ -146,7 +146,10 @@ function dashboard(db,state){
  <div class="col-xl-6">${serviceTable(db,recent(db),false)}</div></div>`;
 }
 function tableStatus(stage,labels=stages){
- return `<td><span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</span></td>`;
+ return `<td>${statusDot(stage,labels)}</td>`;
+}
+function statusDot(stage,labels=stages){
+ return `<span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</span>`;
 }
 function serviceTable(db,list,follow){
  const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
@@ -381,7 +384,7 @@ function orderDetails(db,v,c){
  const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 py-2"><span class="avatar-sm rounded-circle d-inline-flex align-items-center justify-content-center ${i<current?'bg-success-subtle text-success':'bg-light text-muted'}">${icon(i<current?'check':'clock')}</span>${step}</li>`).join('');
  const facts=(...parts)=>`<dl class="report mb-0">${parts.join('')}</dl>`;
  return `<div class="order-detail">
- <div class="tools mb-3"><h2>${esc(v.code)}</h2>${progress(v)}<button type="button" class="ms-auto btn btn-outline-primary d-inline-flex align-items-center gap-2" data-kind="visits" data-id="${esc(v.id)}">${icon('pencil')} ${edit}</button></div>
+ <div class="tools mb-3"><h2>${esc(v.code)}</h2>${statusDot(stageOf(v))}<button type="button" class="ms-auto btn btn-outline-primary d-inline-flex align-items-center gap-2" data-kind="visits" data-id="${esc(v.id)}">${icon('pencil')} ${edit}</button></div>
  <div class="row">
  <div class="col-xl-4 col-lg-6">${card(tr('Timeline','服务进度'),`<ol class="list-unstyled mb-0">${timeline}</ol>`)}</div>
  <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
@@ -580,7 +583,7 @@ function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
- ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${badge(invoiceStatus(v),billingStates[invoiceStatus(v)])}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
+ ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${statusDot(invoiceStatus(v),billingStates)}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
  ${button('inspection',inspection,true)}${button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
  ${button('summary',summary,v.diagnosis)}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
  ${!canInvoice(v)?`<small class="text-muted">${tr('Save the initial inspection before creating an invoice.','保存现场初检后即可开票。')}</small>`:''}
