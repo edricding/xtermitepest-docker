@@ -93,7 +93,7 @@ function quickbar(db,user){
  ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/'+v.id,esc(owner(db,v))+' · '+(v.due?fmt(v.due):'—'),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item(site,tr('Website','官网'),'external-link'))}
  <div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#settings" aria-label="${labels.settings}" title="${labels.settings}">${icon('settings')}</a></div>
- ${drop('profileMenu',esc(user.name),`<img src="boron/avatar-1.jpg" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
+ ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
 function shell(db){
@@ -155,7 +155,7 @@ function serviceTable(db,list,follow){
   const day=follow?v.due:v.day;
   const description=follow?v.plan||v.pest||v.issue:v.pest||v.issue;
   return `<tr>
-   <td class="text-wrap" data-label="${client}">${person(v.customer,owner(db,v))}</td>
+   <td class="text-wrap" data-label="${client}">${person(db.customers.find(c=>c.id===v.customer))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
    <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
    ${follow?'':tableStatus(stageOf(v))}
@@ -382,7 +382,7 @@ function orderDetails(db,v,c){
  <div class="row">
  <div class="col-xl-4 col-lg-6">${card(tr('Timeline','服务进度'),`<ol class="list-unstyled mb-0">${timeline}</ol>`)}</div>
  <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
- <div class="col-xl-4">${card(person(c.id,c.name),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),viewCustomer(c.id))}</div>
+ <div class="col-xl-4">${card(person(c),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),viewCustomer(c.id))}</div>
  </div><div class="row">
  <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
  <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment])))}<section class="card">${workflow(v)}</section></div>
@@ -562,7 +562,7 @@ function updateTotals(){
 }
 function invoiceRow(db,v,headers){
  const state=invoiceStatus(v);
- const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(v.customer,owner(db,v)),money(v.cents),fmt(v.payBy)];
+ const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(db.customers.find(c=>c.id===v.customer)),money(v.cents),fmt(v.payBy)];
  const keywords=[v.invoiceNo,v.legacyInvoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
  return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}${tableStatus(state,billingStates)}
@@ -611,7 +611,7 @@ function profile(db,c){
  const visits=recent(db).filter(v=>v.customer===c.id);
  document.title=c.name+' · X Termite';
  return `<div class="customer-profile col-12">
- <section class="card"><header class="card-header"><h2>${person(c.id,c.name)}</h2>
+ <section class="card"><header class="card-header"><h2>${person(c)}</h2>
  <div class="row-actions text-muted">${rowAction('customers',c.id)}</div></header>
  <div class="card-body"><dl class="facts">${detail(phone,c.phone,'phone')}${detail(email,c.email,'mail')}${detail(address,c.address,'map-pin')}</dl>
  <dl class="col-12 report customer-notes border-top pt-3 mt-3">${detail(tr('Notes','备注'),c.notes||tr('No notes yet','暂无备注'),'notes')}</dl></div></section>
@@ -619,10 +619,29 @@ function profile(db,c){
  ${visits.map(v=>serviceCard(db,v)).join('')||empty()}</div>`;
 }
 
-function person(id,name){
- const n=id==='admin'?1:2+Array.from(id).reduce((a,c)=>a+c.charCodeAt(0),0)%7;
- return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="boron/avatar-${n}.jpg">${esc(name)}</span>`;
+const avatars={
+ default:tr('Default','默认'),
+ 'male-young':tr('Young man','青年男性'),
+ 'male-middle':tr('Middle-aged man','中年男性'),
+ 'male-senior':tr('Older man','老年男性'),
+ 'female-young':tr('Young woman','青年女性'),
+ 'female-middle':tr('Middle-aged woman','中年女性'),
+ 'female-senior':tr('Older woman','老年女性')
+};
+const avatarKey=key=>Object.hasOwn(avatars,key)?key:'default';
+const avatarUrl=key=>`avatars/${avatarKey(key)}.png`;
+function avatarPicker(value){
+ return `<fieldset class="col-12"><legend class="form-label fs-14">${tr('Avatar','头像')}</legend>
+ <div class="d-flex flex-wrap gap-2">${Object.entries(avatars).map(([key,label])=>`
+ <input class="btn-check" type="radio" name="avatar" id="avatar-${key}" value="${key}" ${key===avatarKey(value)?'checked':''}>
+ <label class="avatar-choice rounded-circle" for="avatar-${key}" title="${label}">
+  <img class="rounded-circle" width="44" height="44" src="${avatarUrl(key)}" alt="${label}">
+ </label>`).join('')}</div></fieldset>`;
 }
+function person(record){
+ return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="${avatarUrl(record?.avatar)}">${esc(record?.name||'—')}</span>`;
+}
+
 let stageFilter='',dates=[],rangePicker;
 function roleBadge(role){
  const tone={admin:'danger',staff:'success',customer:'primary'}[role];
@@ -641,9 +660,9 @@ function table(db){
  const staffNames=Object.fromEntries(db.accounts.filter(a=>a.role!=='customer'||db.visits.some(v=>v.staff===a.id)).map(a=>[a.id,a.name]));
  const rows=list.map(v=>{
  if(billing)return invoiceRow(db,v,cols.invoices);
- const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
- page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
- [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—'];
+ const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
+ page==='customers'?[person(v),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
+ [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—'];
  return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
@@ -745,9 +764,9 @@ function openForm(kind,id,customer,stage='booking'){
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('due',due,'date',false)+field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
  }else if(kind==='accounts'){
-  body=field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
+  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
  }else if(kind==='customers'){
-  body=field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
+  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
   body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:'')+

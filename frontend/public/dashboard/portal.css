@@ -354,3 +354,8 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .bill-breakdown,.bill footer,.bill tr{break-inside:avoid}
  .bill-end{margin-top:24mm}
 }
+
+.avatar-choice{cursor:pointer;padding:2px;border:2px solid transparent}
+.avatar-choice:hover{border-color:var(--bs-border-color)}
+.btn-check:checked + .avatar-choice{border-color:#f4a333}
+.btn-check:focus-visible + .avatar-choice{outline:2px solid #18202e;outline-offset:1px}
