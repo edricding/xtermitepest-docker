@@ -146,15 +146,12 @@ function dashboard(db,state){
  <div class="col-xl-6">${serviceTable(db,recent(db),false)}</div></div>`;
 }
 function tableStatus(stage,labels=stages){
- return `<td><div>
-  <span class="text-muted fs-12">${tr('Status','状态')}</span>
-  <h5 class="fs-14 mt-1 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</h5>
- </div></td>`;
+ return `<td><span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</span></td>`;
 }
 function serviceTable(db,list,follow){
  const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
  const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,follow?due:dateLabel];
- if(!follow)headers.push(`<span class="visually-hidden">${tr('Status','状态')}</span>`);
+ if(!follow)headers.push(tr('Status','状态'));
  const actions=tr('Actions','操作');
  headers.push(actions);
  const rows=list.slice(0,5).map(v=>{
@@ -678,7 +675,7 @@ function table(db){
  <div><select id="stage-filter" aria-label="${tr('Status','状态')}">${options({'':tr('All statuses','全部状态'),...(billing?billingStates:stages)},stageFilter)}</select></div>
  <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${billing?issuedLabel:dateLabel}" placeholder="${billing?tr('Issue date range','开票日期范围'):tr('Service date range','服务日期范围')}"></div>
  <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map((c,i)=>(billing||tasks||page==='visits')&&i===cols[page].length-1?'<th><span class="visually-hidden">'+c+'</span></th>':'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
 }
 function search(){
  let found=false;
