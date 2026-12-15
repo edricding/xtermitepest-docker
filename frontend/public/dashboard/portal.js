@@ -158,17 +158,11 @@ function serviceTable(db,list,follow){
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
    <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
    ${follow?'':recentStatus(v)}
-   <td class="text-center">
-    ${follow?`<div class="row-actions text-muted">
-     <a class="link-reset fs-20 p-1" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
-     <a class="link-reset fs-20 p-1" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>
-    </div>`:`<div class="dropdown">
-     <button type="button" class="dropdown-toggle text-muted drop-arrow-none card-drop p-0 border-0 bg-transparent" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${actions} ${esc(v.code)}">${icon('dots-vertical')}</button>
-     <div class="dropdown-menu dropdown-menu-end">
-      <a class="dropdown-item" href="#visits/detail/${v.id}">${tr('View details','查看详情')}</a>
-      <button type="button" class="dropdown-item" data-kind="visits" data-id="${esc(v.id)}">${tr('Edit record','编辑记录')}</button>
-     </div>
-    </div>`}
+   <td class="text-start justify-content-start">
+    <div class="row-actions text-muted">
+     <a class="link-reset fs-20 py-1 px-0 justify-content-start" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
+     <a class="link-reset fs-20 py-1 px-0 justify-content-start" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>
+    </div>
    </td>
   </tr>`;
  }).join('');
@@ -925,7 +919,6 @@ function calendar(state,db){
  ${card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible))}</div></div>`;
 }
 function render(){
- for(const el of document.querySelectorAll('#content .card-drop'))bootstrap.Dropdown.getInstance(el)?.dispose();
  rangePicker?.destroy();
  rangePicker=null;
  document.querySelector('.photo-viewer')?.close();
@@ -959,10 +952,6 @@ function render(){
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
- // Keep the last row's menu outside the responsive table's scroll clipping area.
- for(const el of document.querySelectorAll('#content .card-drop')){
-  new bootstrap.Dropdown(el,{boundary:'viewport',popperConfig:{strategy:'fixed'}});
- }
  showPhotos();
  enhanceSelects($('#content'));
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
