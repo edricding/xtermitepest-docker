@@ -418,20 +418,61 @@ function quoteSummary(v){
 }
 function orderDetails(db,v,c){
  const tech=db.accounts.find(a=>a.id===v.staff);
+ const signed=approved(v),report=v.inspectionReport,reviewed=!!outcomes[v.stage]||(!v.stage&&v.done==='yes');
+ const history=visitHistory(db,v);
+ const button=(stage,label,symbol,primary=false,disabled=false)=>`<button type="button" class="btn ${primary?'btn-secondary':'btn-outline-primary'}" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${disabled?'disabled':''}>${icon(symbol)} ${label}</button>`;
+ const viewReport=report?`<a class="btn ${signed?'btn-outline-primary':'btn-secondary'}" href="${reportLink(v)}">${icon(signed?'file-text':'writing-sign')} ${tr('View initial inspection report','查看初检报告')}</a>`:'';
+ const inspect=signed?'':button('inspection',report?tr('Edit inspection','编辑初检'):inspection,'clipboard-check',!report);
+ const review=button('summary',summary,'checklist',signed&&!reviewed,!signed);
  const steps=[tr('Booking','预约派单'),inspection,tr('Customer approval','客户签署'),summary];
- const current=outcomes[v.stage]||(!v.stage&&v.done==='yes')?4:approved(v)?3:v.diagnosis?2:1;
- const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 py-2"><span class="avatar-sm rounded-circle d-inline-flex align-items-center justify-content-center ${i<current?'bg-success-subtle text-success':'bg-light text-muted'}">${icon(i<current?'check':'clock')}</span>${step}</li>`).join('');
- const facts=(...parts)=>`<dl class="report mb-0">${parts.join('')}</dl>`;
+ const done=reviewed?4:signed?3:v.diagnosis?2:1;
+ const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 ${i===done?'fw-semibold':''}" ${i===done?'aria-current="step"':''}>
+ <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${i<done?'bg-success-subtle text-success':i===done?'bg-warning-subtle text-warning':'bg-light text-muted'}">${icon(i<done?'check':'clock')}</span>${step}</li>`).join('');
+ const contact=(title,symbol,text,href)=>`<div>${icon(symbol)}<span class="visually-hidden">${title}</span>${text&&href?`<a class="link-reset" href="${esc(href)}">${esc(text)}</a>`:esc(text||'—')}</div>`;
+ const customer=card(person(c),`<div class="visit-contact">
+ ${contact(phone,'phone',c.phone,'tel:'+String(c.phone).replace(/[^+0-9]/g,''))}
+ ${contact(email,'mail',c.email,'mailto:'+c.email)}
+ ${contact(address,'map-pin',c.address)}
+ </div>`,`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`);
+ const invoice=v.invoiceNo?`<div class="visit-invoice">
+ <div class="tools justify-content-between"><strong>${esc(v.invoiceNo)}</strong>${statusDot(invoiceStatus(v),billingStates)}</div>
+ <div class="tools justify-content-between mt-2"><span>${dueLabel} · ${fmt(v.payBy)}</span><b>${money(v.cents)}</b></div>
+ </div>`:'';
+ const billing=card(tr('Quote and payment','报价与付款'),`<div class="tools justify-content-between">
+ <strong class="fs-20">${v.quote!==undefined&&v.quote!==''?'AUD '+money(Math.round(Number(v.quote)*100)):'—'}</strong>
+ <span>${esc(methods[v.payment]||tr('Payment method pending','待确认付款方式'))}</span></div>
+ ${quoteSummary(v)}${invoice}
+ <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="#invoices/detail/${encodeURIComponent(v.id)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
+ ${button('invoice',register(v),v.invoiceNo?'pencil':'file-invoice',false,!canInvoice(v))}</div>`);
  return `<div class="order-detail">
- <div class="tools mb-3"><h2>${esc(v.code)}</h2>${statusDot(stageOf(v))}<button type="button" class="ms-auto btn btn-outline-primary d-inline-flex align-items-center gap-2" data-kind="visits" data-id="${esc(v.id)}">${icon('pencil')} ${edit}</button></div>
- <div class="row">
- <div class="col-xl-4 col-lg-6">${card(tr('Timeline','服务进度'),`<ol class="list-unstyled mb-0">${timeline}</ol>`)}</div>
- <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
- <div class="col-xl-4">${card(person(c),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`)}</div>
- </div><div class="row">
- <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),v.plan))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
- <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment]))+quoteSummary(v))}<section class="card">${workflow(v)}</section></div>
- </div>${visitHistory(db,v)}</div>`;
+ <section class="card visit-overview">
+ <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v))}</div>
+ <div class="tools">${history?`<button class="btn btn-outline-primary" type="button" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}
+ ${button('booking',edit,'pencil')}${!report?inspect:!signed?viewReport:!reviewed?review:''}</div></div>
+ <div class="card-body">
+ <dl class="visit-facts">${detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'calendar-event')}
+ ${detail(tr('Service location','上门地址'),v.place,'map-pin')}${detail(technician,tech?.name,'user')}${detail(pestLabel,v.pest||v.issue,'bug')}</dl>
+ <ol class="visit-steps list-unstyled mb-0" aria-label="${tr('Timeline','服务进度')}">${timeline}</ol>
+ </div></section>
+ <div class="visit-layout">
+ <div class="visit-side"><div class="visit-client">${customer}</div><div class="visit-billing">${billing}</div></div>
+ <section class="card visit-report">
+ <div class="card-header border-bottom"><h2 class="card-title">${tr('Service report','服务报告')}</h2>${report?approvalStatus(v):''}</div>
+ <div class="card-body">
+ ${v.pest&&v.issue?`<dl class="visit-notes">${detail(tr('Booking notes','预约备注'),v.issue,'notes')}</dl>`:''}
+ <div class="tools justify-content-between"><h3>${inspection}</h3><div class="tools">${report?(signed?viewReport:inspect):''}</div></div>
+ <dl class="visit-fields">${detail(tr('Inspection findings','初检结果'),v.diagnosis)}${detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>
+ ${!signed?`<p class="text-muted mb-0 mt-2 fs-13">${tr('Customer approval is required before treatment, invoicing and final review.','客户签署初检报告后，方可进行处理、开票和验收。')}</p>`:''}
+ <div class="visit-divider">
+ <div class="tools justify-content-between"><h3>${tr('Treatment and follow-up','处理与跟进')}</h3>${signed&&!reviewed?'':review}</div>
+ <dl class="visit-fields">${detail(tr('Treatment results','结果报告'),v.result)}${detail(tr('Follow-up','后续跟进'),v.plan)}</dl>
+ </div>
+ <div class="visit-divider photos">${photoCards(v.photoSet)}</div>
+ </div>
+ ${v.diagnosis||reviewed?`<footer class="card-footer tools">${reviewed?`<button class="btn btn-sm btn-light" disabled>${tr('Export service report','导出除虫报告')}</button>`:''}<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small></footer>`:''}
+ </section>
+
+ </div>${history}</div>`;
 }
 const invoiceStates={open:tr('Pending','待付款'),paid:tr('Paid','已付款'),cancelled:tr('Cancelled','已作废')};
 const billingStates={...invoiceStates,overdue:tr('Overdue','已逾期')};
@@ -1245,6 +1286,7 @@ function render(){
 $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  const {kind,id,customer,day}=btn.dataset;
+ if(btn.hasAttribute('data-visit-history'))$('#visit-history')?.scrollIntoView({block:'start'});
  if(btn.id==='print-invoice')window.print();
  if(kind)openForm(kind,id,customer,btn.dataset.stage);
  if(day){selected=day;
