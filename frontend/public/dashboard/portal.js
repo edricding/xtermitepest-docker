@@ -357,7 +357,7 @@ function editPhotos(form,set){
 
 function viewCustomer(id,inTable=false){
  const title=tr('View customer profile','查看客户档案');
- return `<a class="${inTable?tableLink:`btn btn-soft-primary btn-icon btn-sm rounded-circle`}" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
+ return `<a class="${inTable?tableLink:`btn btn-soft-warning btn-icon btn-sm rounded-circle`}" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
 }
 function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
@@ -381,7 +381,7 @@ function orderDetails(db,v,c){
  const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 py-2"><span class="avatar-sm rounded-circle d-inline-flex align-items-center justify-content-center ${i<current?'bg-success-subtle text-success':'bg-light text-muted'}">${icon(i<current?'check':'clock')}</span>${step}</li>`).join('');
  const facts=(...parts)=>`<dl class="report mb-0">${parts.join('')}</dl>`;
  return `<div class="order-detail">
- <div class="tools mb-3"><h2>${esc(v.code)}</h2>${progress(v)}<div class="ms-auto row-actions">${rowAction('visits',v.id)}</div></div>
+ <div class="tools mb-3"><h2>${esc(v.code)}</h2>${progress(v)}<button type="button" class="ms-auto btn btn-outline-primary d-inline-flex align-items-center gap-2" data-kind="visits" data-id="${esc(v.id)}">${icon('pencil')} ${edit}</button></div>
  <div class="row">
  <div class="col-xl-4 col-lg-6">${card(tr('Timeline','服务进度'),`<ol class="list-unstyled mb-0">${timeline}</ol>`)}</div>
  <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
