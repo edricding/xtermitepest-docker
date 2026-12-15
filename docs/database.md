@@ -6,7 +6,7 @@
 
 | 浏览器位置 | 内容 | 处理方式 |
 |---|---|---|
-| localStorage / xt.office.v1 | accounts、customers、visits 三个数组，发票和报告字段在 visits 内 | 按浏览器配置、协议、域名和端口分别盘点 |
+| localStorage / xt.office.v1 | bank 收款设置及 accounts、customers、visits 三个数组，发票和报告字段在 visits 内 | 按浏览器配置、协议、域名和端口分别盘点 |
 | localStorage / xt.availability.v1 | visible，缺省为 true | 保存为 site_settings.show_availability，旧手动档期不导入 |
 | IndexedDB / xt.servicePhotos / sets | 键为 visits.photoSet，值含 before 和 after 两个文件数组 | 导出原文件、顺序和清单，单独校验 |
 | sessionStorage / xt.taskStaff | 技术人员筛选值 | 界面偏好，不是身份凭据 |
@@ -65,8 +65,9 @@ erDiagram
 | discount、reason | 非负折扣，不能超过小计。有折扣必须填写原因 |
 | cents、received、paidCents | 合计澳分、实收澳元输入、实收澳分。旧版只有 cents 时已付款按全额推算，其余待核对。不能虚构付款日期或支付渠道 |
 | paymentState | open、paid、cancelled。open 且 payBy 早于今天显示 overdue。逾期为计算值。作废不计入实收和待收 |
-| bankName、bsb、bankNumber | 收款户名、六位 BSB、账号均按文本保存，保留前导零。限制访问，禁止写进公开仓库或日志 |
-| 模板固定值 | company_profiles 保存公司名、ABN、电话、邮箱、转账说明、GST 说明和品牌资源版本。开票时复制快照。当前模板仅适用于银行转账、未收 GST 的样票 |
+| invoicePayment | 开票时从初检 payment 复制，cash、card、other 仅显示付款方式。旧数据优先采用订单方式，无方式但有完整账户时按历史转账处理 |
+| bankName、bsb、bankNumber | 管理员在 bank 中维护。仅 transfer 开票时保存账户快照，后续设置变更不覆盖历史发票。后端须校验管理员权限，静态版仅区分入口。收款户名、六位 BSB、账号均按文本保存，保留前导零。限制访问，禁止写进公开仓库或日志 |
+| 模板固定值 | company_profiles 保存公司名、ABN、电话、邮箱、转账说明、GST 说明和品牌资源版本。开票时复制快照。当前模板未收取 GST |
 
 金额使用整数澳分，数量乘单价得小计，合计为小计减折扣，未付为合计减实收。实收不能超过合计。当前只有累计实收，未来 payments 按次保存 invoice_id、金额、收款时间、实付方式、参考号、经手人及退款记录。部分付款按实收累计。已付款作废须另行处理退款并留痕。正式开票后保存不可变快照、PDF 版本、文件校验值和更正记录。发票日期与服务日期、客户默认地址与实际地址、报价与实收均不能混用。
 
