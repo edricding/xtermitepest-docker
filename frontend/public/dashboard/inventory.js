@@ -45,7 +45,7 @@ function soldItems(v){
 }
 function stockOverview(db,items){
  const totals=new Map(db.inventory.map(x=>[x.id,{x,received:0,purchases:0,sold:0,net:0,cost:0}]));
- let billed=0,paid=0,net=0,cost=0,purchases=0;
+ let net=0,cost=0,purchases=0;
  for(const m of db.movements){
   const row=totals.get(m.itemId);
   if(m.type==='receive'){
@@ -58,8 +58,6 @@ function stockOverview(db,items){
  }
  for(const v of db.visits){
   if(!v.invoiceNo||v.paymentState==='cancelled')continue;
-  billed+=v.cents;
-  paid+=v.paidCents??(v.paymentState==='paid'?v.cents:0);
   for(const [id,sale] of soldItems(v)){
    net+=sale.net;
    const row=totals.get(id);
@@ -67,15 +65,15 @@ function stockOverview(db,items){
   }
  }
  const metrics=[
-  [tr('Invoiced','开票总额'),billed],[tr('Payments received','已收款'),paid],[tr('Outstanding','待收款'),billed-paid],[tr('Stock value','库存价值'),items.reduce((n,x)=>n+x.value,0)],
-  [tr('Purchases','累计采购'),purchases],[tr('Net product sales','商品净销售额'),net],[tr('Cost of goods sold','已售商品成本'),cost],[tr('Product gross profit','商品毛利'),net-cost]
+  [tr('Purchases','累计采购'),purchases],[tr('Stock value','库存价值'),items.reduce((n,x)=>n+x.value,0)],[tr('Cost of goods sold','已售商品成本'),cost],
+  [tr('Net product sales','商品净销售额'),net],[tr('Product gross profit','商品毛利'),net-cost],[tr('Product margin','商品毛利率'),net?(net-cost)/net:null,true]
  ];
- const cards=metrics.map(([title,n])=>`<div class="col-sm-6 col-xl-3"><div class="card"><div class="card-body">${title}<h3 class="mt-2 mb-0 text-break ${n<0?'text-danger':''}">${money(n)}</h3></div></div></div>`).join('');
+ const cards=metrics.map(([title,n,percent])=>`<div class="col-sm-6 col-xl-4"><div class="card"><div class="card-body">${title}<h3 class="mt-2 mb-0 text-break ${n<0?'text-danger':''}">${percent?(n===null?'—':(100*n).toFixed(1)+'%'):money(n)}</h3></div></div></div>`).join('');
  const rows=[...totals.values()].map(({x,received,purchases,sold,net,cost})=>[
   esc(productLabel(x)),esc(x.unit),received,money(purchases),sold,money(net),money(cost),money(net-cost),net?((net-cost)/net*100).toFixed(1)+'%':'—'
  ]);
  const heads=[tr('Product','商品'),tr('Unit','单位'),tr('Purchased','采购量'),tr('Purchase total','采购额'),tr('Sold','净销量'),tr('Net sales','净销售额'),tr('Cost of sales','销售成本'),tr('Gross profit','毛利'),tr('Margin','毛利率')];
- const note=tr('All time · AUD. Invoice totals include services. Product profit uses sales after discounts less weighted average stock costs. Labour and overheads are excluded.','累计金额以澳元计。开票总额含服务费。商品毛利按折后销售额减去加权平均出库成本计算，未扣除人工和运营费用。');
+ const note=tr('All time · AUD. Product gross profit equals net product sales less the weighted average cost of goods sold. Service fees and operating expenses are excluded.','累计金额以澳元计。商品毛利为商品净销售额减去已售商品成本，不含服务费、工资和运营费用。');
  return `<div class="row">${cards}</div>`+card(tr('Product performance','商品销售统计'),`<p class="text-muted">${note}</p>${stockTable(heads,rows,'product-empty')}`);
 }
 function reconcileStock(db,old,v){
