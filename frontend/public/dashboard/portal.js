@@ -139,12 +139,15 @@ function dashboard(db,state){
 }
 function recentStatus(v){
  const stage=stageOf(v);
- return `<span class="fs-14 fw-normal"><span aria-hidden="true" class="fs-12 text-${tones[stage][0]}">●</span> ${stages[stage]}</span>`;
+ return `<td><div>
+  <span class="text-muted fs-12">${tr('Status','状态')}</span>
+  <h5 class="fs-14 mt-1 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${stages[stage]}</h5>
+ </div></td>`;
 }
 function serviceTable(db,list,follow){
  const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
  const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,follow?due:dateLabel];
- if(!follow)headers.push(tr('Status','状态'));
+ if(!follow)headers.push(`<span class="visually-hidden">${tr('Status','状态')}</span>`);
  const actions=tr('Actions','操作');
  headers.push(actions);
  const rows=list.slice(0,5).map(v=>{
@@ -154,7 +157,7 @@ function serviceTable(db,list,follow){
    <td class="text-wrap" data-label="${client}">${person(v.customer,owner(db,v))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
    <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
-   ${follow?'':`<td data-label="${headers[3]}">${recentStatus(v)}</td>`}
+   ${follow?'':recentStatus(v)}
    <td class="text-center">
     ${follow?`<div class="row-actions text-muted">
      <a class="link-reset fs-20 p-1" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
