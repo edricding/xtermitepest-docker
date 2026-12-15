@@ -42,8 +42,8 @@ Leave the login fields blank and select **Log in**. Press Ctrl+C in the terminal
 - **Accounts** lets you create and edit profiles, assign roles and change account status. Employee IDs look like `XT001`.
 - **Customers** lists contact details. Select the eye icon to open a profile, read notes or add a service record.
 - **Service records** includes the technician, time, location, pest issue, solution, outcome, follow-up and separate before and after photos. A code such as `XT00120261214001` combines XT, employee 001, the service date and the day's sequence number. Unassigned visits use 000. Editing a record keeps its original code.
-- **Assigned tasks** lists bookings by technician. Open a job to record inspection findings, a treatment plan, the quote, payment method and before photos. Finish with the results, after photos and any follow-up date. Invoice and report buttons are placeholders.
-- **Invoices** tracks one existing invoice per service. Select Record invoice in the service details. Filter by customer, payment status or issue date to see matching totals in AUD. Outstanding amounts include overdue invoices and exclude cancelled ones.
+- **Assigned tasks** lists bookings by technician. Open a job to record inspection findings, a treatment plan, the quote, payment method and before photos. Finish with the results, after photos and any follow-up date. Service report export is pending.
+- **Invoices** supports one invoice per service. Select Create invoice in service details, then open the invoice and choose Print / Save PDF. The template assumes bank transfer and no GST. Filter by customer, payment status or issue date to see matching totals in AUD. Outstanding amounts include overdue invoices and exclude cancelled ones.
 - **Availability** groups services by Adelaide time. Visits before noon reserve the morning, and visits from noon reserve the afternoon. Select a date to open a service record. Rescheduling frees the old slot when no other visits remain. The dashboard shows up to 12 months ahead, while the website shows this month and next.
 - **Homepage** hides or shows the calendar in both languages. Hiding it preserves the schedule.
 
@@ -63,3 +63,5 @@ Open the site and dashboard in the same browser profile at the same origin (prot
 | `backend/` | Notes for future API work |
 
 The Docker image serves only the static frontend. Before using real customer information, add server-side authentication, access controls and shared storage.
+
+[Database mapping and migration checklist (Chinese)](docs/database.md)

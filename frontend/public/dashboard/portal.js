@@ -342,25 +342,57 @@ const billingStates={...invoiceStates,overdue:tr('Overdue','已逾期')};
 const invoiceStatus=v=>v.paymentState==='open'&&v.payBy<today()?'overdue':v.paymentState;
 const money=cents=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(cents/100);
 const invoiceLabel=tr('Invoice ID','发票编号'),issuedLabel=tr('Issue date','开票日期'),dueLabel=tr('Due date','付款截止日');
-const register=v=>v.invoiceNo?tr('Edit invoice record','编辑发票记录'):tr('Record invoice','登记发票');
+const register=v=>v.invoiceNo?tr('Edit invoice record','编辑发票记录'):tr('Create invoice','开具发票');
+function invoicePage(v){
+ const editButton=`<button data-id="${v.id}" data-stage="invoice" data-kind="visits" class="btn btn-outline-primary">${icon('pencil')} ${register(v)}</button>`;
+ const ready=['billTo','jobLocation','description','qty','unit','discount','received','bankName','bsb','bankNumber','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
+ const tools=`<div class="tools mb-3"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>${editButton}
+ ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div>`;
+ if(!ready)return tools+`<p>${tr('Complete the missing invoice details before printing.','请先编辑发票，补齐缺失的开票信息。')}</p>`;
+ document.title=v.invoiceNo+' - X Termite';
+ return tools+invoiceSheet(v);
+}
+function invoiceSheet(v){
+ const date=s=>s.split('-').reverse().join('/');
+ const line=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`;
+ const discount=Math.round(v.discount*100),subtotal=v.cents+discount;
+ return `<article class="bill" lang="en">
+ <header><strong>${v.paymentState==='cancelled'?'CANCELLED ':''}INVOICE</strong>
+ <div><img src="../assets/images/brand/logo-dark.svg" alt="X"><b>TERMITE<small>&amp; PEST CONTROL</small></b></div></header>
+ <section><div><strong>Bill to</strong><br><b>${esc(v.billTo)}</b><p><strong>Job location</strong><br>${esc(v.jobLocation)}</p></div>
+ <div>${line('Invoice date',date(v.issuedOn))}${line('Invoice no.',esc(v.invoiceNo))}${line('Due date',date(v.payBy))}${line('ABN','38144022175')}
+ <p><b>X Termite &amp; Pest Control</b><br>0433458491<br>xtermiteandpest@gmail.com</p></div></section>
+ <table><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+ <tbody><tr><td>${esc(v.description)}</td><td>${esc(v.qty)}</td><td>${money(Math.round(v.unit*100))}</td><td>${money(subtotal)}</td></tr></tbody></table>
+ <aside>${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','-'+money(discount)):''}
+ ${line('Total',money(v.cents))}${line('Amount paid',money(v.paidCents))}
+ ${line('Amount owed',money(v.paymentState==='cancelled'?0:v.cents-v.paidCents))}No GST has been charged.</aside>
+ <div class="remit">${v.paymentState==='cancelled'?'This invoice has been cancelled.':v.paymentState==='paid'?'Paid in full.':`<strong>Due date: ${date(v.payBy)}</strong>
+ <p>Please pay by bank transfer.<br><b>Please use the invoice number as reference: ${esc(v.invoiceNo)} when making payment.</b></p>
+ Account name: ${esc(v.bankName)}<br>BSB: ${esc(v.bsb)}<br>Account no.: ${esc(v.bankNumber)}`}
+ <p>Thank you for your business.</p></div>
+ <footer>X Termite &amp; Pest Control　 |　 0433458491　 |　 xtermiteandpest@gmail.com　 |　 ABN 38144022175</footer></article>`;
+}
 function invoiceSummary(){
  const stats=[[tr('No. of invoices','发票总数'),'file-invoice'],[tr('Paid','已收款'),'circle-check'],[tr('Outstanding','待收款'),'clock'],[tr('Cancelled','已作废'),'circle-x']];
  return `<div class="row gx-3">${stats.map(([label,symbol],i)=>`<div class="col-6 col-xl-3"><div class="card metric"><div class="card-body pair"><div>${label}<strong class="invoice-total" id="total-${i}"></strong></div>${icon(symbol)}</div></div></div>`).join('')}</div>`;
 }
 function updateTotals(){
  const rows=[...document.querySelectorAll('tr[data-cents]:not([hidden])')];
- const sum=(...states)=>money(rows.reduce((n,row)=>n+(states.includes(row.dataset.stage)?Number(row.dataset.cents):0),0));
- const values=[rows.length,sum('paid'),sum('open','overdue'),rows.filter(row=>row.dataset.stage==='cancelled').length];
+ const active=rows.filter(row=>row.dataset.stage!=='cancelled');
+ const paid=active.reduce((n,row)=>n+Number(row.dataset.paid),0);
+ const total=active.reduce((n,row)=>n+Number(row.dataset.cents),0);
+ const values=[rows.length,money(paid),money(total-paid),rows.length-active.length];
  values.forEach((value,i)=>$('#total-'+i).textContent=value);
 }
 function invoiceRow(db,v,headers){
  const state=invoiceStatus(v);
  const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(v.customer,owner(db,v)),money(v.cents),fmt(v.payBy),badge(state,billingStates[state])];
  const keywords=[v.invoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
- return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-cents="${v.cents}">
+ return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}
  <td><div class="row-actions">
- <a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#invoices/detail/${v.id}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>
+ <a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#invoices/detail/${v.id}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
  <button class="btn btn-soft-warning btn-icon btn-sm rounded-circle" data-kind="visits" data-id="${v.id}" data-stage="invoice" aria-label="${register(v)}">${icon('pencil')}</button>
  </div></td></tr>`;
 }
@@ -369,9 +401,9 @@ function workflow(v){
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
  ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${badge(invoiceStatus(v),billingStates[invoiceStatus(v)])}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
- ${button('inspection',inspection,true)}${button('invoice',register(v),true)}${v.diagnosis?draft(tr('Generate invoice','生成发票')):''}
+ ${button('inspection',inspection,true)}${button('invoice',register(v),true)}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
  ${button('summary',summary,v.diagnosis)}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
- ${v.diagnosis?`<small class="text-muted">${tr('Document export is not available yet.','暂不支持导出文件。')}</small>`:''}</footer>`;
+ ${v.diagnosis?`<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small>`:''}</footer>`;
 }
 function serviceCard(db,v){
  const tech=db.accounts.find(a=>a.id===v.staff);
@@ -506,10 +538,24 @@ function openForm(kind,id,customer,stage='booking'){
  const choices=items=>Object.fromEntries(items.map(x=>[x.id,x.name+(x.employeeNo?' · '+employeeCode(x):'')+(x.phone?' · '+x.phone:'')]));
  let body='';
  if(stage==='invoice'){
-  body=`<div class="col-12">${esc(data.code)} · ${esc(owner(db,data))}<p class="text-muted mb-0 mt-1">${tr('Record an existing invoice. This will not issue or send a document.','仅登记已开具的发票，不会生成或发送文件。')}</p></div>`+
-   field('invoiceNo',invoiceLabel)+field('amount',tr('Amount (AUD)','金额（澳元）'),'number',true,data.cents!=null?data.cents/100:data.quote||'')+
-   field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date')+
-   field('paymentState',tr('Payment status','付款状态'),invoiceStates,true,'open');
+  const last=db.visits.find(row=>row.bankName&&row.bsb&&row.bankNumber);
+  const next=Math.max(0,...db.visits.map(row=>Number(/^INV-(\d{1,9})$/.exec(row.invoiceNo)?.[1]||0)))+1;
+  body=field('invoiceNo',invoiceLabel,'text',true,'INV-'+String(next).padStart(4,'0'))+
+   field('paymentState',tr('Payment status','付款状态'),invoiceStates,true,'open')+
+   field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),7))+
+   field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
+   field('jobLocation',tr('Job location','上门地址'),'text',true,data.place||'')+
+   field('description',tr('Description','收费项目'),'area',true,data.pest||data.issue||'')+
+   field('qty',tr('Quantity','数量'),'number',true,'1')+
+   field('unit',tr('Unit price (AUD)','单价（澳元）'),'number',true,data.cents!=null?data.cents/100:data.quote||'')+
+   field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
+   field('reason',tr('Discount reason','折扣原因'),'text',false)+
+   field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
+   '<div class="col-sm-6 align-self-end"><output class="fw-bold" id="balance"></output></div>'+
+   field('bankName',tr('Account name','银行账户名'),'text',true,last?.bankName||'')+
+   field('bsb','BSB','text',true,last?.bsb||'')+
+   field('bankNumber',tr('Account number','银行账号'),'text',true,last?.bankNumber||'')+
+   `<div class="col-12 text-muted">${tr('Bank transfer · No GST charged. Check the account details before issuing.','银行转账 · 未收取 GST。开票前请核对收款账户。')}</div>`;
  }else if(stage==='inspection'){
   body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
@@ -523,7 +569,7 @@ function openForm(kind,id,customer,stage='booking'){
  }else if(kind==='accounts'){
   body=field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
  }else if(kind==='customers'){
-  body=field('name',nameLabel)+field('phone',phone,'tel',false)+field('email',email,'email',false)+field('address',address,'text',false)+field('notes',tr('Notes','备注'),'area',false);
+  body=field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
   body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:'')+
@@ -538,7 +584,21 @@ function openForm(kind,id,customer,stage='booking'){
  <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
  const form=editor.querySelector('form');
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
- if(stage==='invoice')Object.assign(form.elements.amount,{min:'0',max:'999999999.99',step:'0.01'});
+ if(stage==='invoice'){
+  const f=form.elements;
+  for(const k of ['qty','unit','discount','received'])Object.assign(f[k],{min:k==='qty'?1:0,max:k==='qty'?9999:99999999,step:k==='qty'?1:0.01});
+  function calculate(){
+   const total=Math.round(f.unit.value*100)*f.qty.value-Math.round(f.discount.value*100);
+   f.reason.required=Number(f.discount.value)>0;
+   form.querySelector('[for="field-reason"]').textContent=tr('Discount reason','折扣原因')+(f.reason.required?' *':'');
+   f.received.readOnly=f.paymentState.value==='paid';
+   if(f.received.readOnly)f.received.value=(total/100).toFixed(2);
+   $('#balance').textContent=tr('Total ','合计 ')+money(total)+tr(' · Owed ',' · 未付 ')+money(total-Math.round(f.received.value*100));
+  }
+  form.addEventListener('input',calculate);
+  jq(f.paymentState).on('change.portal',calculate);
+  calculate();
+ }
  if(stage==='inspection')Object.assign(form.elements.quote,{min:'0',step:'0.01'});
  if(stage==='summary'){
   const toggle=()=>{
@@ -574,11 +634,14 @@ function openForm(kind,id,customer,stage='booking'){
   if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
   if([...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return error(tr('Complete all required fields.','请填写必填项。'));
   if(stage==='invoice'){
-   if(!form.elements.amount.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));
+   if(!form.checkValidity())return error(tr('Check the quantity and amounts.','请检查数量和金额。'));
+   if(!/^[0-9]{6}$/.test(v.bsb)||!/^\d{5,12}$/.test(v.bankNumber))return error(tr('Check the six-digit BSB and account number.','请核对六位 BSB 和银行账号。'));
    if(v.issuedOn>today()||v.payBy<v.issuedOn)return error(tr('Check the issue and due dates.','开票日期不能晚于今天，付款截止日不能早于开票日期。'));
    if(read().visits.some(row=>row.id!==id&&row.invoiceNo?.toLowerCase()===v.invoiceNo.toLowerCase()))return error(tr('Invoice ID already exists.','该发票编号已登记。'));
-   v.cents=Math.round(Number(v.amount)*100);
-   delete v.amount;
+   v.cents=Math.round(v.unit*100)*v.qty-Math.round(v.discount*100);
+   v.paidCents=Math.round(v.received*100);
+   if(v.cents<0||v.paidCents>v.cents)return error(tr('Check the discount and payment against the total.','折扣不能超过小计，实收不能超过合计。'));
+   if(v.paymentState!=='cancelled')v.paymentState=v.paidCents===v.cents?'paid':'open';
   }
   if(stage==='inspection'&&!form.elements.quote.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));
   if(stage==='summary'){
@@ -589,7 +652,7 @@ function openForm(kind,id,customer,stage='booking'){
   }else if(stage==='inspection'&&!outcomes[data.stage]){
    v.stage='inspected';v.done='no';
   }else if(kind==='visits'&&!id){v.stage='booked';v.done='no'}
-  if(kind==='visits'&&(v.due??data.due)&&(v.due??data.due)<(v.day||data.day))return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
+  if(kind==='visits'&&stage!=='invoice'&&(v.due??data.due)&&(v.due??data.due)<(v.day||data.day))return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
   const submit=form.querySelector('.btn-secondary');
   if(submit.disabled)return;
   if(savePhotos){
@@ -618,7 +681,10 @@ function openForm(kind,id,customer,stage='booking'){
   try{localStorage.setItem(key,JSON.stringify(latest))}
   catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
   if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
-  closeForm();render();notify(tr('Saved locally','已保存到本机'));
+  closeForm();
+  if(stage==='invoice'&&location.hash!=='#invoices/detail/'+v.id)location.hash='invoices/detail/'+v.id;
+  else render();
+  notify(tr('Saved locally','已保存到本机'));
  };
  modal=new bootstrap.Modal(editor);
  modal.show();
@@ -678,7 +744,7 @@ function render(){
    if(record){
      const visit=db.visits.find(v=>v.id===record);
      const customer=visit&&db.customers.find(c=>c.id===visit.customer);
-     view=customer?orderDetails(db,visit,customer):empty();
+     view=page==='invoices'&&visit?.invoiceNo?invoicePage(visit):customer?orderDetails(db,visit,customer):empty();
      action=`<a class="btn btn-outline-primary" href="#${page==='calendar'?'calendar/'+selected:page}">${icon('arrow-left')} ${labels[page]}</a>`;
    }else view=calendar(state,db);
  }else if(page==='settings'){
@@ -691,7 +757,7 @@ function render(){
      action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
    }else view=table(db);
  }
- const heading=location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
+ const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  showPhotos();
  enhanceSelects($('#content'));
@@ -723,6 +789,7 @@ function render(){
 $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  const {kind,id,customer,day}=btn.dataset;
+ if(btn.id==='print-invoice')window.print();
  if(kind)openForm(kind,id,customer,btn.dataset.stage);
  if(day){selected=day;
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);

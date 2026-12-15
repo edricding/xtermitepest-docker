@@ -1,0 +1,78 @@
+# 后台数据字典与迁移清单
+
+本档对应本地静态版。字段名以 frontend/public/dashboard/portal.js 和 frontend/public/data/schedule.js 为准。下文的目标表、外键和事务约束供后端开发使用，目前没有数据库、真实登录、授权或跨设备同步。修改表单、状态或存储结构时同步更新本档。
+
+## 数据源
+
+| 浏览器位置 | 内容 | 处理方式 |
+|---|---|---|
+| localStorage / xt.office.v1 | accounts、customers、visits 三个数组，发票和报告字段在 visits 内 | 按浏览器配置、协议、域名和端口分别盘点 |
+| localStorage / xt.availability.v1 | visible，缺省为 true | 保存为 site_settings.show_availability，旧手动档期不导入 |
+| IndexedDB / xt.servicePhotos / sets | 键为 visits.photoSet，值含 before 和 after 两个文件数组 | 导出原文件、顺序和清单，单独校验 |
+| sessionStorage / xt.taskStaff | 技术人员筛选值 | 界面偏好，不是身份凭据 |
+| 页面参数及运行状态 | lang、搜索、日期、状态、所选日期、菜单 | 无需迁移。首页统计、委派任务、待跟进和档期均实时查询 |
+
+## 表与关系建议
+
+~~~mermaid
+erDiagram
+  accounts ||--o{ services : assigned_to
+  accounts o|--o| customers : optional_login
+  customers ||--o{ services : books
+  services ||--o| inspections : inspection
+  services ||--o| reviews : acceptance
+  services ||--o{ service_photos : documents
+  services ||--o{ followups : requires
+  services ||--o| invoices : billed
+  invoices ||--|{ invoice_items : contains
+  invoices ||--o{ payments : receives
+  company_profiles ||--o{ invoices : issues
+~~~
+
+业务主键建议用 UUID。导入时保存来源和旧 id 映射，禁止用姓名、手机号或数组下标建立关联。各表补 created_at、updated_at，业务变更记录操作账号、版本和变更时间。旧记录没有的操作人和时间保持未知。下列字段均为当前前端名称，除明确说明可空、条件必填或历史例外外，按所属阶段必填。
+
+### 账号与客户
+
+- accounts 保存 id、name、email、role（admin、staff、customer）、active（yes、no）、employeeNo。邮箱忽略大小写唯一，至少保留一个启用的管理员。员工号存文本 001，显示 XT001，管理员也分配编号。客户账号可无工号，历史已分配编号不得重用。认证凭据、角色授权、登录日志待后端实现。
+- customers 保存 id、name、phone、address、email（可空）、notes（可空）。电话按文本存储，保留前导零。客户档案目前独立于登录账号，未来可用可空唯一 account_id 关联，不能靠邮箱自动绑定。
+- 禁用账号、修改客户或归档时保留历史订单、发票和照片。外键限制级联删除。
+
+### 服务与排期
+
+| 目标表 | 来源 visits | 规则 |
+|---|---|---|
+| services | id、code、customer、staff | customer → customers.id，staff → accounts.id。新增须选启用的管理员或员工。历史缺失关联进入待核对列表 |
+| services | day、time、place、pest、issue | 上门日期、时间、实际地址、虫害类型必填，issue 为可选备注，旧记录可能仅有 issue。place 默认取客户地址，可改，不随档案更新 |
+| services | stage、done | booked 待初检，inspected 待验收，closed 已完结，followup 待跟进，revisit 再次上门。done 为历史兼容字段，不能仅凭 no 判断待跟进。旧数据无 stage 时 yes 对应 closed，no 对应 followup，保留原值供复核 |
+| inspections | diagnosis、work、quote、payment | 初检报告、处理方案、报价、拟收款方式 cash/card/transfer/other。报价转澳分。拟收款方式不能作为收款凭证 |
+| reviews | result、stage | 验收报告与结果。表单 resolution 写入 stage，无独立 resolution 列。初检后才能验收 |
+| followups | plan、due | followup 或 revisit 时二者必填，due 不早于 day。结案时当前页面清空二者。将来保留历史，并以可空 next_service_id 指向另建的复访单 |
+| service_photos | photoSet → sets.before、sets.after | 每个阶段至少一张。每张存 service_id、阶段、顺序、私有对象键、原名、MIME、大小、校验值。JPEG、PNG、WebP、AVIF，当前单张上限 20 MB。文件访问需鉴权 |
+
+- code 唯一且创建后不随改期或改派改变。XT + 初始员工号三位 + 服务日 YYYYMMDD + 全公司当日三位流水。旧单可能为 000。服务端用日期计数器和事务分配，明确超过 999 的规则后再扩位。
+- day 和 time 是 Australia/Adelaide 本地日期与时间，保存时考虑夏令时。12:00 前占上午，12:00 起占下午。同一时段允许多单，任一单占用即不可约。时间缺失时未占用的半天为待确认。改期重算新旧两天。跟进日期不自动占用时段。
+- 官网仅当月和下月，后台可前看 12 个月，首页隐藏不删除数据。对外接口只返回日期和半天状态。建议索引 (day,time)、(staff,day)、(customer,day)、(stage,due)，跨表时将跟进索引放在 followups。
+
+### 发票与收款
+
+当前每单至多一张发票，以 invoiceNo 是否存在判断。目标 invoices.service_id 唯一，发票号忽略大小写唯一，服务端事务分配编号并允许导入历史号。服务报价与开票金额分开保存。
+
+| 来源 | 目标及校验 |
+|---|---|
+| invoiceNo、issuedOn、payBy | 发票编号、开票日、付款截止日。开票日不晚于当地今天，截止日不早于开票日，默认七天 |
+| billTo、jobLocation | 付款方、上门地址快照，默认客户姓名和服务单 place。三份地址独立保存 |
+| description、qty、unit | invoice_items 收费项目、正整数数量、澳元单价。当前一行，未来按行号排序 |
+| discount、reason | 非负折扣，不能超过小计。有折扣必须填写原因 |
+| cents、received、paidCents | 合计澳分、实收澳元输入、实收澳分。旧版只有 cents 时已付款按全额推算，其余待核对。不能虚构付款日期或支付渠道 |
+| paymentState | open、paid、cancelled。open 且 payBy 早于今天显示 overdue。逾期为计算值。作废不计入实收和待收 |
+| bankName、bsb、bankNumber | 收款户名、六位 BSB、账号均按文本保存，保留前导零。限制访问，禁止写进公开仓库或日志 |
+| 模板固定值 | company_profiles 保存公司名、ABN、电话、邮箱、转账说明、GST 说明和品牌资源版本。开票时复制快照。当前模板仅适用于银行转账、未收 GST 的样票 |
+
+金额使用整数澳分，数量乘单价得小计，合计为小计减折扣，未付为合计减实收。实收不能超过合计。当前只有累计实收，未来 payments 按次保存 invoice_id、金额、收款时间、实付方式、参考号、经手人及退款记录。部分付款按实收累计。已付款作废须另行处理退款并留痕。正式开票后保存不可变快照、PDF 版本、文件校验值和更正记录。发票日期与服务日期、客户默认地址与实际地址、报价与实收均不能混用。
+
+## 迁移验收
+
+1. 分来源备份 JSON 和 IndexedDB 原文件，记录数量、校验值和导出时间。区分示例、测试及真实订单，按来源加旧 id 幂等导入。
+2. 先导入公司设置、账号、客户，再导入工单、报告、跟进、照片、发票、明细和收款。逐一检查重复编号、失联外键、空电话地址、未知服务时间、缺失照片和旧发票空字段。禁止以默认值伪造历史事实。
+3. 核对按客户和技术人员分组的工单数、照片数量与可读性、每日时段、待跟进数、发票数、已收及未收澳分。验证改期、多单共享半天、部分付款、逾期、作废和历史发票重印。
+4. 验证并发编号、越权访问、恢复备份和回滚。完成验收前保留原始副本，正式切换后停止旧端写入。

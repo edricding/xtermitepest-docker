@@ -253,3 +253,41 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .metric strong.invoice-total{font-size:clamp(16px,1.55vw,26px);overflow-wrap:anywhere}
 .metric .pair>div{min-width:0}
 @media(max-width:600px){.metric:has(.invoice-total) i{display:none}}
+
+.bill{box-sizing:border-box;max-width:850px;margin:auto;background:white;padding:5%;font:15px/1.5 Arial,sans-serif;color:#191b21;border:1px solid #303640;border-radius:5px;box-shadow:5px 5px #737982;overflow-wrap:anywhere}
+.bill header,.bill header div,.bill section,.bill section div div,.bill aside div{display:flex;justify-content:space-between;gap:10px}
+.bill header{align-items:center;border-bottom:3px solid #efa239;padding-bottom:16px;font-size:32px}
+.bill header div{align-items:center;font:bold italic 25px/1 Arial}
+.bill header img{width:44px}
+.bill header small{display:block;font:700 10px Arial;letter-spacing:1px;margin-top:4px}
+.bill section{margin:16px 0 32px}
+.bill section>div{width:46%}
+.bill section div div b{font-weight:400;width:58%}
+.bill section span,.bill section strong,.bill .remit strong,.bill aside div:last-child{color:#985804;font-weight:bold}
+.bill p{margin:12px 0}
+.bill table{width:100%;border-collapse:collapse;text-align:right;font:inherit}
+.bill th,.bill td{padding:6px 0 6px 6px;border-bottom:1px solid #ddd}
+.bill th{border-color:#222}
+.bill th:first-child,.bill td:first-child{text-align:left;width:47%;padding-left:0;white-space:pre-line}
+.bill aside{max-width:365px;margin:24px 0 32px auto;text-align:right;color:#555}
+.bill aside div{justify-content:end}
+.bill aside b{min-width:100px;font-weight:inherit}
+.bill aside div:nth-last-child(3){border-top:1px solid #222;color:#191b21;font-weight:bold;margin-bottom:8px}
+.bill aside div:last-child,.bill aside div:nth-last-child(3),.bill .remit strong{font-size:18px}
+.bill footer{border-top:1px solid #efa239;color:#555;font-size:11px;text-align:center;padding-top:8px;margin-top:65px}
+@media screen and (max-width:650px){
+ .bill{font-size:12px;padding:12px}
+ .bill header{font-size:20px}.bill header div{font-size:16px}.bill header small{font-size:7px}.bill header img{width:30px}
+ .bill section{display:block;margin-bottom:10px}.bill section>div{width:100%}
+ .bill th:first-child,.bill td:first-child{width:34%}
+ .bill aside b{min-width:65px}
+}
+@page{size:A4;margin:14mm}
+@media print{
+ body:has(.bill),body:has(.bill) .page-content,body:has(.bill) #content{margin:0!important;padding:0!important;display:block!important;width:100%!important;background:white!important}
+ body:has(.bill) *:not(:has(.bill),.bill,.bill *){display:none!important}
+ body:has(.bill) *:has(.bill){display:block!important;margin:0!important;padding:0!important;overflow:visible!important;height:auto!important}
+ .bill{padding:0;border:none;box-shadow:none;font-size:11pt;max-width:none;print-color-adjust:exact}
+ .bill aside,.bill .remit,.bill tr{break-inside:avoid}
+ .bill footer{margin-top:35mm}
+}
