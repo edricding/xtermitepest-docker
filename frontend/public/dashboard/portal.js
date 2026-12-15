@@ -139,11 +139,10 @@ function dashboard(db,state){
  ${serviceTable(db,todo,true)}</div>
  <div class="col-xl-6">${serviceTable(db,recent(db),false)}</div></div>`;
 }
-function recentStatus(v){
- const stage=stageOf(v);
+function tableStatus(stage,labels=stages){
  return `<td><div>
   <span class="text-muted fs-12">${tr('Status','状态')}</span>
-  <h5 class="fs-14 mt-1 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${stages[stage]}</h5>
+  <h5 class="fs-14 mt-1 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</h5>
  </div></td>`;
 }
 function serviceTable(db,list,follow){
@@ -159,7 +158,7 @@ function serviceTable(db,list,follow){
    <td class="text-wrap" data-label="${client}">${person(v.customer,owner(db,v))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
    <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
-   ${follow?'':recentStatus(v)}
+   ${follow?'':tableStatus(stageOf(v))}
    <td class="text-start justify-content-start">
     <div class="row-actions text-muted">
      <a class="${tableLink}" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
@@ -563,10 +562,10 @@ function updateTotals(){
 }
 function invoiceRow(db,v,headers){
  const state=invoiceStatus(v);
- const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(v.customer,owner(db,v)),money(v.cents),fmt(v.payBy),badge(state,billingStates[state])];
+ const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(v.customer,owner(db,v)),money(v.cents),fmt(v.payBy)];
  const keywords=[v.invoiceNo,v.legacyInvoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
  return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
- ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}
+ ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}${tableStatus(state,billingStates)}
  <td class="text-start justify-content-start"><div class="row-actions text-muted">
  <a class="${tableLink}" href="#invoices/detail/${v.id}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
  <button class="${tableButton}" data-kind="visits" data-id="${v.id}" data-stage="invoice" title="${register(v)}" aria-label="${register(v)}">${icon('pencil')}</button>
@@ -644,8 +643,8 @@ function table(db){
  if(billing)return invoiceRow(db,v,cols.invoices);
  const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
  page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
- [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
- return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
+ [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—'];
+ return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${billing||tasks||page==='visits'?`<div class="order-filters">
@@ -653,7 +652,7 @@ function table(db){
  <div><select id="stage-filter" aria-label="${tr('Status','状态')}">${options({'':tr('All statuses','全部状态'),...(billing?billingStates:stages)},stageFilter)}</select></div>
  <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${billing?issuedLabel:dateLabel}" placeholder="${billing?tr('Issue date range','开票日期范围'):tr('Service date range','服务日期范围')}"></div>
  <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map((c,i)=>(billing||tasks||page==='visits')&&i===cols[page].length-1?'<th><span class="visually-hidden">'+c+'</span></th>':'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
 }
 function search(){
  let found=false;
