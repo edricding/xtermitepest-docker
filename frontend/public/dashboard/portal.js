@@ -112,9 +112,11 @@ function shell(db){
 const card=(title,body,action='')=>`<section class="card"><div class="card-header"><h2>${title}</h2>${action}</div><div class="card-body">${body}</div></section>`;
 const go=(id,label)=>`<a href="#${id}">${label} ${icon('arrow-up-right')}</a>`;
 const create=(kind,id='')=>`<button class="btn btn-outline-primary" data-kind="${kind}" data-customer="${id}">${icon('plus')} ${add[kind]}</button>`;
-function rowAction(kind,id,adding=false){
+const tableLink='link-reset fs-20 py-1 px-0 justify-content-start';
+const tableButton=tableLink+' bg-transparent border-0';
+function rowAction(kind,id,adding=false,inTable=false){
  const label=adding?add[kind]:edit;
- return `<button type="button" class="btn btn-soft-${adding?'success':'warning'} btn-icon btn-sm rounded-circle" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
+ return `<button type="button" class="${inTable?tableButton:`btn btn-soft-${adding?'success':'warning'} btn-icon btn-sm rounded-circle`}" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
 }
 const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
 const pending=db=>db.visits.filter(v=>v.done==='no'&&!['booked','inspected'].includes(v.stage)).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
@@ -160,8 +162,8 @@ function serviceTable(db,list,follow){
    ${follow?'':recentStatus(v)}
    <td class="text-start justify-content-start">
     <div class="row-actions text-muted">
-     <a class="link-reset fs-20 py-1 px-0 justify-content-start" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
-     <a class="link-reset fs-20 py-1 px-0 justify-content-start" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>
+     <a class="${tableLink}" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
+     ${follow?`<a class="${tableLink}" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>`:''}
     </div>
    </td>
   </tr>`;
@@ -351,9 +353,9 @@ function editPhotos(form,set){
  };
 }
 
-function viewCustomer(id){
+function viewCustomer(id,inTable=false){
  const title=tr('View customer profile','查看客户档案');
- return `<a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
+ return `<a class="${inTable?tableLink:`btn btn-soft-primary btn-icon btn-sm rounded-circle`}" href="#customers/${encodeURIComponent(id)}" aria-label="${title}" title="${title}">${icon('eye')}</a>`;
 }
 function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
@@ -565,9 +567,9 @@ function invoiceRow(db,v,headers){
  const keywords=[v.invoiceNo,v.legacyInvoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
  return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}
- <td><div class="row-actions">
- <a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#invoices/detail/${v.id}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
- <button class="btn btn-soft-warning btn-icon btn-sm rounded-circle" data-kind="visits" data-id="${v.id}" data-stage="invoice" aria-label="${register(v)}">${icon('pencil')}</button>
+ <td class="text-start justify-content-start"><div class="row-actions text-muted">
+ <a class="${tableLink}" href="#invoices/detail/${v.id}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
+ <button class="${tableButton}" data-kind="visits" data-id="${v.id}" data-stage="invoice" title="${register(v)}" aria-label="${register(v)}">${icon('pencil')}</button>
  </div></td></tr>`;
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
@@ -643,7 +645,7 @@ function table(db){
  const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
  page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
- return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="btn btn-soft-primary btn-icon btn-sm rounded-circle" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${tasks?'':rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
+ return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${billing||tasks||page==='visits'?`<div class="order-filters">
