@@ -274,7 +274,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
 
 @font-face{font-family:Invoice;src:url(../assets/fonts/montserrat/montserrat-0.woff2) format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:Invoice;src:url(../assets/fonts/montserrat/montserrat-0.woff2) format('woff2');font-weight:100 900;font-display:swap}
-.bill{--ink:#182333;--line:#d9dee4;--amber:#ee9d30;color:#475569;font:500 13px/1.65 Invoice,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:auto;max-width:960px;padding:clamp(22px,4vw,62px);background:white;box-shadow:5px 5px #737982;border:1px solid var(--ink);border-radius:5px}
+.bill{--amount-inset:16px;--ink:#182333;--line:#d9dee4;--amber:#ee9d30;color:#475569;font:500 13px/1.65 Invoice,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:auto;max-width:960px;padding:clamp(22px,4vw,62px);background:white;box-shadow:5px 5px #737982;border:1px solid var(--ink);border-radius:5px}
 .bill,.bill *{box-sizing:border-box}
 .bill b,.bill strong,.bill header{color:var(--ink);font-weight:700}
 .bill header,.bill-brand,.bill-end,.bill-breakdown>div>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -296,21 +296,22 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .bill td{border-bottom:1px solid var(--line);font-weight:600;padding-block:21px}
 .bill tr>:first-child{width:7%;text-align:center;color:#607185}
 .bill tr>:nth-child(2){width:43%;text-align:left;white-space:pre-line}
-.bill tr>:last-child{padding-right:16px;font-weight:700}
+.bill tr>:last-child{padding-right:var(--amount-inset);font-weight:700}
 .bill-breakdown{display:grid;grid-template-columns: .9fr 1.1fr;gap:10%;margin:34px 0 46px}
 .bill-breakdown>div>div{padding:5px 0;align-items:baseline}
 .bill-breakdown b{text-align:right;font-weight:600}
 .bill-transfer small{margin:6px 0 12px;color:var(--ink)}
 .bill-transfer>div:last-child{border-top:1px dashed var(--line);margin-top:7px;padding-top:12px}
+.bill-breakdown>.bill-totals>div{padding-right:var(--amount-inset)}
 .bill-totals>div:nth-last-of-type(3){border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
-.bill-totals>div:last-of-type{color:var(--ink);font-weight:700;font-size:15px;background:#fff4e2;border-left:3px solid var(--amber);margin-top:10px;padding:10px 14px}
+.bill-totals>div:last-of-type{color:var(--ink);font-weight:700;font-size:15px;background:#fff4e2;border-left:3px solid var(--amber);margin-top:10px;padding:10px var(--amount-inset) 10px 14px}
 .bill-totals>div:last-of-type b{font-size:19px;font-weight:750}
 .bill-totals p{font-size:11px;text-align:right;margin:9px 0 0}
 .bill footer{border-top:1px dashed #adb7c4;padding-top:25px}
 .bill footer>b{display:block;font-size:16px;margin-bottom:4px}
 .bill-end{border-top:2px solid var(--amber);margin-top:56px;padding:13px 0 0;font-size:11px;flex-wrap:wrap}
 @media screen and (max-width:780px){
- .bill{padding:18px 14px;font-size:12px}
+ .bill{--amount-inset:8px;padding:18px 14px;font-size:12px}
  .bill-meta{grid-template-columns:1fr 1fr;gap:19px 12px;margin:22px 0}
  .bill-due{grid-area:1/1/2/3;text-align:left}
  .bill-meta>div:nth-child(-n+2){grid-column:1/-1}
@@ -320,7 +321,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .bill-title{font-size:20px}.bill-title b{font-size:12px}
  .bill-breakdown{grid-template-columns:1fr;gap:20px;margin:20px 0}
  .bill-transfer{order:2}
- .bill th,.bill td,.bill tr>:last-child{font-size:10px;padding:11px 3px}
+ .bill th,.bill td{font-size:10px;padding:11px 3px}
  .bill tr>:nth-child(2){width:34%}
  .bill tr>:first-child{display:none}
  .bill-end{margin-top:25px;gap:4px}
