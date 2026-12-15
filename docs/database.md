@@ -83,4 +83,4 @@ erDiagram
 
 accounts.avatar 和 customers.avatar 分别保存头像键，默认值为 `default`。可选值还有 `male-young`、`male-middle`、`male-senior`、`female-young`、`female-middle`、`female-senior`。旧记录缺失或值无效时显示默认头像。服务记录和发票列表通过客户关联读取当前头像，无需复制图片或头像键。
 
-另可选 `boar`（野猪），为内置管理员 Alex Li 的初始头像。`boarAvatarInitialized` 仅用于本地一次性迁移，不入库。
+`boar`（野猪）仅供内置管理员 Alex Li（accounts.id 为 `admin`）选择，其他账号和客户不可选。`boarAvatarInitialized` 仅用于本地一次性迁移，不入库。

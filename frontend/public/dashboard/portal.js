@@ -634,9 +634,11 @@ const avatars={
 };
 const avatarKey=key=>Object.hasOwn(avatars,key)?key:'default';
 const avatarUrl=key=>`avatars/${avatarKey(key)}.png`;
-function avatarPicker(value){
+function avatarPicker(value,builtInAdmin=false){
+ const choices=Object.entries(avatars).filter(([key])=>builtInAdmin||key!=='boar');
+ if(!builtInAdmin&&value==='boar')value='default';
  return `<fieldset class="col-12"><legend class="form-label fs-14">${tr('Avatar','头像')}</legend>
- <div class="d-flex flex-wrap gap-2">${Object.entries(avatars).map(([key,label])=>`
+ <div class="d-flex flex-wrap gap-2">${choices.map(([key,label])=>`
  <input class="btn-check" type="radio" name="avatar" id="avatar-${key}" value="${key}" ${key===avatarKey(value)?'checked':''}>
  <label class="avatar-choice rounded-circle" for="avatar-${key}" title="${label}">
   <img class="rounded-circle" width="44" height="44" src="${avatarUrl(key)}" alt="${label}">
@@ -768,7 +770,7 @@ function openForm(kind,id,customer,stage='booking'){
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('due',due,'date',false)+field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
  }else if(kind==='accounts'){
-  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
+  body=avatarPicker(data.avatar,data.id==='admin')+field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
  }else if(kind==='customers'){
   body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
