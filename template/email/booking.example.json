@@ -1,0 +1,16 @@
+{
+  "title": "Your booking is confirmed",
+  "preheader": "Your termite inspection is booked for Friday 18 December, 9–11 am. See your visit details below.",
+  "category": "TERMITE INSPECTION",
+  "greeting": "Hi Jamie,",
+  "message": "Thanks for booking with us. Sam will arrive during the time shown below to inspect your property for termites.",
+  "detail_title": "Friday 18 December 2026",
+  "detail_text": "9:00 am – 11:00 am",
+  "detail_note": "(Adelaide time)",
+  "detail_footer": "12 Park Street, Norwood SA 5067",
+  "instructions": "Please make sure Sam can access the garden and any areas where you’ve noticed damage.",
+  "action_url": "mailto:xtermiteandpest@gmail.com?subject=Change%20my%20booking",
+  "action_label": "Request a different time",
+  "closing": "Kind regards,",
+  "sender": "The X Termite & Pest Control team"
+}
