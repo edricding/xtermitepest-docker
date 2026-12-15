@@ -152,9 +152,9 @@ function serviceTable(db,list,follow){
    <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
    ${follow?'':`<td data-label="${headers[3]}">${progress(v)}</td>`}
    <td class="text-center">
-    ${follow?`<div class="row-actions">
-     <a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
-     <a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>
+    ${follow?`<div class="row-actions text-muted">
+     <a class="link-reset fs-20 p-1" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
+     <a class="link-reset fs-20 p-1" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>
     </div>`:`<div class="dropdown">
      <button type="button" class="dropdown-toggle text-muted drop-arrow-none card-drop p-0 border-0 bg-transparent" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${actions} ${esc(v.code)}">${icon('dots-vertical')}</button>
      <div class="dropdown-menu dropdown-menu-end">
