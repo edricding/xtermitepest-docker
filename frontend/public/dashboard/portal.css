@@ -249,3 +249,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .order-filters .input-group-text{display:none}
  .row-actions .btn-icon{width:42px;height:42px}
 }
+
+.metric strong.invoice-total{font-size:clamp(16px,1.55vw,26px);overflow-wrap:anywhere}
+.metric .pair>div{min-width:0}
+@media(max-width:600px){.metric:has(.invoice-total) i{display:none}}
