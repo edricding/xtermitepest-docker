@@ -103,9 +103,11 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
- <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${link('settings','settings')}
+ <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${settingsMenu()}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
- $('#nav').onclick=resetMenu;
+ $('#nav').onclick=e=>{
+  if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
+ };
 }
 const card=(title,body,action='')=>`<section class="card"><div class="card-header"><h2>${title}</h2>${action}</div><div class="card-body">${body}</div></section>`;
 const go=(id,label)=>`<a href="#${id}">${label} ${icon('arrow-up-right')}</a>`;
@@ -135,7 +137,7 @@ function dashboard(db,state){
  <div class="row"><div class="col-xl-7">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
  ${card(tr('Recent services','最近服务'),recent(db).slice(0,5).map(v=>row(v,false)).join('')||empty(),go('visits',tr('View all','查看全部')))}</div>
  <div class="col-xl-5">${card(tr('Follow-ups','待跟进'),todo.slice(0,5).map(v=>row(v,true)).join('')||empty(),go('visits/pending',tr('View all','查看全部')))}
- ${card(settingsPages.home[0],`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
+ ${card(settingsPages.home,`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
 }
 const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
 const activeLabels={yes:tr('Active','正常'),no:tr('Disabled','已停用')};
@@ -351,9 +353,9 @@ const register=v=>v.invoiceNo?tr('Edit invoice record','编辑发票记录'):tr(
 const originalIssuer={name:'X Termite & Pest Control',abn:'38144022175',phone:'0433458491',email:'xtermiteandpest@gmail.com'};
 const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email};
 const settingsPages={
- home:[tr('Homepage','首页设置'),'home'],
- company:[tr('Company & invoicing','公司与开票'),'building'],
- bank:[tr('Bank payments','银行支付'),'building-bank']
+ home:tr('Homepage','首页设置'),
+ company:tr('Company & invoicing','公司与开票'),
+ bank:tr('Bank payments','银行支付')
 };
 const modules=[
  ['top','layout-dashboard',tr('Hero','首页首屏'),tr('Main headline and quote buttons.','主标题、电话和报价按钮。')],
@@ -375,12 +377,29 @@ function homepageCards(state){
   <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p></div></section></div>`;
  }).join('')}</div>`;
 }
-function settingsView(db,state){
+function settingsSection(){
  const key=location.hash.split('/')[1];
- const tab=Object.hasOwn(settingsPages,key)?key:'home';
- const tabs=Object.entries(settingsPages).map(([id,[label,symbol]])=>`<a class="btn ${tab===id?'btn-secondary':'btn-outline-primary'}" href="#settings/${id}" ${tab===id?'aria-current="page"':''}>${icon(symbol)} ${label}</a>`).join('');
- const body=tab==='home'?homepageCards(state):`<div class="row"><div class="col-xl-8 col-xxl-7">${tab==='bank'?bankSettings(db):companySettings(db)}</div></div>`;
- return `<nav class="tools settings-nav mb-4" aria-label="${labels.settings}">${tabs}</nav>${body}`;
+ return Object.hasOwn(settingsPages,key)?key:'home';
+}
+function settingsMenu(){
+ const open=page==='settings';
+ const items=Object.entries(settingsPages).map(([id,label])=>{
+  const current=open&&id===settingsSection();
+  return `<li class="side-nav-item ${current?'active':''}">
+   <a class="side-nav-link ${current?'active':''}" href="#settings/${id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
+  </li>`;
+ }).join('');
+ return `<li class="side-nav-item">
+  <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarSettings" role="button" aria-controls="sidebarSettings" aria-expanded="${open}">
+   <span class="menu-icon">${icon('settings')}</span><span class="menu-text">${labels.settings}</span><span class="menu-arrow"></span>
+  </a>
+  <div class="collapse${open?' show':''}" id="sidebarSettings"><ul class="sub-menu">${items}</ul></div>
+ </li>`;
+}
+function settingsView(db,state){
+ const section=settingsSection();
+ if(section==='home')return homepageCards(state);
+ return `<div class="row"><div class="col-xl-8 col-xxl-7">${section==='bank'?bankSettings(db):companySettings(db)}</div></div>`;
 }
 function companySettings(db){
  const company=db.company||originalIssuer;
@@ -850,7 +869,7 @@ function calendar(state,db){
  <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===month(12)?'disabled':''}>${icon('chevron-right')}</button></div>`;
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
  <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state))}
- ${card(settingsPages.home[0],`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home[0])}`,status(state.visible))}</div></div>`;
+ ${card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible))}</div></div>`;
 }
 function render(){
  rangePicker?.destroy();
@@ -860,7 +879,8 @@ function render(){
  releaseSelects($('#content'));
  const db=read(),state=store.read();
  shell(db);
- document.title=labels[page]+' · X Termite';
+ const pageTitle=page==='settings'?settingsPages[settingsSection()]:labels[page];
+ document.title=pageTitle+' · X Termite';
  let view='',action=add[page]?create(page):'';
  if(page==='home'){view=dashboard(db,state);action=create('visits')}
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
@@ -882,7 +902,7 @@ function render(){
      action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
    }else view=table(db);
  }
- const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
+ const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
  showPhotos();
@@ -931,6 +951,7 @@ jq('#content').on('click','[data-module]',e=>{
  notify(tr('Homepage updated','首页已更新'));
 });
 function route(event){
+ if(location.hash==='#settings')history.replaceState(null,'','#settings/home');
  if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
  const [name,id]=location.hash.slice(1).split('/');
  const leavingPending=event?.oldURL&&new URL(event.oldURL).hash==='#visits/pending'&&!id;
