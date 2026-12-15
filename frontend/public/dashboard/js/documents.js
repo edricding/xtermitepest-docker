@@ -1,0 +1,116 @@
+'use strict';
+function documentsTitle(){return tr('Documents','服务文档')}
+function documentsAction(v){
+ return `<a href="#visits/documents/${encodeURIComponent(v.id)}" class="${tableLink}" title="${documentsTitle()}" aria-label="${documentsTitle()} · ${esc(v.code)}"><svg aria-hidden="true" class="ti-file-text-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="1em"
+  height="1em"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+  <path d="M12.535 21h-5.535c-1.105 0 -2 -.895 -2 -2v-14c0 -1.105 .895 -2 2 -2h7l5 5v4" />
+  <path d="M9 9l1 0" />
+  <path d="M9 13l6 0" />
+  <path d="M9 17h3.535" />
+  <path d="M19 16v6" />
+  <path d="M22 19l-3 3l-3 -3" />
+</svg></a>`;
+}
+function serviceDocuments(db,v){
+ const headers=[tr('Document','文档'),tr('Reference','编号'),tr('Issue date','出具日期'),tr('Status','状态'),tr('Actions','操作')];
+ const rows=[];
+ function row(type,name,ref,date,statusCell){
+  const link=`#visits/pdf/${encodeURIComponent(v.id)}/${type}`+(type==='invoice'?'/'+encodeURIComponent(ref):'');
+  const label=tr('View PDF','查看 PDF')+' · '+name;
+  rows.push(`<tr><td data-label="${headers[0]}"><strong>${icon('file-type-pdf')} ${name}</strong></td>
+   <td data-label="${headers[1]}">${esc(ref)}</td><td data-label="${headers[2]}">${date}</td>${statusCell}
+   <td class="text-start justify-content-start"><div class="row-actions text-muted"><a class="${tableLink}" href="${link}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon('eye')}</a></div></td></tr>`);
+ }
+ const report=v.inspectionReport;
+ if(report)row('inspection',inspectionTitle(),report.code,new Date(report.created).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${approvalStatus(v)}</td>`);
+ for(const bill of invoices(db).filter(b=>b.id===v.id))row('invoice',tr('Invoice','发票'),bill.invoiceNo,fmt(bill.issuedOn),tableStatus(invoiceStatus(bill),billingStates));
+ return `<div class="card records"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
+ <h2 class="card-title mb-0">${esc(v.code)}</h2><span class="text-muted">${esc(owner(db,v))}</span>
+ <a class="ms-auto" href="#visits/detail/${encodeURIComponent(v.id)}">${tr('Service details','服务详情')} ${icon('arrow-up-right')}</a></div>
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0">
+ <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
+ ${rows.length?'':`<p class="text-center text-muted mt-4">${tr('No documents have been issued for this service.','这次服务尚未出具文档。')}</p>`}</div></div>`;
+}
+
+// Load the PDF bundle only in the viewer tab. Customer data stays local.
+async function openServicePdf(v,type){
+ const content=$('#content'),hash=location.hash;
+ const end=portalBusy.begin($('.page-content'),tr('Preparing PDF','正在生成 PDF'),0);
+ const sheet=document.createElement('div');
+ try{
+  if(type==='invoice'&&v?.invoiceNo){
+   sheet.innerHTML=invoicePage(v,'').view;
+   if(!sheet.querySelector('.bill'))throw Error('Incomplete invoice');
+  }else if(type==='inspection'&&v?.inspectionReport){
+   sheet.innerHTML=inspectionView(v);
+   sheet.replaceChildren(sheet.querySelector('.inspection-paper'));
+   const sign=sheet.querySelector('#sign-report');
+   if(sign)sign.replaceWith(tr('Awaiting signature','待客户签署'));
+   if(v.photoSet){
+    const photos=await photoData('get',v.photoSet);
+    thumbnails(sheet.querySelector('.photo-list'),photos.before,photoLabels.before);
+   }
+  }else throw Error('Missing document');
+  if(!window.html2pdf)await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='js/vendor/html2pdf/html2pdf.bundle.min.js';
+   script.onload=resolve;
+   script.onerror=reject;
+   document.head.append(script);
+  });
+  if(location.hash!==hash)return;
+  sheet.style.width='100%';
+  Object.assign(sheet.firstElementChild.style,{boxShadow:'none',border:'none',padding:'30px'});
+  content.replaceChildren(sheet);
+  await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
+  // Give viewBox-only logos and QR placeholders an explicit raster size.
+  for(const img of sheet.querySelectorAll('img[src$=".svg"]')){
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=420;
+   canvas.getContext('2d').drawImage(img,0,0,420,420);
+   img.src=canvas.toDataURL();
+   await img.decode();
+  }
+  for(const section of sheet.querySelectorAll('.inspection-paper section')){
+   Object.assign(section.style,{marginTop:'14px',paddingTop:'14px'});
+  }
+  const signature=sheet.querySelector('.signed-mark');
+  if(signature)Object.assign(signature.style,{maxHeight:'76px',width:'auto',maxWidth:'100%'});
+  await document.fonts.ready;
+  const title=type==='invoice'?v.invoiceNo:v.code+' - '+inspectionTitle();
+  // Capture the whole sheet before choosing page dimensions. Keep long
+  // documents within mobile canvas limits and jsPDF's 14,400-point limit.
+  const margin=8, innerWidthMm=210-2*margin;
+  const worker=html2pdf().set({
+   margin, image:{type:'jpeg',quality:.96}, pagebreak:{mode:[]},
+   jsPDF:{unit:'mm',format:'a4'}
+  }).from(sheet).toContainer();
+  const container=await worker.get('container');
+  const height=Math.max(container.scrollHeight,1);
+  const scale=Math.min(2,30000/height,Math.sqrt(12000000/(height*container.offsetWidth)));
+  const capture=worker.set({html2canvas:{scale,windowWidth:1200,logging:false}}).toCanvas();
+  const canvas=await capture.get('canvas');
+  if(!canvas.width||!canvas.height)throw Error('Empty document');
+  // Allow one pixel for rounding when html2pdf calculates the page boundary.
+  const ratio=(canvas.height+1)/canvas.width;
+  const width=Math.min(innerWidthMm,5000/ratio);
+  const format=[width+2*margin,Math.max(297,width*ratio+2*margin)];
+  const pdf=await capture.set({jsPDF:{unit:'mm',format,orientation:'portrait'}}).toPdf().get('pdf');
+  if(pdf.getNumberOfPages()!==1)throw Error('Unexpected page split');
+  pdf.setProperties({title});
+  if(location.hash===hash)location.replace(URL.createObjectURL(pdf.output('blob')));
+ }catch(error){
+  console.error(error);
+  if(location.hash===hash)content.innerHTML=`<div class="alert alert-warning">${tr('Could not prepare this PDF. Check the original document and try again.','无法生成 PDF，请检查原始文档后重试。')}</div>${go('visits',labels.visits)}`;
+ }finally{clearImages(sheet);end()}
+}

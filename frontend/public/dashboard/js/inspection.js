@@ -26,9 +26,10 @@ function inspectionView(v){
  const info=(label,text)=>`<div><small>${label}</small><div>${esc(text||'—')}</div></div>`;
  const rows=r.items.map((x,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${esc(x.description)}</td><td>${esc(x.qty)}</td><td>${money(Math.round(x.unit*100))}</td><td>${money(itemAmount(x))}</td></tr>`).join('');
  return `<div class="report-shell">
- <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+ <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
  <a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')} ${tr('Service details','服务详情')}</a>
- ${approvalStatus(v)}</div>
+ <div class="d-flex align-items-center flex-wrap gap-3">${approvalStatus(v)}
+ ${a?`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
  <article class="inspection-paper">
  <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">
  <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div>${documentQR()}</header>

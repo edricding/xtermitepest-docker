@@ -66,7 +66,7 @@ resetMenu();
 matchMedia('(min-width:992px)').onchange=resetMenu;
 $('#shade').onclick=resetMenu;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')resetMenu()});
-const flag=code=>`<img src="boron/${code}.svg" height="18" width="19" alt="">`;
+const flag=code=>`<img src="images/flags/${code}.svg" height="18" width="19" alt="">`;
 const outline='btn btn-outline-primary';
 const drop=(key,title,trigger,body,wide=false)=>`<div class="topbar-item dropdown">
  <button class="topbar-link ${outline} ${wide?'profile':'btn-icon'}" data-pop="${key}" aria-label="${title}" title="${title}" aria-expanded="false">${trigger}</button>
@@ -98,7 +98,10 @@ function quickbar(db,user){
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/detail/'+v.id,esc(owner(db,v))+' · '+esc(v.code),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item(site,tr('Website','官网'),'external-link'))}
- <div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#settings" aria-label="${labels.settings}" title="${labels.settings}">${icon('settings')}</a></div>
+ ${drop('settingsQuick',labels.settings,icon('settings'),
+   item('#settings/home',settingsPages.home,'home')+
+   item('#settings/company',settingsPages.company,'building')+
+   item('#settings/bank',settingsPages.bank,'building-bank'))}
  ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
@@ -141,13 +144,28 @@ function dayButton(day,state,week=false){
  return `<button class="day" data-day="${day}" aria-label="${desc}" title="${desc}" ${past?'data-past':''} ${day===today()?'aria-current="date"':''} aria-pressed="${!week&&day===selected}">
  ${week?'<small>'+fmt(day,{weekday:'short'})+'</small>':''}${Number(day.slice(-2))}${past&&!state.days[day]?'':'<span class="marks">'+marks+'</span>'}</button>`;
 }
+function homeMenu(path,title){
+ return `<div class="dropdown">
+  <button type="button" class="dropdown-toggle drop-arrow-none card-drop p-0 border-0 bg-transparent" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${title} · ${tr('Options','选项')}">${icon('dots-vertical')}</button>
+  <div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" href="#${path}">${tr('View all','查看全部')}</a></div>
+ </div>`;
+}
 function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
  const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
- return `<div class="row gx-3">${stats.map(([id,title,count,i])=>`<div class="col-6 col-xl-3"><a href="#${id}" class="card metric"><div class="card-body pair"><div>${title}<strong>${count}</strong></div>${icon(i)}</div></a></div>`).join('')}</div>
- <div class="row"><div class="col-xl-6">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
- ${serviceTable(db,todo,true)}</div>
- <div class="col-xl-6">${serviceTable(db,recent(db),false)}</div></div>`;
+ const weekTitle=tr('Next seven days','未来七天');
+ const colors=['primary','info','warning','success'];
+ return `<div class="row gx-3">${stats.map(([id,title,count,i],index)=>`<div class="col-6 col-xl-3 d-flex">
+ <a href="#${id}" class="card w-100 text-center link-reset"><div class="card-body d-flex flex-column justify-content-between">
+ <h5 class="text-muted fs-13 text-uppercase mb-2">${title}</h5>
+ <div class="d-flex align-items-center justify-content-center gap-2 py-1">
+ <span class="avatar-sm flex-shrink-0"><span class="avatar-title text-bg-${colors[index]} rounded-circle fs-22">${icon(i)}</span></span>
+ <strong class="h3 mb-0 fw-bold">${count}</strong></div></div></a></div>`).join('')}</div>
+ <div class="row home-overview"><div class="col-xl-6">
+ <section class="card"><div class="card-header border-bottom border-dashed"><h2 class="header-title mb-0">${weekTitle}</h2>${homeMenu('calendar',weekTitle)}</div>
+ <div class="card-body"><div class="grid7">${week.map(d=>dayButton(d,state,true)).join('')}</div>${legend()}</div></section>
+ ${serviceTable(db,recent(db),false)}</div>
+ <div class="col-xl-6">${serviceTable(db,todo,true)}${homeInvoices(db)}</div></div>`;
 }
 function tableStatus(stage,labels=stages){
  return `<td>${statusDot(stage,labels)}</td>`;
@@ -155,13 +173,87 @@ function tableStatus(stage,labels=stages){
 function statusDot(stage,labels=stages){
  return `<span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</span>`;
 }
+const homePages={recent:1,follow:1,invoices:1};
+const homeInvoiceStates=new Set(['open','overdue']);
+function statusFilterText(selected,labels,home){
+ const count=selected.size;
+ if(!count)return tr('Select status','选择状态');
+ if(count===Object.keys(labels).length)return tr('All statuses','全部状态');
+ if(count>(home?2:1))return tr(count+' selected','已选 '+count+' 项');
+ return Object.keys(labels).filter(k=>selected.has(k)).map(k=>labels[k]).join(' · ');
+}
+function statusFilter(home=false){
+ const labels=home||page==='invoices'?billingStates:stages;
+ const keys=labels===billingStates?['open','overdue','paid','cancelled']:Object.keys(labels);
+ const selected=home?homeInvoiceStates:(stageFilter??=new Set(keys));
+ return `<div class="dropdown" id="${home?'home-invoice-status':'stage-filter'}" >
+ <button class="btn ${home?'btn-sm':'w-100 d-flex align-items-center gap-1'} btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+ ${icon('filter')} <span class="text-truncate">${statusFilterText(selected,labels,home)}</span></button>
+ <div class="dropdown-menu dropdown-menu-end p-1" role="group" aria-label="${tr('Status','状态')}">
+ ${keys.map(k=>`<label class="dropdown-item d-flex gap-2 align-items-center py-2">
+ <input type="checkbox" class="form-check-input m-0" value="${k}" ${selected.has(k)?'checked':''}>${statusDot(k,labels)}</label>`).join('')}
+ </div></div>`;
+}
+function homePagination(group,list,title){
+ const size=10;
+ const pages=Math.max(1,Math.ceil(list.length/size));
+ const current=homePages[group]=Math.min(homePages[group],pages);
+ const start=(current-1)*size;
+ const control=(n,text,label)=>`<li class="page-item${n===current?' active':''}">
+  <button type="button" class="page-link" data-home-page="${n}" aria-label="${label}" ${n===current?'aria-current="page"':''} ${n<1||n>pages?'disabled':''}>${text}</button></li>`;
+ const first=Math.max(1,Math.min(current-2,pages-4));
+ const numbers=Array.from({length:Math.min(5,pages)},(_,i)=>control(first+i,first+i,tr('Page '+(first+i),'第 '+(first+i)+' 页'))).join('');
+ const footer=list.length?`<div class="card-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+   <small class="text-muted">${start+1}–${Math.min(start+size,list.length)} ${tr('of '+list.length,'共 '+list.length+' 条')}</small>
+   <nav aria-label="${title}"><ul class="pagination pagination-sm mb-0">
+    ${control(current-1,icon('chevron-left'),tr('Previous page','上一页'))}${numbers}${control(current+1,icon('chevron-right'),tr('Next page','下一页'))}
+   </ul></nav></div>`:'';
+ return {items:list.slice(start,start+size),footer};
+}
+function homeInvoices(db){
+ const title=labels.invoices;
+ const list=invoices(db).filter(v=>homeInvoiceStates.has(invoiceStatus(v)))
+  .sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)||b.invoiceNo.localeCompare(a.invoiceNo));
+ const {items,footer}=homePagination('invoices',list,title);
+ const headers=[invoiceLabel,client,tr('Amount','金额'),tr('Status','状态'),tr('Actions','操作')];
+ const rows=items.map(v=>{
+  const label=tr('View invoice','查看发票')+' · '+esc(v.invoiceNo);
+  return `<tr>
+   <td class="text-wrap text-break"><strong>${esc(v.invoiceNo)}</strong><small class="d-block text-muted">${fmt(v.issuedOn)}</small></td>
+   <td class="text-wrap text-break">${esc(v.billTo||owner(db,v))}</td>
+   <td>${money(v.cents)}</td>${tableStatus(invoiceStatus(v),billingStates)}
+   <td><div class="row-actions text-muted"><a href="${invoiceLink(v)}" class="${tableLink}" title="${label}" aria-label="${label}">${icon('eye')}</a></div></td>
+  </tr>`;
+ }).join('');
+ return `<section class="card" data-home-list="invoices">
+  <div class="card-header d-flex flex-wrap align-items-center gap-2 border-bottom border-dashed">
+   <h2 class="header-title mb-0 me-auto">${title}</h2>
+   ${statusFilter(true)}
+  </div>
+  <div class="card-body p-0"><div class="table-responsive">
+   <table class="table table-custom table-sm align-middle table-nowrap table-hover mb-0" aria-label="${title}">
+    <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows||`<tr><td colspan="5" class="text-center text-muted py-3">${homeInvoiceStates.size?tr("No matching invoices","没有符合条件的发票"):tr("Select at least one status","请至少选择一种状态")}</td></tr>`}</tbody>
+   </table>
+  </div></div>${footer}</section>`;
+}
+function refreshHomeInvoices(section,db){
+ const next=document.createElement('template');
+ next.innerHTML=homeInvoices(db);
+ section.querySelector('.card-body').replaceWith(next.content.querySelector('.card-body'));
+ section.querySelector('.card-footer')?.remove();
+ const footer=next.content.querySelector('.card-footer');
+ if(footer)section.append(footer);
+}
 function serviceTable(db,list,follow){
+ const group=follow?'follow':'recent';
  const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
  const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,dateLabel];
  if(!follow)headers.push(tr('Status','状态'));
  const actions=tr('Actions','操作');
  headers.push(actions);
- const rows=list.slice(0,5).map(v=>{
+ const {items,footer}=homePagination(group,list,title);
+ const rows=items.map(v=>{
   const day=v.day;
   const description=follow?v.plan||v.pest||v.issue:v.pest||v.issue;
   return `<tr>
@@ -177,14 +269,15 @@ function serviceTable(db,list,follow){
    </td>
   </tr>`;
  }).join('');
- return `<section class="card">
-  <div class="card-header"><h2 class="header-title mb-0">${title}</h2>${go(follow?'visits/pending':'visits',tr('View all','查看全部'))}</div>
+ return `<section class="card" data-home-list="${group}">
+  <div class="card-header border-bottom border-dashed"><h2 class="header-title mb-0">${title}</h2>${homeMenu(follow?'visits/pending':'visits',title)}</div>
   <div class="card-body p-0"><div class="table-responsive">
-   <table class="table table-custom ${follow?'':'table-sm'} align-middle table-nowrap table-hover mb-0" aria-label="${title}">
+   <table class="table table-custom table-centered table-sm align-middle table-nowrap table-hover mb-0" aria-label="${title}">
    <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th class="text-wrap" scope="col">${h}</th>`).join('')}</tr></thead>
    <tbody>${rows||`<tr><td colspan="${headers.length}" class="text-center">${empty()}</td></tr>`}</tbody>
    </table>
-  </div></div></section>`;
+  </div></div>
+  ${footer}</section>`;
 }
 const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
 const hasAdmin=accounts=>accounts.some(a=>a.active==='yes'&&a.role==='admin');
@@ -212,7 +305,7 @@ function issueCode(db,visit){
  }
  return 'XT'+employee+date+String(last+1).padStart(3,'0');
 }
-const invoiceNumber=visit=>'INV-'+visit.code;
+
 function upgradeRecords(){
  const db=read();
  assignNumbers(db);
@@ -223,15 +316,12 @@ function upgradeRecords(){
    v.time='';
    v.result='';
   }
-  if(/^INV-\d{4,}$/.test(v.invoiceNo)&&!db.visits.some(other=>other.invoiceNo===invoiceNumber(v))){
-   v.legacyInvoiceNo=v.invoiceNo;
-   v.invoiceNo=invoiceNumber(v);
-  }
+  if(v.invoiceNo&&v.paymentState==='cancelled')archiveInvoice(db,v);
  }
  const next=JSON.stringify(db);
  if(next!==localStorage.getItem(key))localStorage.setItem(key,next);
 }
-upgradeRecords();
+
 
 // Files stay in IndexedDB. Only the photo set ID is stored with the service.
 const photoLabels={before:tr('Before treatment','处理前'),after:tr('After treatment','处理后')};
@@ -305,18 +395,26 @@ async function showPhotos(){
  const cache=new Map();
  for(const el of document.querySelectorAll('.photo-list[data-set]')){
   const {set,group}=el.dataset;
-  if(!set)continue;
+  if(!set||!el.isConnected)continue;
+  const end=portalBusy.begin(el.closest('.photos')||el,tr('Loading photos','正在加载照片'));
   try{
    if(!cache.has(set))cache.set(set,await photoData('get',set));
    const files=cache.get(set)[group];
    if(el.isConnected&&files.length)thumbnails(el,files,photoLabels[group]);
-  }catch{el.textContent=tr('Photos unavailable on this device','本机无法读取照片')}
+   await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
+  }catch{el.textContent=tr('Photos unavailable on this device','本机无法读取照片')}finally{end()}
  }
 }
 function editPhotos(form,set){
  const zones=[],submit=form.querySelector('.btn-secondary');
  let changed=false,files={before:[],after:[]},pending=0;
- function busy(n){pending+=n;submit.disabled=pending>0}
+ let finishPhotos;
+ function busy(n){
+  pending+=n;
+  submit.disabled=pending>0;
+  if(n>0&&pending===1)finishPhotos=portalBusy.begin(form,tr('Preparing photos','正在处理照片'));
+  if(!pending)finishPhotos?.();
+ }
  function mount(){
   if(!form.isConnected)return;
   for(const area of form.querySelectorAll('.photo-drop')){
@@ -350,7 +448,7 @@ function editPhotos(form,set){
   photoData('get',set).then(data=>{
    if(!data)throw Error();
    files=data;mount();busy(-1);
-  }).catch(()=>{form.querySelector('[role=alert]').classList.add('d-block');form.querySelector('[role=alert]').textContent=tr('Could not load saved photos.','无法读取已保存的照片。')});
+  }).catch(()=>{finishPhotos?.();form.querySelector('[role=alert]').classList.add('d-block');form.querySelector('[role=alert]').textContent=tr('Could not load saved photos.','无法读取已保存的照片。')});
  }else mount();
  editor.addEventListener('hidden.bs.modal',()=>{zones.forEach(z=>z.destroy());clearImages(form)},{once:true});
  return async ()=>{
@@ -442,8 +540,8 @@ function orderDetails(db,v,c){
  <strong class="fs-20">${v.quote!==undefined&&v.quote!==''?'AUD '+money(Math.round(Number(v.quote)*100)):'—'}</strong>
  <span>${esc(methods[v.payment]||tr('Payment method pending','待确认付款方式'))}</span></div>
  ${quoteSummary(v)}${invoice}
- <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="#invoices/detail/${encodeURIComponent(v.id)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
- ${button('invoice',register(v),v.invoiceNo?'pencil':'file-invoice',false,!canInvoice(v))}</div>`);
+ <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
+ ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
  return `<div class="order-detail">
  <section class="card visit-overview">
  <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v))}</div>
@@ -479,7 +577,7 @@ const billingStates={...invoiceStates,overdue:tr('Overdue','已逾期')};
 const invoiceStatus=v=>v.paymentState==='open'&&v.payBy<today()?'overdue':v.paymentState;
 const money=cents=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(cents/100);
 const invoiceLabel=tr('Invoice ID','发票编号'),issuedLabel=tr('Issue date','开票日期'),dueLabel=tr('Due date','付款截止日');
-const register=v=>v.invoiceNo?tr('Edit invoice record','编辑发票记录'):tr('Create invoice','开具发票');
+const register=()=>tr('Create invoice','开具发票');
 const originalIssuer={name:'X Termite & Pest Control',abn:'38144022175',phone:'0433458491',email:'xtermiteandpest@gmail.com'};
 const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email};
 const settingsPages={
@@ -606,16 +704,15 @@ function paymentPreview(v,db){
  return heading+`<dl class="facts mt-2 mb-0">${Object.entries(bankFields).map(([k,label])=>detail(label,bank[k])).join('')}</dl>`;
 }
 function invoicePage(v,back){
- const editButton=`<button data-id="${v.id}" data-stage="invoice" data-kind="visits" class="btn btn-outline-primary">${icon('pencil')} ${register(v)}</button>`;
  const ready=!!methods[billMethod(v)]&&(billMethod(v)!=='transfer'||validBank(v))&&invoiceItems(v).every(item=>item.description?.trim()&&item.qty>0&&String(item.unit??'').trim())&&['billTo','jobLocation','discount','received','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
- const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>${editButton}
- ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}${back}</div>`;
- if(!ready)return {action:tools,view:`<p>${tr('Complete the missing invoice details before printing.','请先编辑发票，补齐缺失的开票信息。')}</p>`};
+ const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>
+ ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}${invoiceMenu(v)}${back}</div>`;
+ if(!ready)return {action:tools,view:`<p>${tr('Incomplete invoice. Void and reissue it before printing.','发票信息不完整，请作废后重新开具。')}</p>`};
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
  return {action:tools,view:invoiceSheet(v)};
 }
 function documentQR(){
- return `<img class="document-qr" src="document-placeholder.svg" width="100" height="100" alt="${tr('QR code placeholder','二维码占位图')}">`;
+ return `<img class="document-qr" src="images/document-placeholder.svg" width="100" height="100" alt="${tr('QR code placeholder','二维码占位图')}">`;
 }
 function invoiceSheet(v){
  const issuer=v.issuer||originalIssuer;
@@ -672,20 +769,19 @@ function invoiceRow(db,v,headers){
  return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}${tableStatus(state,billingStates)}
  <td class="text-start justify-content-start"><div class="row-actions text-muted">
- <a class="${tableLink}" href="#invoices/detail/${v.id}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
- <button class="${tableButton}" data-kind="visits" data-id="${v.id}" data-stage="invoice" title="${register(v)}" aria-label="${register(v)}">${icon('pencil')}</button>
+ <a class="${tableLink}" href="${invoiceLink(v)}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
  </div></td></tr>`;
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
 const approved=v=>Boolean(v.inspectionReport?.approval);
-const canInvoice=v=>Boolean(v.invoiceNo||approved(v));
+const canInvoice=v=>Boolean(v&&!v.invoiceNo&&(approved(v)||(!v.inspectionReport&&v.lastVoid)));
 function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
  ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${statusDot(invoiceStatus(v),billingStates)}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
  ${v.inspectionReport?`<div class="w-100">${approvalStatus(v)}</div><a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View initial inspection report','查看初检报告')}</a>`:''}
- ${approved(v)?'':button('inspection',inspection,true)}${button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
+ ${approved(v)?'':button('inspection',inspection,true)}${v.invoiceNo?'':button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:''}
  ${button('summary',summary,approved(v))}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
  ${!approved(v)?`<small class="text-muted">${tr('Get customer approval before treatment, invoicing or final review.','客户签署初检报告后，方可进行处理、开票和验收。')}</small>`:''}
  ${v.diagnosis?`<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small>`:''}</footer>`;
@@ -737,7 +833,7 @@ const avatars={
  boar:tr('Wild boar','野猪')
 };
 const avatarKey=key=>Object.hasOwn(avatars,key)?key:'default';
-const avatarUrl=key=>`avatars/${avatarKey(key)}.png`;
+const avatarUrl=key=>`images/avatars/${avatarKey(key)}.png`;
 function avatarPicker(value,builtInAdmin=false){
  const choices=Object.entries(avatars).filter(([key])=>builtInAdmin||key!=='boar');
  if(!builtInAdmin&&value==='boar')value='default';
@@ -752,14 +848,14 @@ function person(record){
  return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="${avatarUrl(record?.avatar)}">${esc(record?.name||'—')}</span>`;
 }
 
-let stageFilter='',dates=[],rangePicker;
+let stageFilter=null,dates=[],rangePicker;
 function roleBadge(role){
  const tone={admin:'danger',staff:'success',customer:'primary'}[role];
  return `<h5 class="mb-0"><span class="badge border border-${tone}-subtle text-${tone} fs-11 p-1">${roles[role]}</span></h5>`;
 }
 function table(db){
  const tasks=page==='tasks',billing=page==='invoices';
- let list=billing?db.visits.filter(v=>v.invoiceNo).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?recent(db).filter(v=>v.staff).reverse():page==='visits'?recent(db):db[page];
+ let list=billing?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?recent(db).filter(v=>v.staff).reverse():page==='visits'?recent(db):db[page];
  if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
  if(filter==='pending') list=pending(db);
  else if(filter) list=list.filter(v=>(tasks?v.staff:v.customer)===filter);
@@ -774,25 +870,25 @@ function table(db){
  const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
  page==='customers'?[person(v),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
- return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
+ return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${billing||tasks||page==='visits'?`<div class="order-filters">
  <div><select id="filter" aria-label="${tasks?technician:client}"  class="form-select w-auto mw-100">${options(tasks?{'':tr('All technicians','全部技术人员'),...staffNames}:{'':billing?tr('All customers','全部客户'):tr('All records','全部记录'),...(billing?{}:{pending:tr('Follow-ups','待跟进')}),...Object.fromEntries(db.customers.map(c=>[c.id,c.name]))},filter)}</select></div>
- <div><select id="stage-filter" aria-label="${tr('Status','状态')}">${options({'':tr('All statuses','全部状态'),...(billing?billingStates:stages)},stageFilter)}</select></div>
+ ${statusFilter()}
  <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${billing?issuedLabel:dateLabel}" placeholder="${billing?tr('Issue date range','开票日期范围'):tr('Service date range','服务日期范围')}"></div>
  <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!db.visits.some(v=>v.invoiceNo)?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!invoices(db).length?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
 }
 function search(){
- let found=false;
- for(const row of document.querySelectorAll('[data-search]')){
+ const empty=$('#empty'),term=query.trim().toLowerCase();
+ portalBusy.filter(document.querySelectorAll('[data-search]'),row=>{
    const {stage,date}=row.dataset;
-   row.hidden=!!(stageFilter&&stage!==stageFilter)||!!(dates.length&&(date<dates[0]||date>(dates[1]||dates[0])))||!row.dataset.search.toLowerCase().includes(query.trim().toLowerCase());
-   if(!row.hidden)found=true;
- }
- $('#empty').hidden=found;
- if(page==='invoices')updateTotals();
+   return !!(stageFilter&&!stageFilter.has(stage))||!!(dates.length&&(date<dates[0]||date>(dates[1]||dates[0])))||!row.dataset.search.toLowerCase().includes(term);
+ },found=>{
+   empty.hidden=found;
+   if(page==='invoices')updateTotals();
+ });
 }
 const options=(items,pick)=>Object.entries(items).map(([k,v])=>`<option value="${esc(k)}" ${String(pick)===k?'selected':''}>${esc(v)}</option>`).join('');
 const jq=window.jQuery;
@@ -892,8 +988,8 @@ function openForm(kind,id,customer,stage='booking'){
  if(stage==='invoice'){
   if(!canInvoice(data))return;
   const report=!data.invoiceNo&&data.inspectionReport?.approval?data.inspectionReport:null;
-  body=field('invoiceNo',invoiceLabel,'text',true,invoiceNumber(data))+
-   field('paymentState',tr('Payment status','付款状态'),invoiceStates,true,'open')+
+  body=field('invoiceNo',invoiceLabel,'text',true,invoiceNumber(db))+
+   field('paymentState',tr('Payment status','付款状态'),{open:invoiceStates.open,paid:invoiceStates.paid},true,'open')+
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,report?.customer||db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,report?.place||data.place||'')+
@@ -948,6 +1044,8 @@ function openForm(kind,id,customer,stage='booking'){
   list.addEventListener('input',e=>e.target.closest('[data-item]').dataset.edited='yes');
   if(!quoting){
    f.invoiceNo.readOnly=true;
+   form.querySelector('.modal-footer .btn-secondary').innerHTML=icon('check')+' '+tr('Issue invoice','确认开票');
+   form.querySelector('.modal-footer').insertAdjacentHTML('afterbegin',`<small class="me-auto text-muted">${tr('Issuing locks the invoice and deducts stock.','开票后锁定发票内容，并扣减库存。')}</small>`);
    for(const k of ['discount','received'])Object.assign(f[k],{min:0,max:99999999,step:0.01});
   }
   jq(f.stockChoice).on('change.portal',()=>{
@@ -989,7 +1087,7 @@ function openForm(kind,id,customer,stage='booking'){
    $('#balance').textContent=tr('Total ','合计 ')+money(total)+tr(' · Owed ',' · 未付 ')+money(total-Math.round(f.received.value*100));
   }
   form.addEventListener('input',calculate);
-  if(!quoting)jq(f.paymentState).on('change.portal',calculate);
+  if(!quoting)jq(f.paymentState).on('change.portal',()=>{if(f.paymentState.value==='open')f.received.value='0';calculate()});
   calculate();
  }
 
@@ -1071,7 +1169,8 @@ function openForm(kind,id,customer,stage='booking'){
    const current=read();
    const record=current.visits.find(row=>row.id===id);
    if(!record||billMethod(data)!==billMethod(record))return error(tr('Reopen the invoice to check the payment method.','付款方式有变化，请重新打开并核对。'));
-   v.invoiceNo=record.invoiceNo||invoiceNumber(record);
+   if(!canInvoice(record)||record.lastVoid!==data.lastVoid||invoiceNumber(current)!==v.invoiceNo)return error(tr('Invoice changed. Reopen the form.','发票编号或状态已更新，请重新打开表单。'));
+   v.invoiceCreatedAt=new Date().toISOString();
    v.issuer=record.invoiceNo?(record.issuer||originalIssuer):(current.company||originalIssuer);
    v.invoicePayment=billMethod(record);
    if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。'));
@@ -1087,7 +1186,8 @@ function openForm(kind,id,customer,stage='booking'){
    v.cents=itemSubtotal(v.invoiceItems)-Math.round(v.discount*100);
    v.paidCents=Math.round(v.received*100);
    if(!Number.isSafeInteger(v.cents)||v.cents<0||v.paidCents>v.cents)return error(tr('Check the discount and payment against the total.','折扣不能超过小计，实收不能超过合计。'));
-   if(v.paymentState!=='cancelled')v.paymentState=v.paidCents===v.cents?'paid':'open';
+   v.paymentState=v.paidCents===v.cents?'paid':'open';
+   if(v.paymentState==='paid')v.paidAt=v.invoiceCreatedAt;
   }
   delete v.stockChoice;
   if(stage==='inspection'&&form.elements.stockChoice){
@@ -1108,8 +1208,10 @@ function openForm(kind,id,customer,stage='booking'){
   if(submit.disabled)return;
   if(savePhotos){
    submit.disabled=true;
+   const finishSave=portalBusy.begin(form,tr('Saving photos','正在保存照片'));
    try{v.photoSet=await savePhotos()}
    catch{submit.disabled=false;return error(tr('Unable to save photos. Check your browser storage.','无法保存图片，请检查浏览器存储空间。'))}
+   finally{finishSave()}
    submit.disabled=false;
    if(!form.isConnected)return;
    if(v.photoSet===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
@@ -1150,7 +1252,7 @@ function openForm(kind,id,customer,stage='booking'){
    }
    if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the inspection.','该订单已开票，请重新打开初检报告。'));
    if(stage==='invoice'){
-    if(JSON.stringify(original.invoiceItems)!==JSON.stringify(data.invoiceItems)||original.paymentState!==data.paymentState)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
+    if(original.lastVoid!==data.lastVoid||invoiceNumber(latest)!==v.invoiceNo||original.inspectionReport?.revision!==data.inspectionReport?.revision)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
     try{reconcileStock(latest,original,merged)}catch(err){return error(err.message)}
    }
    if(stage==='invoice')for(const k of ['description','qty','unit'])delete merged[k];
@@ -1165,7 +1267,7 @@ function openForm(kind,id,customer,stage='booking'){
   if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
   closeForm();
   if(stage==='inspection')location.hash=reportLink(v);
-  else if(stage==='invoice'&&location.hash!=='#invoices/detail/'+v.id)location.hash='invoices/detail/'+v.id;
+  else if(stage==='invoice')location.hash=invoiceLink(v);
   else render();
   notify(tr('Saved locally','已保存到本机'));
  };
@@ -1192,11 +1294,25 @@ function daySchedule(db,state){
    ${slot==='unknown'?'':`<span class="badge ${slots[slot]===true?'bg-success-subtle text-success':slots[slot]===false?'bg-danger-subtle text-danger':'bg-light text-dark'}">${states[slots[slot]]}</span>`}</div>${items}</section>`;
  }).join('');
 }
+function calendarBounds(db){
+ let min=month(0);
+ for(const {day} of db.visits){
+  if(day<min&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&iso(new Date(day))===day)
+   min=day.slice(0,8)+'01';
+ }
+ return {min,max:month(12)};
+}
 function calendar(state,db){
+ const {min,max}=calendarBounds(db);
+ if(selected<min||selected.slice(0,7)>max.slice(0,7)){
+  selected=today();
+  history.replaceState(null,'','#calendar/'+selected);
+ }
  const first=selected.slice(0,8)+'01',next=plus(first,32).slice(0,8)+'01';
  let days='<span></span>'.repeat((new Date(first).getUTCDay()+6)%7);
  for(let d=first;d<next;d=plus(d,1))days+=dayButton(d,state);
- const months=Array.from({length:13},(_,i)=>month(i));
+ const months=[];
+ for(let m=min;m<=max;m=plus(m,32).slice(0,8)+'01')months.push(m);
  const year=first.slice(0,4);
  const years=Object.fromEntries(months.map(d=>[d.slice(0,4),d.slice(0,4)+tr('','年')]));
  const choices=Object.fromEntries(months.filter(d=>d.startsWith(year)).map(d=>[d,fmt(d,{month:'long'})]));
@@ -1204,20 +1320,42 @@ function calendar(state,db){
  const yearField=`<span class="year-field"><select aria-label="${tr('Year','年份')}" id="year">${options(years,year)}</select></span>`;
  const heading=`<span class="calendar-period">${zh?yearField+monthField:monthField+yearField}</span>`;
  const controls=`<div class="tools"><button class="btn btn-outline-primary" data-day="${today()}">${tr('Today','今天')}</button>
- <button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===month(0)?'disabled':''}>${icon('chevron-left')}</button>
- <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===month(12)?'disabled':''}>${icon('chevron-right')}</button></div>`;
+ <button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===min?'disabled':''}>${icon('chevron-left')}</button>
+ <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===max?'disabled':''}>${icon('chevron-right')}</button></div>`;
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
  <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state))}
  ${card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible))}</div></div>`;
 }
+let renderVersion=0;
 function render(){
+ const version=++renderVersion,db=read();
+ const size={customers:db.customers.length,accounts:db.accounts.length,inventory:db.inventory.length+(stockSection()==='stats'?db.movements.length+db.visits.length:0),
+  invoices:db.visits.length,tasks:db.visits.length,visits:db.visits.length}[page];
+ if(!size||size<500||document.hidden||$('#portal-loader')||location.hash.includes('/detail/')||location.hash.includes('/inspection/'))return drawPortal(db);
+ const label=page==='inventory'&&stockSection()==='stats'?tr('Calculating inventory totals','正在统计库存'):tr('Loading records','正在加载记录');
+ const end=portalBusy.begin($('.page-content'),label,0);
+ // Paint the mask before a large synchronous table build.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  try{if(version===renderVersion)drawPortal(db)}finally{end()}
+ }));
+}
+function drawPortal(db){
  rangePicker?.destroy();
  rangePicker=null;
  document.querySelector('.photo-viewer')?.close();
  clearImages($('#content'));
  releaseSelects($('#content'));
- const db=read(),state=store.read();
+ const state=store.read();
  shell(db);
+ const [,section,recordId,docType]=location.hash.split('/');
+ if(page==='visits'&&(section==='documents'||section==='pdf')){
+  const visit=db.visits.find(v=>encodeURIComponent(v.id)===recordId);
+  document.title=documentsTitle()+' · '+(visit?.code||labels.visits);
+  $('#content').innerHTML=`<div class="heading"><h1>${documentsTitle()}</h1><a class="btn btn-outline-primary" href="#visits">${icon('arrow-left')} ${labels.visits}</a></div>`;
+  if(section==='pdf')openServicePdf(docType==='invoice'?findInvoice(db,recordId,location.hash.split('/')[4]):visit,docType);
+  else $('#content').insertAdjacentHTML('beforeend',visit?serviceDocuments(db,visit):empty());
+  return;
+ }
  if(location.hash.startsWith('#visits/inspection/')){
   const visit=db.visits.find(v=>reportLink(v)===location.hash);
   document.title=inspectionTitle();
@@ -1231,13 +1369,15 @@ function render(){
  let view='',action=add[page]?create(page):'';
  if(page==='home'){view=dashboard(db,state);action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
-   if(selected<month(0)||selected>=month(13))selected=today();
    const record=location.hash.split('/')[2];
    if(record){
-     const visit=db.visits.find(v=>v.id===record);
+     const visit=page==='invoices'?findInvoice(db,record,location.hash.split('/')[3]):db.visits.find(v=>v.id===record);
      const customer=visit&&db.customers.find(c=>c.id===visit.customer);
      action=`<a class="btn btn-outline-primary" href="#${page==='calendar'?'calendar/'+selected:page}">${icon('arrow-left')} ${labels[page]}</a>`;
-     if(page==='invoices'&&visit?.invoiceNo)({action,view}=invoicePage(visit,action));
+     if(page==='invoices'&&visit?.invoiceNo){
+      if(!location.hash.split('/')[3])history.replaceState(null,'',invoiceLink(visit));
+      ({action,view}=invoicePage(visit,action));
+     }
      else view=customer?orderDetails(db,visit,customer):empty();
    }else view=calendar(state,db);
  }else if(page==='inventory'){
@@ -1265,29 +1405,58 @@ function render(){
     dateFormat:'Y-m-d',defaultDate:dates,
     onChange:(selected,_,fp)=>{dates=selected.map(d=>fp.formatDate(d,'Y-m-d'));search()}
    });
-   jq('#stage-filter').on('change.portal',e=>{stageFilter=e.target.value;search()});
    $('#reset-filters').onclick=()=>{
-    query=filter=stageFilter='';dates=[];
+    query=filter='';stageFilter=null;dates=[];
     if(page==='tasks'){taskStaff='';sessionStorage.removeItem('xt.taskStaff')}
     render();
    };
  }
+ jq('#home-invoice-status,#stage-filter').on('change.portal',e=>{
+  const home=e.currentTarget.id==='home-invoice-status';
+  const selected=home?homeInvoiceStates:stageFilter;
+  const labels=home||page==='invoices'?billingStates:stages;
+  const input=e.target;
+  if(input.checked)selected.add(input.value);
+  else selected.delete(input.value);
+  e.currentTarget.querySelector('button span').textContent=statusFilterText(selected,labels,home);
+  if(!home)return search();
+  homePages.invoices=1;
+  refreshHomeInvoices(e.target.closest('[data-home-list]'),read());
+ });
  jq('#filter').on('change.portal',e=>{filter=e.target.value;if(page==='tasks'){taskStaff=filter;sessionStorage.setItem('xt.taskStaff',filter)}queueMicrotask(render)});
  jq('#month,#year').on('change.portal',e=>{
    const start=e.target.id==='month'?e.target.value:e.target.value+selected.slice(4,7)+'-01';
-   const first=start<month(0)?month(0):start>month(12)?month(12):start;
+   const {min,max}=calendarBounds(db);
+   const first=start<min?min:start>max?max:start;
    const last=plus(plus(first,32).slice(0,8)+'01',-1);
    const day=first.slice(0,8)+selected.slice(-2);
-   selected=day<today()?today():day>last?last:day;
+   selected=day>last?last:day;
    history.replaceState(null,'','#calendar/'+selected);
    queueMicrotask(render);
  });
 }
 $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
+ if(btn.dataset.homePage){
+  const section=btn.closest('[data-home-list]'),group=section.dataset.homeList;
+  const db=read(),follow=group==='follow';
+  homePages[group]=Number(btn.dataset.homePage);
+  if(group==='invoices')refreshHomeInvoices(section,db);
+  else section.outerHTML=serviceTable(db,follow?pending(db):recent(db),follow);
+  const updated=document.querySelector(`[data-home-list="${group}"]`);
+  updated.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+  if(updated.getBoundingClientRect().top<document.querySelector('.app-topbar').getBoundingClientRect().bottom)
+   window.scrollBy(0,updated.getBoundingClientRect().top-document.querySelector('.app-topbar').getBoundingClientRect().bottom-12);
+  return;
+ }
  const {kind,id,customer,day}=btn.dataset;
  if(btn.hasAttribute('data-visit-history'))$('#visit-history')?.scrollIntoView({block:'start'});
- if(btn.id==='print-invoice')window.print();
+ if(btn.dataset.invoiceState)return confirmInvoiceState(btn);
+ if(btn.id==='print-invoice'||btn.id==='print-inspection'){
+  const type=btn.id==='print-invoice'?'invoice':'inspection';
+  window.open('#visits/pdf/'+location.hash.split('/')[2]+'/'+type+(type==='invoice'?'/'+location.hash.split('/')[3]:''),'_blank','noopener');
+  return;
+ }
  if(kind)openForm(kind,id,customer,btn.dataset.stage);
  if(day){selected=day;
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
@@ -1325,15 +1494,16 @@ function route(event){
  const [name,id]=location.hash.slice(1).split('/');
  const leavingPending=event?.oldURL&&new URL(event.oldURL).hash==='#visits/pending'&&!id;
  const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
- if(!returning){dates=[];stageFilter='';query=''}
+ if(!returning){dates=[];stageFilter=null;query=''}
  page=Object.hasOwn(labels,name)?name:'home';
- if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id)))selected=id;
+ if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id))&&iso(new Date(id))===id)selected=id;
  if(editor.classList.contains('show'))closeForm();
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);
  if(!returning)filter=page==='tasks'?taskStaff:id==='pending'||page==='customers'?id||'':'';
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
+upgradeRecords();
 window.onhashchange=route;
 window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
 route();

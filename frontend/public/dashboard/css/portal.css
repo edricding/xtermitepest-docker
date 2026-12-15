@@ -286,8 +286,8 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .metric .pair>div{min-width:0}
 @media(max-width:600px){.metric:has(.invoice-total) i{display:none}}
 
-@font-face{font-family:Invoice;src:url(../assets/fonts/montserrat/montserrat-0.woff2) format('woff2');font-weight:100 900;font-display:swap}
-@font-face{font-family:Invoice;src:url(../assets/fonts/montserrat/montserrat-0.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Invoice;src:url(../../assets/fonts/montserrat/montserrat-0.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Invoice;src:url(../../assets/fonts/montserrat/montserrat-0.woff2) format('woff2');font-weight:100 900;font-display:swap}
 .bill{--amount-inset:16px;--ink:#182333;--line:#d9dee4;--amber:#ee9d30;color:#475569;font:500 13px/1.65 Invoice,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:auto;max-width:960px;padding:clamp(22px,4vw,62px);background:white;box-shadow:5px 5px #737982;border:1px solid var(--ink);border-radius:5px}
 .bill,.bill *{box-sizing:border-box}
 .bill b,.bill strong,.bill header{color:var(--ink);font-weight:700}
@@ -452,3 +452,10 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .visit-report .photos{grid-template-columns:repeat(2,minmax(0,1fr))}
  .visit-report .card-footer{padding:12px 14px}
 }
+
+[data-invoice-state="cancelled"] .ti {color:var(--bs-danger)}
+[data-invoice-state="cancelled"]:is(:hover,:focus-visible) {
+ background-color:var(--bs-danger);
+ color:white;
+}
+[data-invoice-state="cancelled"]:is(:hover,:focus-visible) .ti {color:inherit}

@@ -129,12 +129,9 @@ function saveStock(db){
 }
 function bindStock(){
  $('#stock-search').oninput=e=>{
-  let count=0;
-  for(const row of $('#stock-empty').previousElementSibling.querySelectorAll('tbody tr')){
-   row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());
-   if(!row.hidden)count++;
-  }
-  $('#stock-empty').hidden=!!count;
+  const empty=$('#stock-empty'),term=e.target.value.trim().toLowerCase();
+  portalBusy.filter(empty.previousElementSibling.querySelectorAll('tbody tr'),
+   row=>!row.textContent.toLowerCase().includes(term),found=>empty.hidden=found);
  };
  for(const button of document.querySelectorAll('[data-stock]'))button.onclick=()=>stockDialog(button.dataset.stock,button.dataset.id);
 }

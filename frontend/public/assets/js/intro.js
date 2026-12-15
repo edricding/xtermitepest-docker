@@ -1,3 +1,8 @@
+if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    (!document.referrer || new URL(document.referrer).origin !== location.origin ||
+     performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
+  document.body.insertAdjacentHTML('afterbegin', '<div id="xt-intro" aria-hidden="true"><img src="assets/images/animations/intro-van.svg" fetchpriority="high" alt=""></div>');
+}
 (() => {
   const stage = document.getElementById('xt-intro');
   if (!stage) return;

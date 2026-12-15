@@ -8,5 +8,5 @@
 
 - 发送前用模板引擎替换所有字段，对正文和属性值做 HTML 转义。按钮链接仅使用可信的 HTTPS 或 mailto 地址。
 - 将 title 用作邮件主题，preheader 用作收件箱摘要。邮件主题需由发送程序单独设置。
-- 两张 PNG 随邮件内嵌发送。xt-mark.png 对应 Content-ID `<xt-mark>`，xt-visit.png 对应 `<xt-visit>`。
+- 两张 PNG 随邮件内嵌发送。images/xt-mark.png 对应 Content-ID `<xt-mark>`，images/xt-visit.png 对应 `<xt-visit>`。
 - 当前仅提供模板和示例，尚未接入邮件发送服务。

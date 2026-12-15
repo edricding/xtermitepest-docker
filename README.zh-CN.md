@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="frontend/public/assets/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
+  <img src="frontend/public/assets/images/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
   &nbsp;&nbsp;
-  <img src="design/brand/intro-van.gif" alt="X Termite 除虫服务车" height="88">
+  <img src="design/brand/images/intro-van.gif" alt="X Termite 除虫服务车" height="88">
   &nbsp;&nbsp;
-  <img src="design/brand/bug-logo/bug-loop-04b500a.gif" alt="X Termite" width="88" height="88">
+  <img src="frontend/public/dashboard/images/bug-loop-04b500a.gif" alt="X Termite" width="88" height="88">
 </p>
 
 # X Termite & Pest Control
@@ -37,15 +37,24 @@ docker run --rm -p 127.0.0.1:8080:80 xtermitepest-docker
 
 登录时无需填写邮箱和密码，直接点击「登录」即可进入工作台。在终端按 Ctrl+C 可停止服务。
 
-## 后台功能
+## 后台操作流程
 
-- **账号管理**支持创建和编辑账号、设置角色及启停状态。员工编号示例为 `XT001`。
-- **客户管理**列出客户联系方式。点击操作栏的眼睛图标，进入客户档案，查看备注和服务历史，或录入新服务。
-- **服务记录**包括上门时间、地点、指派员工、虫害问题、解决方案、最终结果和跟进计划。处理前、处理后的照片分开保存。编号 `XT00120261214001` 由 XT、员工号 001、服务日期和当天流水号组成。未指派时员工号用 000，编辑后保留原编号。
-- **委派任务**可按技术人员筛选。打开工单后，初检时填写检查结果、处理方案、报价和收费方式，上传处理前照片。验收时记录结果并上传处理后照片，必要时填写后续安排和日期。除虫报告暂不支持导出。
-- **发票管理**汇总已登记的发票。保存现场初检后，每张服务单可开一张发票，发票编号为 INV- 加服务编号，支持打印或另存为 PDF。在设置中的公司与开票、银行支付页面中维护公司资料和账户。已开票据保留开票时的资料。仅银行转账发票使用收款账户，其他方式按初检记录显示。当前模板未收取 GST。按客户、付款状态或开票日期筛选时，统计同步更新。待收金额包含逾期款项，不含作废发票，金额以澳元计。
-- **预约日历**按阿德莱德当地时间自动排期，12 点前占用上午，12 点起占用下午。选择日期可查看当天服务和详情。改期后，原时段没有其他服务时自动释放。后台最远可查看 12 个月后，官网只显示本月和下月。
-- **设置 → 首页设置** 控制中英文官网的六个模块。停用日历不会删除预约。公司与开票页面可设置默认付款期限，初始值为 7 天。
+1. **预约上门**。新客户先填写姓名、电话和地址。预约时选择客户、技术人员、虫害类型和上门时间。服务地址默认沿用客户地址，可单独修改。跟进单需关联前序订单，方便查看历次服务。
+2. **初检与报价**。在委派任务中打开订单，填写检查结果、处理方案、付款方式和报价明细，上传处理前照片。客户可在手机上签名。签署后初检报告锁定，随后可以开票和验收。
+3. **开具发票**。系统带入已签署的报价明细，开票前可增删项目、调整数量和费用。发票保留开具时的公司信息，只有银行转账才显示收款账户。
+4. **验收与跟进**。填写处理结果，上传处理后照片。可以完结订单，也可以记录后续计划，再单独预约下一次服务。专业终检报告尚未开放导出。
+
+### 发票与库存
+
+- 每单最多一张有效发票。新编号如 `INV-20261215-0001`，按阿德莱德当地开票日期和当日流水号生成。开具后明细锁定，可在发票详情中确认收款或作废。重开使用新编号，旧票保留可查。
+- 开票时即扣减耗材库存，待付款发票也一样。确认收款不会再次扣减，作废会回补库存，但不会自动退款。库存统计可查看采购批次、加权平均成本、出入库流水及商品毛利。
+- 在服务记录的「文档」中可查看初检报告和发票。浏览器按需生成单页 PDF，内容较长时自动增加页面高度。目前二维码为占位图，待付款发票超过截止日期后仅显示逾期。服务器归档、满 24 小时自动作废和管理员通知留待后端开发。
+
+### 工作台与设置
+
+- 最近服务、待跟进和发票各自分页，每页最多 10 条。工作台默认显示待付款和已逾期发票。发票管理、服务记录、委派任务的状态筛选默认全选。
+- 预约日历按阿德莱德当地时间排期，12 点前占用上午，12 点起占用下午。后台可回看至最早一笔服务所在月份，最远可查看 12 个月后。官网仅显示本月和下月。
+- 设置页可管理官网模块、公司资料、付款期限和银行账户，默认付款期限为七天。账号管理支持维护员工资料及启停账号。
 
 ## 数据保存与项目结构
 
@@ -54,10 +63,12 @@ docker run --rm -p 127.0.0.1:8080:80 xtermitepest-docker
 | 位置 | 内容 |
 | --- | --- |
 | `frontend/public/` | 中英文官网、登录页和共用资源 |
-| `frontend/public/dashboard/` | Boron、Bootstrap 5 后台及 Select2、Flatpickr、Dropzone 组件 |
-| `frontend/public/data/schedule.js` | 官网与后台共用的排期逻辑 |
-| `localStorage` | `xt.office.v1` 保存账号、客户和服务记录，`xt.availability.v1` 保存排期与显示设置 |
+| `frontend/public/assets/` | 官网资源按 `css/`、`js/`、`images/`、`fonts/` 分类 |
+| `frontend/public/dashboard/` | `index.html` · `css/` · `js/` · `images/` · `fonts/` · Boron、Bootstrap 5 后台及 Select2、Flatpickr、Dropzone 组件 |
+| `frontend/public/assets/js/schedule.js` | 官网与后台共用的排期逻辑 |
+| `localStorage` | `xt.office.v1` 保存账号、客户、服务记录、发票和库存，`xt.availability.v1` 保存排期与显示设置 |
 | `IndexedDB` | `xt.servicePhotos` 保存服务照片 |
+| [`template/email/`](template/email/README.md) | 独立邮件模板、预览及预约示例数据 |
 | `design/` | 品牌源文件和导出素材，位于网站目录之外 |
 | `server/nginx/default.conf` | 静态服务器配置 |
 | `backend/` | 后续接口开发说明 |
