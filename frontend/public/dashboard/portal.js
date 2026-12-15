@@ -385,7 +385,7 @@ function orderDetails(db,v,c){
  <div class="row">
  <div class="col-xl-4 col-lg-6">${card(tr('Timeline','服务进度'),`<ol class="list-unstyled mb-0">${timeline}</ol>`)}</div>
  <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
- <div class="col-xl-4">${card(person(c),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),viewCustomer(c.id))}</div>
+ <div class="col-xl-4">${card(person(c),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`)}</div>
  </div><div class="row">
  <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
  <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment])))}<section class="card">${workflow(v)}</section></div>
