@@ -1002,7 +1002,7 @@ function render(){
  const pageTitle=page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]?create(page):'';
- if(page==='home'){view=dashboard(db,state);action=create('visits')}
+ if(page==='home'){view=dashboard(db,state);action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
    if(selected<month(0)||selected>=month(13))selected=today();
    const record=location.hash.split('/')[2];
