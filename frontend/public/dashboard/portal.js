@@ -607,6 +607,10 @@ function person(id,name){
  return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="boron/avatar-${n}.jpg">${esc(name)}</span>`;
 }
 let stageFilter='',dates=[],rangePicker;
+function roleBadge(role){
+ const tone={admin:'danger',staff:'success',customer:'primary'}[role];
+ return `<h5 class="mb-0"><span class="badge border border-${tone}-subtle text-${tone} fs-11 p-1">${roles[role]}</span></h5>`;
+}
 function table(db){
  const tasks=page==='tasks',billing=page==='invoices';
  let list=billing?db.visits.filter(v=>v.invoiceNo).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?recent(db).filter(v=>v.staff).reverse():page==='visits'?recent(db):db[page];
@@ -620,7 +624,7 @@ function table(db){
  const staffNames=Object.fromEntries(db.accounts.filter(a=>a.role!=='customer'||db.visits.some(v=>v.staff===a.id)).map(a=>[a.id,a.name]));
  const rows=list.map(v=>{
  if(billing)return invoiceRow(db,v,cols.invoices);
- const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),`<span class="badge border text-primary p-1">${roles[v.role]}</span>`,boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
+ const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
  page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
  return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="btn btn-soft-primary btn-icon btn-sm rounded-circle" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${tasks?'':rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
