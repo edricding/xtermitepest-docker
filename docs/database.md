@@ -88,3 +88,18 @@ accounts.avatar 和 customers.avatar 分别保存头像键，默认值为 `defau
 ## 订单跟进关系
 
 visits.parentVisitId 对应 services 表的可空自引用外键 parent_visit_id，指向直接前单。新订单和旧数据默认无前单。订单类型由关联推导。每个非空前单编号唯一，按客户和前单建立复合外键，禁止跨客户、循环关联及删除有后单的记录。以阿德莱德时间检查后单晚于前单。创建时在事务内锁定前单并复查状态为 followup 或 revisit 且尚无后单。保留前单报告和结果，待办只统计没有后单的待跟进记录。历史通过递归遍历关联读取，各次服务独立保存派单、报告、照片和发票。
+
+## 库存和报价
+
+本地 xt.office.v1 新增 inventory、movements。金额为澳元分，数量按包装单位计整数。旧订单无库存关联，不追溯扣减。
+
+| 目标表 | 本地字段与关系 |
+|---|---|
+| inventory_products | inventory[].id 主键，name 在未归档商品中唯一，type 为 consumable、equipment 或 asset，unit 包装单位，price 售价，cost 最近采购单价，qty 结存数量，value 库存成本，archived 软删除 |
+| inventory_movements | movements[] 按发生顺序倒序，数据库增加流水主键。at 为 UTC 时间，type 为 receive、adjust、issue、reverse 或 archive。itemId 关联商品，name、unit 为快照，delta 为带符号数量，balance 为变动后数量，amount 为本次成本绝对值 |
+| 流水归属 | actorId、actor 为操作账号及姓名，静态版使用当前模拟管理员。staffId、staff 为订单技术人员及姓名。visitId、code、invoice 保存订单外键及编号快照，非订单变动可空。上线后操作人从服务端会话读取 |
+| quote_items、invoice_items | visits.quoteItems 和 invoiceItems 均按顺序保存 description、qty、unit（此处为澳元单价）、可空 stockId 商品外键。人工项目不动库存。仅耗材可选，保存报价时锁定价格快照，不预占库存 |
+
+采购按实际金额增加库存价值。盘点按移动加权平均成本调整。有效发票按商品聚合，对比旧数量，只扣差额。减量或作废按该单剩余出库成本退回，恢复有效时重新校验。删除商品核销余量，保留流水，退货时恢复归档商品。统计按全期列示采购、净耗用、净调整和库存价值，不含人工、折旧或税费。
+
+数据库实现须在同一事务内校验发票版本、锁定涉及的库存行、校验可用量及价格快照、写入发票与不可变流水，按发票版本和商品建立幂等键。约束结存及价值非负。静态版仅在同一浏览器保存，不支持多设备并发。

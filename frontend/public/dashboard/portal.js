@@ -27,7 +27,7 @@ const defaults={
  {id:'b',customer:'two',day:plus(today(),-6),staff:'admin',issue:tr('Annual termite inspection','年度白蚁检查'),work:tr('Inspected accessible timber and sent the report.','检查可见木结构并发送报告。'),plan:'',done:'yes'}]
 };
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(defaults));
-const read=()=>JSON.parse(localStorage.getItem(key));
+const read=()=>({inventory:[],movements:[],...JSON.parse(localStorage.getItem(key))});
 const existing=read();
 const originalAdmin=existing.accounts.find(a=>a.id==='admin'&&a.name==='Alex Chen'&&a.email==='admin@example.com');
 if(originalAdmin){
@@ -40,7 +40,7 @@ if(adminProfile&&!existing.boarAvatarInitialized){
   existing.boarAvatarInitialized=true;
   localStorage.setItem(key,JSON.stringify(existing));
 }
-const labels={
+const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
 };
@@ -109,7 +109,7 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
- <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${settingsMenu()}
+ <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${inventoryMenu()}${settingsMenu()}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -412,6 +412,10 @@ function visitHistory(db,current){
  }).join('');
  return card(tr('Service history','跟进记录'),`<ol class="list-group list-group-flush" id="visit-history">${rows}</ol>`);
 }
+function quoteSummary(v){
+ if(!v.quoteItems?.length)return '';
+ return `<ul class="list-group list-group-flush mt-2">${v.quoteItems.map(x=>`<li class="list-group-item px-0 d-flex gap-2 justify-content-between"><span class="text-break">${esc(x.description)}</span><span class="text-nowrap">${esc(x.qty)} × ${money(Math.round(x.unit*100))}</span></li>`).join('')}</ul>`;
+}
 function orderDetails(db,v,c){
  const tech=db.accounts.find(a=>a.id===v.staff);
  const steps=[tr('Booking','预约派单'),inspection,summary];
@@ -426,7 +430,7 @@ function orderDetails(db,v,c){
  <div class="col-xl-4">${card(person(c),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`)}</div>
  </div><div class="row">
  <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),v.plan))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
- <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment])))}<section class="card">${workflow(v)}</section></div>
+ <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment]))+quoteSummary(v))}<section class="card">${workflow(v)}</section></div>
  </div>${visitHistory(db,v)}</div>`;
 }
 const invoiceStates={open:tr('Pending','待付款'),paid:tr('Paid','已付款'),cancelled:tr('Cancelled','已作废')};
@@ -465,6 +469,21 @@ function homepageCards(state){
 function settingsSection(){
  const key=location.hash.split('/')[1];
  return Object.hasOwn(settingsPages,key)?key:'home';
+}
+function inventoryMenu(){
+ const open=page==='inventory';
+ const items=Object.entries(stockPages()).map(([id,label])=>{
+  const current=open&&id===stockSection();
+  return `<li class="side-nav-item ${current?'active':''}">
+   <a class="side-nav-link ${current?'active':''}" href="#inventory/${id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
+  </li>`;
+ }).join('');
+ return `<li class="side-nav-item ${open?'active':''}">
+  <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarInventory" role="button" aria-controls="sidebarInventory" aria-expanded="${open}">
+   <span class="menu-icon">${icon('package')}</span><span class="menu-text">${labels.inventory}</span><span class="menu-arrow"></span>
+  </a>
+  <div class="collapse${open?' show':''}" id="sidebarInventory"><ul class="sub-menu">${items}</ul></div>
+ </li>`;
 }
 function settingsMenu(){
  const open=page==='settings';
@@ -743,11 +762,11 @@ document.addEventListener('click',event=>{
 });
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['customer','staff','parentVisitId'].includes(el.name)||el.id==='filter';
+   const searchable=['customer','staff','parentVisitId','stockChoice'].includes(el.name)||el.id==='filter';
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
-     width:'100%',language:zh?'zh-CN':'en',
+     width:'100%',...(el.name==='stockChoice'?{placeholder:tr('Search consumables','搜索库存耗材')}:{}),language:zh?'zh-CN':'en',
      minimumResultsForSearch:searchable?0:Infinity,
      dropdownParent:container===editor?jq(editor):jq(document.body)
    });
@@ -777,11 +796,11 @@ const itemAmount=item=>Math.round(item.unit*100)*item.qty;
 const itemSubtotal=items=>items.reduce((sum,item)=>sum+itemAmount(item),0);
 const itemLabels=[tr('Description','收费项目'),tr('Qty','数量'),tr('Unit price (AUD)','单价（澳元）')];
 function itemRow(item={}){
- return `<tr data-item>
+ return `<tr data-item data-stock-id="${esc(item.stockId||'')}">
   <th scope="row" class="text-muted fw-normal text-center" data-line></th>
-  <td><textarea class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
+  <td><textarea ${item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
   <td><label><span>${itemLabels[1]} *</span><input class="form-control" aria-label="${itemLabels[1]}" type="number" min="1" max="9999" step="1" required value="${esc(item.qty??1)}"></label></td>
-  <td><label><span>${itemLabels[2]} *</span><input class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
+  <td><label><span>${itemLabels[2]} *</span><input ${item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
   <td class="text-end fw-semibold"><output></output></td>
   <td><button type="button" class="border-0 bg-transparent text-muted fs-20 p-0" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></td>
  </tr>`;
@@ -790,11 +809,25 @@ function readItems(form){
  return [...form.querySelectorAll('[data-item]')].map((row,i,rows)=>{
   const [qty,unit]=row.querySelectorAll('input');
   const item={description:row.querySelector('textarea').value.trim(),qty:qty.value,unit:unit.value};
+  if(row.dataset.stockId)item.stockId=row.dataset.stockId;
   row.querySelector('[data-line]').textContent=String(i+1).padStart(2,'0');
-  row.querySelector('[data-remove]').hidden=rows.length===1;
+  row.querySelector('[data-remove]').hidden=rows.length===1&&!form.elements.quote&&!item.stockId;
   row.querySelector('output').textContent=money(itemAmount(item));
   return item;
  });
+}
+function itemEditor(db,items){
+ const stock=db.inventory.filter(x=>!x.archived&&x.type==='consumable');
+ const picker=options({'':'',...Object.fromEntries(stock.map(x=>[x.id,`${x.name} · ${x.qty} ${x.unit} · ${money(x.price)}`]))},'');
+ return    `<div class="col-12">
+   <label class="form-label" for="stock-choice">${tr('Add from inventory','从库存添加')}</label>
+   <select class="form-select" name="stockChoice" id="stock-choice">${picker}</select>
+   <table class="table table-striped align-middle item-table mt-3 mb-0">
+    <thead class="bg-light"><tr><th scope="col" class="text-center">#</th>
+    ${itemLabels.map(label=>`<th scope="col">${label} <span class="text-danger">*</span></th>`).join('')}
+    <th scope="col" class="text-end">${tr('Amount','金额')}</th><th scope="col" aria-label="${tr('Actions','操作')}"></th></tr></thead>
+   <tbody id="invoice-items">${items.map(itemRow).join('')}</tbody></table>
+   <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`;
 }
 function openForm(kind,id,customer,stage='booking'){
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
@@ -816,16 +849,10 @@ function openForm(kind,id,customer,stage='booking'){
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,data.place||'')+
-   `<div class="col-12">
-   <table class="table table-striped align-middle item-table mb-0">
-    <thead class="bg-light"><tr><th scope="col" class="text-center">#</th>
-    ${itemLabels.map(label=>`<th scope="col">${label} <span class="text-danger">*</span></th>`).join('')}
-    <th scope="col" class="text-end">${tr('Amount','金额')}</th><th scope="col" aria-label="${tr('Actions','操作')}"></th></tr></thead>
-    <tbody id="invoice-items">${(data.invoiceItems?.length?data.invoiceItems:[{
+   itemEditor(db,data.invoiceItems?.length?data.invoiceItems:data.quoteItems?.length?data.quoteItems:[{
     description:data.description??data.pest??data.issue,qty:data.qty??1,
     unit:data.unit??(data.cents!=null?data.cents/100:data.quote)
-   }]).map(itemRow).join('')}</tbody></table>
-   <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`+
+   }])+
    field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
    field('reason',tr('Discount reason','折扣原因'),'text',false)+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
@@ -834,6 +861,7 @@ function openForm(kind,id,customer,stage='booking'){
  }else if(stage==='inspection'){
   body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
+   (data.invoiceNo?'':itemEditor(db,data.quoteItems||[]))+
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
    field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),...methods})+photoFields('before');
  }else if(stage==='summary'){
@@ -863,11 +891,29 @@ function openForm(kind,id,customer,stage='booking'){
  <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
  const form=editor.querySelector('form');
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
- if(stage==='invoice'){
+ if(form.querySelector('#invoice-items')){
   const f=form.elements;
-  f.invoiceNo.readOnly=true;
-  for(const k of ['discount','received'])Object.assign(f[k],{min:0,max:99999999,step:0.01});
+  const quoting=stage==='inspection';
+  let originalQuote=data.quoteItems?.length?'':f.quote?.value;
   const list=form.querySelector('#invoice-items');
+  const placeholder=!quoting&&!data.invoiceNo&&!data.quoteItems?.length?list.firstElementChild:null;
+  list.addEventListener('input',e=>e.target.closest('[data-item]').dataset.edited='yes');
+  if(!quoting){
+   f.invoiceNo.readOnly=true;
+   for(const k of ['discount','received'])Object.assign(f[k],{min:0,max:99999999,step:0.01});
+  }
+  jq(f.stockChoice).on('change.portal',()=>{
+   const x=db.inventory.find(item=>item.id===f.stockChoice.value);
+   if(!x)return;
+   jq(f.stockChoice).val('').trigger('change.select2');
+   const match=[...list.children].find(row=>row.dataset.stockId===x.id);
+   if(match)match.querySelector('input').stepUp();
+   else{
+    if(placeholder&&list.childElementCount===1&&list.firstElementChild===placeholder&&!placeholder.dataset.edited)list.replaceChildren();
+    list.insertAdjacentHTML('beforeend',itemRow({stockId:x.id,description:x.name,unit:(x.price/100).toFixed(2)}));
+   }
+   calculate();
+  });
   form.querySelector('#add-item').onclick=()=>{
    list.insertAdjacentHTML('beforeend',itemRow());
    calculate();
@@ -875,12 +921,23 @@ function openForm(kind,id,customer,stage='booking'){
   };
   list.onclick=e=>{
    const remove=e.target.closest('[data-remove]');
-   if(!remove||list.childElementCount<2)return;
+   if(!remove)return;
+   if(!quoting&&list.childElementCount===1)list.insertAdjacentHTML('beforeend',itemRow());
    remove.closest('[data-item]').remove();
    calculate();
   };
   function calculate(){
-   const total=itemSubtotal(readItems(form))-Math.round(f.discount.value*100);
+   const subtotal=itemSubtotal(readItems(form));
+   if(quoting){
+    list.closest('table').hidden=!list.childElementCount;
+    if(!f.quote.readOnly&&!data.quoteItems?.length)originalQuote=f.quote.value;
+    f.quote.readOnly=!!list.childElementCount;
+    if(f.quote.readOnly)f.quote.value=(subtotal/100).toFixed(2);
+    else if(f.quote.dataset.calculated)f.quote.value=originalQuote;
+    f.quote.dataset.calculated=f.quote.readOnly?'yes':'';
+    return;
+   }
+   const total=subtotal-Math.round(f.discount.value*100);
    f.reason.required=Number(f.discount.value)>0;
    form.querySelector('[for="field-reason"]').textContent=tr('Discount reason','折扣原因')+(f.reason.required?' *':'');
    f.received.readOnly=f.paymentState.value==='paid';
@@ -888,9 +945,10 @@ function openForm(kind,id,customer,stage='booking'){
    $('#balance').textContent=tr('Total ','合计 ')+money(total)+tr(' · Owed ',' · 未付 ')+money(total-Math.round(f.received.value*100));
   }
   form.addEventListener('input',calculate);
-  jq(f.paymentState).on('change.portal',calculate);
+  if(!quoting)jq(f.paymentState).on('change.portal',calculate);
   calculate();
  }
+ if(stage==='inspection'&&data.invoiceNo)form.elements.quote.readOnly=true;
  if(stage==='inspection')Object.assign(form.elements.quote,{min:'0',step:'0.01'});
  if(stage==='summary'){
   const toggle=()=>{
@@ -987,6 +1045,11 @@ function openForm(kind,id,customer,stage='booking'){
    if(!Number.isSafeInteger(v.cents)||v.cents<0||v.paidCents>v.cents)return error(tr('Check the discount and payment against the total.','折扣不能超过小计，实收不能超过合计。'));
    if(v.paymentState!=='cancelled')v.paymentState=v.paidCents===v.cents?'paid':'open';
   }
+  delete v.stockChoice;
+  if(stage==='inspection'&&form.elements.stockChoice){
+   v.quoteItems=readItems(form);
+   if(!form.checkValidity())return error(tr('Check the quantity and unit price.','请检查数量和单价。'));
+  }
   if(stage==='inspection'&&!form.elements.quote.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));
   if(stage==='summary'){
    v.stage=v.resolution;
@@ -1030,6 +1093,11 @@ function openForm(kind,id,customer,stage='booking'){
      return error(tr('Each follow-up must be later than the previous service.','后续订单的预约时间必须晚于前序订单。'));
    }
    const merged={...original,...v};
+   if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the inspection.','该订单已开票，请重新打开初检报告。'));
+   if(stage==='invoice'){
+    if(JSON.stringify(original.invoiceItems)!==JSON.stringify(data.invoiceItems)||original.paymentState!==data.paymentState)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
+    try{reconcileStock(latest,original,merged)}catch(err){return error(err.message)}
+   }
    if(stage==='invoice')for(const k of ['description','qty','unit'])delete merged[k];
    if(stage==='invoice'&&v.invoicePayment!=='transfer')for(const k of Object.keys(bankFields))delete merged[k];
    Object.assign(v,merged,{code:original?.code||issueCode(latest,merged)});
@@ -1094,7 +1162,7 @@ function render(){
  releaseSelects($('#content'));
  const db=read(),state=store.read();
  shell(db);
- const pageTitle=page==='settings'?settingsPages[settingsSection()]:labels[page];
+ const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]?create(page):'';
  if(page==='home'){view=dashboard(db,state);action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
@@ -1108,6 +1176,9 @@ function render(){
      if(page==='invoices'&&visit?.invoiceNo)({action,view}=invoicePage(visit,action));
      else view=customer?orderDetails(db,visit,customer):empty();
    }else view=calendar(state,db);
+ }else if(page==='inventory'){
+   view=inventoryView(db);
+   if(stockSection()==='manage')action=`<button class="btn btn-outline-primary" data-stock="new">${icon('plus')} ${tr('New product','新增商品')}</button>`;
  }else if(page==='settings'){
    view=settingsView(db,state);
  }else{
@@ -1122,6 +1193,7 @@ function render(){
  for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
  showPhotos();
  enhanceSelects($('#content'));
+ if(page==='inventory')bindStock(db);
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
  if($('#range')){
    rangePicker=flatpickr($('#range'),{
