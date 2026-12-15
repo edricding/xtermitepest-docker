@@ -736,26 +736,22 @@ function invoiceItems(v){
 }
 const itemAmount=item=>Math.round(item.unit*100)*item.qty;
 const itemSubtotal=items=>items.reduce((sum,item)=>sum+itemAmount(item),0);
+const itemLabels=[tr('Description','收费项目'),tr('Qty','数量'),tr('Unit price (AUD)','单价（澳元）')];
 function itemRow(item={}){
- const input=(key,label,control)=>`<div class="${key==='description'?'col-12 col-md-6':'col-6 col-md-3'}">
-  <label class="form-label w-100 mb-0">${label} <span class="text-danger">*</span>
-  ${control}</label></div>`;
- return `<fieldset class="border-top pt-2 mb-2" data-item>
-  <div class="d-flex align-items-center justify-content-between">
-   <strong data-line></strong><div class="d-flex align-items-center gap-2">
-   <output class="fw-semibold"></output>
-   <button type="button" class="border-0 bg-transparent text-danger fs-20" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></div></div>
-  <div class="row g-2">
-  ${input('description',tr('Description','收费项目'),`<textarea class="form-control mt-1" rows="1" required>${esc(item.description??'')}</textarea>`)}
-  ${input('qty',tr('Quantity','数量'),`<input class="form-control mt-1" type="number" min="1" max="9999" step="1" required value="${esc(item.qty??1)}">`)}
-  ${input('unit',tr('Unit price (AUD)','单价（澳元）'),`<input class="form-control mt-1" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}">`)}
-  </div></fieldset>`;
+ return `<tr data-item>
+  <th scope="row" class="text-muted fw-normal text-center" data-line></th>
+  <td><textarea class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
+  <td><label><span>${itemLabels[1]} *</span><input class="form-control" aria-label="${itemLabels[1]}" type="number" min="1" max="9999" step="1" required value="${esc(item.qty??1)}"></label></td>
+  <td><label><span>${itemLabels[2]} *</span><input class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
+  <td class="text-end fw-semibold"><output></output></td>
+  <td><button type="button" class="border-0 bg-transparent text-muted fs-20 p-0" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></td>
+ </tr>`;
 }
 function readItems(form){
  return [...form.querySelectorAll('[data-item]')].map((row,i,rows)=>{
   const [qty,unit]=row.querySelectorAll('input');
   const item={description:row.querySelector('textarea').value.trim(),qty:qty.value,unit:unit.value};
-  row.querySelector('[data-line]').textContent=tr('Item ','项目 ')+(i+1);
+  row.querySelector('[data-line]').textContent=String(i+1).padStart(2,'0');
   row.querySelector('[data-remove]').hidden=rows.length===1;
   row.querySelector('output').textContent=money(itemAmount(item));
   return item;
@@ -781,11 +777,16 @@ function openForm(kind,id,customer,stage='booking'){
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,data.place||'')+
-   `<div class="col-12"><div id="invoice-items">${(data.invoiceItems?.length?data.invoiceItems:[{
+   `<div class="col-12">
+   <table class="table table-striped align-middle item-table mb-0">
+    <thead class="bg-light"><tr><th scope="col" class="text-center">#</th>
+    ${itemLabels.map(label=>`<th scope="col">${label} <span class="text-danger">*</span></th>`).join('')}
+    <th scope="col" class="text-end">${tr('Amount','金额')}</th><th scope="col" aria-label="${tr('Actions','操作')}"></th></tr></thead>
+    <tbody id="invoice-items">${(data.invoiceItems?.length?data.invoiceItems:[{
     description:data.description??data.pest??data.issue,qty:data.qty??1,
     unit:data.unit??(data.cents!=null?data.cents/100:data.quote)
-   }]).map(itemRow).join('')}</div>
-   <button type="button" class="btn btn-outline-primary btn-sm" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`+
+   }]).map(itemRow).join('')}</tbody></table>
+   <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`+
    field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
    field('reason',tr('Discount reason','折扣原因'),'text',false)+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
