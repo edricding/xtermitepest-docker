@@ -132,12 +132,32 @@ function dayButton(day,state,week=false){
 function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
  const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
- const row=(v,follow)=>`<a href="#visits/${v.id}" class="entry"><div><b>${esc(owner(db,v))}</b><small>${esc(follow?v.plan||v.pest||v.issue:v.pest||v.issue)}</small></div><span class="text-nowrap ${follow&&v.due&&v.due<today()?'text-danger':''}">${follow&&!v.due?'—':fmt(follow?v.due:v.day,{day:'numeric',month:'short'})} ${icon('chevron-right')}</span></a>`;
  return `<div class="row gx-3">${stats.map(([id,title,count,i])=>`<div class="col-6 col-xl-3"><a href="#${id}" class="card metric"><div class="card-body pair"><div>${title}<strong>${count}</strong></div>${icon(i)}</div></a></div>`).join('')}</div>
  <div class="row"><div class="col-xl-7">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
- ${card(tr('Recent services','最近服务'),recent(db).slice(0,5).map(v=>row(v,false)).join('')||empty(),go('visits',tr('View all','查看全部')))}</div>
- <div class="col-xl-5">${card(tr('Follow-ups','待跟进'),todo.slice(0,5).map(v=>row(v,true)).join('')||empty(),go('visits/pending',tr('View all','查看全部')))}
- ${card(settingsPages.home,`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
+ ${serviceTable(db,todo,true)}</div>
+ <div class="col-xl-5">${serviceTable(db,recent(db),false)}</div></div>`;
+}
+function serviceTable(db,list,follow){
+ const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
+ const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,follow?due:dateLabel,tr('Actions','操作')];
+ const rows=list.slice(0,5).map(v=>{
+  const day=follow?v.due:v.day;
+  const description=follow?v.plan||v.pest||v.issue:v.pest||v.issue;
+  return `<tr>
+   <td data-label="${client}">${person(v.customer,owner(db,v))}</td>
+   <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
+   <td data-label="${headers[2]}" class="${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
+   <td class="text-center"><a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#visits/detail/${v.id}" aria-label="${tr('View service','查看服务详情')} ${esc(v.code)}">${icon('eye')}</a></td>
+  </tr>`;
+ }).join('');
+ return `<section class="card">
+  <div class="card-header"><h2 class="header-title mb-0">${title}</h2>${go(follow?'visits/pending':'visits',tr('View all','查看全部'))}</div>
+  <div class="card-body p-0"><div class="table-responsive">
+   <table class="table table-custom align-middle table-nowrap table-hover mb-0" aria-label="${title}">
+   <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
+   <tbody>${rows||`<tr><td colspan="4" class="text-center">${empty()}</td></tr>`}</tbody>
+   </table>
+  </div></div></section>`;
 }
 const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
 const hasAdmin=accounts=>accounts.some(a=>a.active==='yes'&&a.role==='admin');
