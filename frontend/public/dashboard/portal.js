@@ -353,25 +353,33 @@ function invoicePage(v){
  return tools+invoiceSheet(v);
 }
 function invoiceSheet(v){
- const date=s=>s.split('-').reverse().join('/');
+ const date=s=>new Date(s).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
  const line=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`;
  const discount=Math.round(v.discount*100),subtotal=v.cents+discount;
+ const cancelled=v.paymentState==='cancelled',paid=v.paymentState==='paid';
+ const balance=money(cancelled?0:v.cents-v.paidCents);
  return `<article class="bill" lang="en">
- <header><strong>${v.paymentState==='cancelled'?'CANCELLED ':''}INVOICE</strong>
- <div><img src="../assets/images/brand/logo-dark.svg" alt="X"><b>TERMITE<small>&amp; PEST CONTROL</small></b></div></header>
- <section><div><strong>Bill to</strong><br><b>${esc(v.billTo)}</b><p><strong>Job location</strong><br>${esc(v.jobLocation)}</p></div>
- <div>${line('Invoice date',date(v.issuedOn))}${line('Invoice no.',esc(v.invoiceNo))}${line('Due date',date(v.payBy))}${line('ABN','38144022175')}
- <p><b>X Termite &amp; Pest Control</b><br>0433458491<br>xtermiteandpest@gmail.com</p></div></section>
- <table><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
- <tbody><tr><td>${esc(v.description)}</td><td>${esc(v.qty)}</td><td>${money(Math.round(v.unit*100))}</td><td>${money(subtotal)}</td></tr></tbody></table>
- <aside>${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','-'+money(discount)):''}
+ <header><div class="bill-brand"><img src="../assets/images/brand/logo-dark.svg" alt="X"><b>TERMITE<small>&amp; PEST CONTROL</small></b></div>
+ <div class="bill-title">Invoice <b>${esc(v.invoiceNo)}</b></div></header>
+ <section class="bill-meta">
+ <div><small>Invoice from</small><b>X Termite &amp; Pest Control</b>ABN 38 144 022 175<br>0433 458 491<br>xtermiteandpest@gmail.com</div>
+ <div><small>Bill to</small><b>${esc(v.billTo)}</b>Job location<br>${esc(v.jobLocation)}</div>
+ <div class="bill-due"><small>${cancelled?'Cancelled':paid?'Paid in full':'Amount due · AUD'}</small><strong>${balance}</strong></div>
+ <div><small>Invoice date</small><b>${date(v.issuedOn)}</b></div>
+ <div><small>Due date</small><b>${date(v.payBy)}</b></div>
+ </section>
+ <table><thead><tr><th>#</th><th>Service description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+ <tbody><tr><td>01</td><td>${esc(v.description)}</td><td>${esc(v.qty)}</td><td>${money(Math.round(v.unit*100))}</td><td>${money(subtotal)}</td></tr></tbody></table>
+ <section class="bill-breakdown">
+ <div class="bill-transfer">${cancelled?'This invoice has been cancelled.':paid?'Payment received.':`<small>Bank transfer</small>
+ ${line('Account name',esc(v.bankName))}${line('BSB',esc(v.bsb))}${line('Account no.',esc(v.bankNumber))}
+ ${line('Reference',esc(v.invoiceNo))}`}</div>
+ <div class="bill-totals">${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','−'+money(discount)):''}
  ${line('Total',money(v.cents))}${line('Amount paid',money(v.paidCents))}
- ${line('Amount owed',money(v.paymentState==='cancelled'?0:v.cents-v.paidCents))}No GST has been charged.</aside>
- <div class="remit">${v.paymentState==='cancelled'?'This invoice has been cancelled.':v.paymentState==='paid'?'Paid in full.':`<strong>Due date: ${date(v.payBy)}</strong>
- <p>Please pay by bank transfer.<br><b>Please use the invoice number as reference: ${esc(v.invoiceNo)} when making payment.</b></p>
- Account name: ${esc(v.bankName)}<br>BSB: ${esc(v.bsb)}<br>Account no.: ${esc(v.bankNumber)}`}
- <p>Thank you for your business.</p></div>
- <footer>X Termite &amp; Pest Control　 |　 0433458491　 |　 xtermiteandpest@gmail.com　 |　 ABN 38144022175</footer></article>`;
+ ${line('Amount due',balance)}<p>No GST has been charged.</p></div></section>
+ <footer><b>Thank you for your business.</b>
+ ${cancelled||paid?'':`<div>Please use <b>${esc(v.invoiceNo)}</b> as your bank transfer reference.</div>`}
+ <div class="bill-end"><span>X Termite &amp; Pest Control</span><span>0433 458 491</span><span>xtermiteandpest@gmail.com</span></div></footer></article>`;
 }
 function invoiceSummary(){
  const stats=[[tr('No. of invoices','发票总数'),'file-invoice'],[tr('Paid','已收款'),'circle-check'],[tr('Outstanding','待收款'),'clock'],[tr('Cancelled','已作废'),'circle-x']];
