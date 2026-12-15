@@ -84,3 +84,7 @@ erDiagram
 accounts.avatar 和 customers.avatar 分别保存头像键，默认值为 `default`。可选值还有 `male-young`、`male-middle`、`male-senior`、`female-young`、`female-middle`、`female-senior`。旧记录缺失或值无效时显示默认头像。服务记录和发票列表通过客户关联读取当前头像，无需复制图片或头像键。
 
 `boar`（野猪）仅供内置管理员 Alex Li（accounts.id 为 `admin`）选择，其他账号和客户不可选。`boarAvatarInitialized` 仅用于本地一次性迁移，不入库。
+
+## 订单跟进关系
+
+visits.parentVisitId 对应 services 表的可空自引用外键 parent_visit_id，指向直接前单。新订单和旧数据默认无前单。订单类型由关联推导。每个非空前单编号唯一，按客户和前单建立复合外键，禁止跨客户、循环关联及删除有后单的记录。以阿德莱德时间检查后单晚于前单。创建时在事务内锁定前单并复查状态为 followup 或 revisit 且尚无后单。保留前单报告和结果，待办只统计没有后单的待跟进记录。历史通过递归遍历关联读取，各次服务独立保存派单、报告、照片和发票。

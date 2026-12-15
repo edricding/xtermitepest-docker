@@ -125,7 +125,11 @@ function rowAction(kind,id,adding=false,inTable=false){
  return `<button type="button" class="${inTable?tableButton:`btn btn-soft-${adding?'success':'warning'} btn-icon btn-sm rounded-circle`}" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
 }
 const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
-const pending=db=>db.visits.filter(v=>v.done==='no'&&!['booked','inspected'].includes(v.stage)).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
+function pending(db){
+ const scheduled=new Set(db.visits.map(v=>v.parentVisitId));
+ return db.visits.filter(v=>['followup','revisit'].includes(stageOf(v))&&!scheduled.has(v.id))
+  .sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
+}
 const recent=db=>[...db.visits].sort((a,b)=>b.day.localeCompare(a.day)||(b.time||"").localeCompare(a.time||""));
 const empty=()=>`<div class="text-muted py-3">${tr('No records found','暂无记录')}</div>`;
 const status=v=>`<span class="badge ${v?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${v?tr('Visible','已显示'):tr('Hidden','已隐藏')}</span>`;
@@ -377,6 +381,37 @@ function badge(key,label){
  return `<span class="badge badge-soft-${tone} fs-12 p-1">${icon(symbol)} ${esc(label)}</span>`;
 }
 const progress=v=>badge(stageOf(v),stages[stageOf(v)]);
+function visitHistory(db,current){
+ const visits=db.visits.filter(v=>v.customer===current.customer);
+ const byId=new Map(visits.map(v=>[v.id,v]));
+ const next=new Map(visits.filter(v=>v.parentVisitId).map(v=>[v.parentVisitId,v]));
+ const seen=new Set();
+ let root=current;
+ while(byId.has(root.parentVisitId)&&!seen.has(root.id)){
+  seen.add(root.id);
+  root=byId.get(root.parentVisitId);
+ }
+ seen.clear();
+ const chain=[];
+ for(let v=root;v&&!seen.has(v.id);v=next.get(v.id)){
+  seen.add(v.id);
+  chain.push(v);
+ }
+ if(chain.length<2)return '';
+ const rows=chain.map((v,i)=>{
+  const active=v.id===current.id;
+  const code=active?`<strong>${esc(v.code)}</strong> <small class="text-muted">${tr('Current','当前')}</small>`:
+   `<a class="link-primary text-decoration-underline" href="#visits/detail/${encodeURIComponent(v.id)}">${esc(v.code)}</a>`;
+  return `<li class="list-group-item px-0 py-3">
+   <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="text-muted">${i?tr('Follow-up ','第 ')+i+(zh?' 次跟进':''):tr('Original service','首次服务')}</span>
+    ${code} ${statusDot(stageOf(v))}</div>
+   <div class="text-muted mt-1">${fmt(v.day)} ${esc(v.time)} · ${esc(v.pest||v.issue)} · ${esc(db.accounts.find(a=>a.id===v.staff)?.name||'—')}</div>
+   ${[v.result||v.work,v.plan].filter(Boolean).map(text=>`<p class="mt-1 mb-0 text-break">${esc(text)}</p>`).join('')}
+  </li>`;
+ }).join('');
+ return card(tr('Service history','跟进记录'),`<ol class="list-group list-group-flush" id="visit-history">${rows}</ol>`);
+}
 function orderDetails(db,v,c){
  const tech=db.accounts.find(a=>a.id===v.staff);
  const steps=[tr('Booking','预约派单'),inspection,summary];
@@ -392,7 +427,7 @@ function orderDetails(db,v,c){
  </div><div class="row">
  <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
  <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment])))}<section class="card">${workflow(v)}</section></div>
- </div></div>`;
+ </div>${visitHistory(db,v)}</div>`;
 }
 const invoiceStates={open:tr('Pending','待付款'),paid:tr('Paid','已付款'),cancelled:tr('Cancelled','已作废')};
 const billingStates={...invoiceStates,overdue:tr('Overdue','已逾期')};
@@ -707,7 +742,7 @@ document.addEventListener('click',event=>{
 });
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['customer','staff'].includes(el.name)||el.id==='filter';
+   const searchable=['customer','staff','parentVisitId'].includes(el.name)||el.id==='filter';
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
@@ -811,7 +846,11 @@ function openForm(kind,id,customer,stage='booking'){
   body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
-  body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:'')+
+  const available=pending(db).filter(v=>!customer||v.customer===customer);
+  const parents=Object.fromEntries(available.map(v=>[v.id,[v.code,owner(db,v),fmt(v.day),v.pest||v.issue].join(' · ')]));
+  const orderFields=field('bookingType',tr('Order type','订单类型'),{new:tr('New order','新订单'),followup:tr('Follow-up','后续订单')})+
+   field('parentVisitId',tr('Previous service','前序订单'),{'':available.length?tr('Choose a service','选择前序订单'):tr('No services need follow-up','暂无待跟进订单'),...parents});
+  body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
   field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
@@ -871,6 +910,45 @@ function openForm(kind,id,customer,stage='booking'){
    if(!place.value||place.value===previousPlace)place.value=address;
    previousPlace=address;
   });
+  const f=form.elements;
+  if(f.bookingType){
+   const parent=f.parentVisitId;
+   const section=parent.closest('.col-sm-6');
+   const hint=document.createElement('div');
+   hint.className='col-12 text-muted text-break';
+   section.after(hint);
+   let draft;
+   const chooseParent=()=>{
+    const prior=availableForBooking(parent.value);
+    hint.textContent=prior?[prior.plan,prior.due&&fmt(prior.due)].filter(Boolean).join(' · '):'';
+    hint.hidden=!hint.textContent;
+    jq(f.customer).val(prior?.customer||'').trigger('change');
+    f.place.value=prior?.place||db.customers.find(c=>c.id===prior?.customer)?.address||'';
+    f.pest.value=prior?.pest||prior?.issue||'';
+   };
+   const availableForBooking=value=>db.visits.find(v=>v.id===value);
+   const toggleBooking=()=>{
+    const follow=f.bookingType.value==='followup';
+    section.hidden=parent.disabled=!follow;
+    parent.required=f.customer.disabled=follow;
+    if(follow){
+     draft={customer:f.customer.value,place:f.place.value,pest:f.pest.value};
+     chooseParent();
+    }else{
+     hint.hidden=true;
+     if(draft){
+      jq(f.customer).val(draft.customer).trigger('change');
+      f.place.value=draft.place;
+      f.pest.value=draft.pest;
+     }
+    }
+   };
+   jq(f.bookingType).on('change.portal',toggleBooking);
+   jq(parent).on('change.portal',chooseParent);
+   toggleBooking();
+  }else if(data.parentVisitId||db.visits.some(v=>v.parentVisitId===id)){
+   f.customer.disabled=true;
+  }
  }
  form.onsubmit=async e=>{
   e.preventDefault();
@@ -937,6 +1015,20 @@ function openForm(kind,id,customer,stage='booking'){
   const original=latest[kind].find(row=>row.id===id);
   if(kind==='accounts'&&original?.employeeNo)v.employeeNo=original.employeeNo;
   if(kind==='visits'){
+   if(stage==='booking'){
+    const child=latest.visits.find(row=>row.parentVisitId===v.id);
+    if(original&&(original.parentVisitId||child))v.customer=original.customer;
+    if(!id&&v.bookingType==='followup'){
+     const prior=pending(latest).find(row=>row.id===v.parentVisitId);
+     if(!prior||customer&&prior.customer!==customer)return error(tr('This service is no longer available. Reopen the booking.','前序订单已变更，请重新打开预约窗口。'));
+     v.customer=prior.customer;
+    }else delete v.parentVisitId;
+    delete v.bookingType;
+    const parent=latest.visits.find(row=>row.id===(original?.parentVisitId||v.parentVisitId));
+    const stamp=row=>row.day+'T'+(row.time||'00:00');
+    if((parent&&stamp(v)<=stamp(parent))||(child&&stamp(v)>=stamp(child)))
+     return error(tr('Each follow-up must be later than the previous service.','后续订单的预约时间必须晚于前序订单。'));
+   }
    const merged={...original,...v};
    if(stage==='invoice')for(const k of ['description','qty','unit'])delete merged[k];
    if(stage==='invoice'&&v.invoicePayment!=='transfer')for(const k of Object.keys(bankFields))delete merged[k];
