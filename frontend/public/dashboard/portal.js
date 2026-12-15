@@ -19,7 +19,7 @@ function month(n){
 }
 const fmt=(day,options={day:'numeric',month:'short',year:'numeric'})=>new Date(day).toLocaleDateString(lang,{timeZone:'UTC',...options});
 const defaults={
- accounts:[{id:'admin',name:'Alex Li',email:'admin@example.com',role:'admin',active:'yes'},
+ accounts:[{id:'admin',avatar:'boar',name:'Alex Li',email:'admin@example.com',role:'admin',active:'yes'},
  {id:'staff',name:'Sam Lee',email:'sam@example.com',role:'staff',active:'yes'}],
  customers:[{id:'one',name:'Jamie Taylor',phone:'0400 000 001',email:'jamie@example.com',address:'Norwood, SA',notes:''},
  {id:'two',name:'Morgan Wu',phone:'0400 000 002',email:'morgan@example.com',address:'Glenelg, SA',notes:''}],
@@ -32,6 +32,12 @@ const existing=read();
 const originalAdmin=existing.accounts.find(a=>a.id==='admin'&&a.name==='Alex Chen'&&a.email==='admin@example.com');
 if(originalAdmin){
   originalAdmin.name='Alex Li';
+  localStorage.setItem(key,JSON.stringify(existing));
+}
+const adminProfile=existing.accounts.find(a=>a.id==='admin');
+if(adminProfile&&!existing.boarAvatarInitialized){
+  if(!adminProfile.avatar||adminProfile.avatar==='default')adminProfile.avatar='boar';
+  existing.boarAvatarInitialized=true;
   localStorage.setItem(key,JSON.stringify(existing));
 }
 const labels={
@@ -626,7 +632,8 @@ const avatars={
  'male-senior':tr('Older man','老年男性'),
  'female-young':tr('Young woman','青年女性'),
  'female-middle':tr('Middle-aged woman','中年女性'),
- 'female-senior':tr('Older woman','老年女性')
+ 'female-senior':tr('Older woman','老年女性'),
+ boar:tr('Wild boar','野猪')
 };
 const avatarKey=key=>Object.hasOwn(avatars,key)?key:'default';
 const avatarUrl=key=>`avatars/${avatarKey(key)}.png`;
