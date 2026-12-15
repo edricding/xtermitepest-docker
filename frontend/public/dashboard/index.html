@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard · X Termite</title>
+<link rel="preload" as="image" href="bug-loop-04b500a.gif" media="(prefers-reduced-motion: no-preference)">
+<style>
+#portal-loader{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#fbfaf7;transition:opacity .28s ease-out}
+#portal-loader img{display:block;width:clamp(128px,15vw,176px);height:auto;mask-image:radial-gradient(circle,#000 60%,transparent 72%)}
+#portal-loader.leaving{opacity:0;pointer-events:none}
+@media print,(prefers-reduced-motion:reduce){#portal-loader{display:none}}
+</style>
 <link rel="icon" href="../assets/icons/favicon.svg">
 <link rel="stylesheet" href="boron/flatpickr/flatpickr.min.css">
 <link rel="stylesheet" href="boron/select2.min.css">
@@ -20,7 +27,32 @@
 <script defer src="../data/schedule.js?v=modules-1"></script><script defer src="inventory.js?v=5"></script><link rel="stylesheet" href="inspection.css?v=2">
 <script defer src="inspection.js?v=3"></script><script defer src="portal.js?v=service-layout-1"></script>
 </head>
-<body><div class="wrapper">
+<body>
+<script>
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const loader = document.createElement('div');
+  loader.id = 'portal-loader';
+  loader.setAttribute('role', 'status');
+  const image = new Image(176, 176);
+  image.alt = new URLSearchParams(location.search).get('lang') === 'zh' ? '正在加载工作台' : 'Loading dashboard';
+  loader.append(image);
+  document.body.append(loader);
+  const ready = new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+  const animation = new Promise(resolve => {
+    image.onload = () => setTimeout(resolve, 1400);
+    image.onerror = resolve;
+    image.src = 'bug-loop-04b500a.gif';
+  });
+  const timeout = setTimeout(() => loader.remove(), 8000);
+  Promise.all([ready, animation]).then(() => {
+    clearTimeout(timeout);
+    loader.classList.add('leaving');
+    setTimeout(() => loader.remove(), 300);
+  });
+})();
+</script>
+<div class="wrapper">
 <header class="app-topbar"><div class="page-container topbar-menu" id="bar"></div></header>
 <div id="shade" hidden></div>
 <aside class="sidenav-menu">
