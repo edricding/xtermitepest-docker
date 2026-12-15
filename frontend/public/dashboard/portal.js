@@ -36,13 +36,14 @@ if(originalAdmin){
 }
 const labels={
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
- visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Homepage','首页设置')
+ tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Homepage','首页设置')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
-const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Record service','录入服务')};
+const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单')};
 const edit=tr('Edit','编辑'), save=tr('Save','保存'),cancel=tr('Cancel','取消');
 const periods={am:tr('Morning','上午'),pm:tr('Afternoon','下午')};
 const states={true:tr('Available','可预约'),false:tr('Unavailable','不可预约'),null:tr('Unconfirmed','待确认')};
+let taskStaff=sessionStorage.getItem('xt.taskStaff')||'';
 let page='home',selected=today(),filter='',query='',timer;
 const editor=$('#editor');
 function notify(text){
@@ -103,7 +104,7 @@ function shell(db){
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
  <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('calendar','calendar-event')}${link('settings','settings')}
- <li class="side-nav-title">${tr('Staff','普通员工')}</li><li class="px-4 small" style="color:#97aac1">${tr('No staff-only tools yet','暂无员工专属功能')}</li></ul>`;
+ <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=resetMenu;
 }
 const card=(title,body,action='')=>`<section class="card"><div class="card-header"><h2>${title}</h2>${action}</div><div class="card-body">${body}</div></section>`;
@@ -114,7 +115,7 @@ function rowAction(kind,id,adding=false){
  return `<button type="button" class="link-reset fs-20 p-1 bg-transparent border-0" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
 }
 const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
-const pending=db=>db.visits.filter(v=>v.done==='no').sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
+const pending=db=>db.visits.filter(v=>v.done==='no'&&!['booked','inspected'].includes(v.stage)).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
 const recent=db=>[...db.visits].sort((a,b)=>b.day.localeCompare(a.day)||(b.time||"").localeCompare(a.time||""));
 const empty=()=>`<div class="text-muted py-3">${tr('No records found','暂无记录')}</div>`;
 const status=v=>`<span class="badge ${v?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${v?tr('Visible','已显示'):tr('Hidden','已隐藏')}</span>`;
@@ -129,7 +130,7 @@ function dayButton(day,state,week=false){
 function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
  const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
- const row=(v,follow)=>`<a href="#visits/${v.id}" class="entry"><div><b>${esc(owner(db,v))}</b><small>${esc(follow?v.plan||v.issue:v.issue)}</small></div><span class="text-nowrap ${follow&&v.due&&v.due<today()?'text-danger':''}">${follow&&!v.due?'—':fmt(follow?v.due:v.day,{day:'numeric',month:'short'})} ${icon('chevron-right')}</span></a>`;
+ const row=(v,follow)=>`<a href="#visits/${v.id}" class="entry"><div><b>${esc(owner(db,v))}</b><small>${esc(follow?v.plan||v.pest||v.issue:v.pest||v.issue)}</small></div><span class="text-nowrap ${follow&&v.due&&v.due<today()?'text-danger':''}">${follow&&!v.due?'—':fmt(follow?v.due:v.day,{day:'numeric',month:'short'})} ${icon('chevron-right')}</span></a>`;
  return `<div class="row gx-3">${stats.map(([id,title,count,i])=>`<div class="col-6 col-xl-3"><a href="#${id}" class="card metric"><div class="card-body pair"><div>${title}<strong>${count}</strong></div>${icon(i)}</div></a></div>`).join('')}</div>
  <div class="row"><div class="col-xl-7">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
  ${card(tr('Recent services','最近服务'),recent(db).slice(0,5).map(v=>row(v,false)).join('')||empty(),go('visits',tr('View all','查看全部')))}</div>
@@ -194,8 +195,8 @@ async function photoData(method,id,files){
   tx.onabort=()=>reject(tx.error);
  });
 }
-function photoFields(){
- return Object.entries(photoLabels).map(([group,label])=>`<div class="col-6 photo-field">
+function photoFields(side){
+ return Object.entries(photoLabels).filter(([key])=>key===side).map(([group,label])=>`<div class="col-12 photo-field">
  <div class="form-label fw-semibold">${label}</div>
  <div class="dropzone photo-drop" data-group="${group}" role="button" tabindex="0" aria-label="${label}">
  <div class="dz-message">${icon('cloud-upload')} ${tr('Choose photos or drop them here','选择照片或拖放到此处')}</div></div>
@@ -282,8 +283,8 @@ function editPhotos(form,set){
  }else mount();
  editor.addEventListener('hidden.bs.modal',()=>{zones.forEach(z=>z.destroy());clearImages(form)},{once:true});
  return async ()=>{
+  if(!files[form.querySelector('.photo-drop').dataset.group].length)return null;
   if(!changed)return set;
-  if(!files.before.length&&!files.after.length)return '';
   const next=crypto.randomUUID();
   await photoData('put',next,files);
   return next;
@@ -297,13 +298,26 @@ function viewCustomer(id){
 function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
 }
+const inspection=tr('Initial inspection','现场初检'),summary=tr('Final review','验收与总结');
+const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
+const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
+const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
+const progress=v=>({booked:tr('Awaiting inspection','待初检'),inspected:tr('Awaiting review','待验收'),...outcomes})[v.stage]||doneLabels[v.done];
+function workflow(v){
+ const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
+ const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
+ return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
+ ${button('inspection',inspection,true)}${v.diagnosis?draft(tr('Generate invoice','生成发票')):''}
+ ${button('summary',summary,v.diagnosis)}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
+ ${v.diagnosis?`<small class="text-muted">${tr('Document export is not available yet.','暂不支持导出文件。')}</small>`:''}</footer>`;
+}
 function serviceCard(db,v){
  const tech=db.accounts.find(a=>a.id===v.staff);
  const techName=tech?tech.name+' · '+employeeCode(tech):tr('Unassigned','未指派');
  const images=photoCards(v.photoSet);
  return `<article class="card service-card">
  <header class="card-header"><div class="tools"><h3><small>${tr('Service code','服务编号')}</small>${esc(v.code)}</h3>
- <span class="badge ${v.done==='yes'?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${doneLabels[v.done]}</span></div>
+ <span class="badge ${v.done==='yes'?'bg-success-subtle text-success':'bg-warning-subtle text-dark'}">${progress(v)}</span></div>
  <div class="row-actions text-muted">${rowAction('visits',v.id)}</div></header>
  <div class="card-body">
  <dl class="facts">
@@ -312,11 +326,14 @@ function serviceCard(db,v){
  ${detail(tr('Assigned technician','指派员工'),techName,'user')}
  </dl>
  <div class="record-body"><dl class="report">
- ${detail(tr('Service details','具体服务内容'),v.issue)}
+ ${detail(pestLabel,v.pest||v.issue)}
+ ${v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):''}
+ ${detail(inspection,v.diagnosis)}
+ ${v.quote?detail(tr('Quote and payment','报价与收费方式'),'AUD '+v.quote+' · '+methods[v.payment]):''}
  ${detail(tr('Solution','解决方案'),v.work)}
  ${detail(tr('Outcome','最终结果'),v.result)}
  ${v.plan||v.due?detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')):''}
- </dl><div class="photos">${images}</div></div></div></article>`;
+ </dl><div class="photos">${images}</div></div></div>${workflow(v)}</article>`;
 }
 function profile(db,c){
  const visits=recent(db).filter(v=>v.customer===c.id);
@@ -335,18 +352,23 @@ function person(id,name){
  return `<span class="person"><img class="me-2 avatar-sm rounded-circle" alt="" src="boron/avatar-${n}.jpg">${esc(name)}</span>`;
 }
 function table(db){
- let list=page==='visits'?recent(db):db[page];
+ const tasks=page==='tasks';
+ let list=tasks?recent(db).filter(v=>v.staff).reverse():page==='visits'?recent(db):db[page];
+ if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
  if(filter==='pending') list=pending(db);
- else if(filter) list=list.filter(v=>v.customer===filter);
- const cols={accounts:[nameLabel,tr('Employee ID','员工编号'),email,role,tr('Status','状态')],customers:[client,phone,email,address,labels.visits],visits:[tr('Code','服务编号'),client,dateLabel,issue,due,tr('Status','状态')]};
+ else if(filter) list=list.filter(v=>(tasks?v.staff:v.customer)===filter);
+ const cols={accounts:[nameLabel,tr('Employee ID','员工编号'),email,role,tr('Status','状态')],customers:[client,phone,email,address,labels.visits],visits:[tr('Code','服务编号'),client,dateLabel,pestLabel,due,tr('Status','状态')]};
+ cols.tasks=[...cols.visits];
+ cols.tasks[4]=technician;
+ const staffNames=Object.fromEntries(db.accounts.filter(a=>a.role!=='customer'||db.visits.some(v=>v.staff===a.id)).map(a=>[a.id,a.name]));
  const rows=list.map(v=>{
  const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),roles[v.role],activeLabels[v.active]]:
  page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),db.visits.filter(r=>r.customer===v.id).length]:
- [esc(v.code),person(v.customer,owner(db,v)),fmt(v.day),esc(v.issue),v.due?fmt(v.due):'—',doneLabels[v.done]];
- return `<tr data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
+ [esc(v.code),person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
+ return `<tr data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="link-reset fs-20 p-1" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${tasks?'':rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
  }).join('');
  return `<div class="card"><div class="card-header"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
- ${page==='visits'?`<select id="filter" class="form-select w-auto mw-100">${options({'':tr('All records','全部记录'),pending:tr('Follow-ups','待跟进'),...Object.fromEntries(db.customers.map(c=>[c.id,c.name]))},filter)}</select>`:''}</div>
+ ${tasks||page==='visits'?`<select id="filter" class="form-select w-auto mw-100">${options(tasks?{'':tr('All technicians','全部技术人员'),...staffNames}:{'':tr('All records','全部记录'),pending:tr('Follow-ups','待跟进'),...Object.fromEntries(db.customers.map(c=>[c.id,c.name]))},filter)}</select>`:''}</div>
  <div class="card-body"><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr>${cols[page].map(c=>'<th>'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${empty()}</div></div></div>`;
 }
 function search(){
@@ -399,38 +421,60 @@ editor.addEventListener('hidden.bs.modal',()=>{
  modal.dispose();
  editor.replaceChildren();
 });
-function openForm(kind,id,customer){
+function openForm(kind,id,customer,stage='booking'){
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
  const field=(k,title,type='text',required=true,initial='')=>{
   const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
   const prefix={name:'user',email:'mail',phone:'phone',address:'map-pin',place:'map-pin'}[k];
   const input=`<input type="${type}" class="form-control" ${attrs} value="${value}">`;
-  return `<div class="${(k==='due'||(type==='area'&&k!=='issue'&&k!=='work'))?'col-12':'col-sm-6'}"><label class="form-label" for="field-${k}">${title}${required?' <span class="text-danger">*</span>':''}</label>
+  return `<div class="${(k==='due'||(type==='area'))?'col-12':'col-sm-6'}"><label class="form-label" for="field-${k}">${title}${required?' <span class="text-danger">*</span>':''}</label>
   ${typeof type==='object'?`<select class="form-select" ${attrs}>${options(type,value)}</select>`:
   type==='area'?`<textarea rows="2" class="form-control" ${attrs}>${value}</textarea>`:
   prefix?`<div class="input-group"><span class="input-group-text">${icon(prefix)}</span>${input}</div>`:input}</div>`;
  };
  const choices=items=>Object.fromEntries(items.map(x=>[x.id,x.name+(x.employeeNo?' · '+employeeCode(x):'')+(x.phone?' · '+x.phone:'')]));
  let body='';
- if(kind==='accounts'){
+ if(stage==='inspection'){
+  body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
+   field('work',tr('Proposed treatment','初步处理方案'),'area')+
+   field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
+   field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),...methods})+photoFields('before');
+ }else if(stage==='summary'){
+  if(!data.diagnosis)return;
+  body=field('result',tr('Treatment results','结果报告'),'area')+
+   field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
+   field('due',due,'date',false)+field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
+ }else if(kind==='accounts'){
   body=field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
  }else if(kind==='customers'){
   body=field('name',nameLabel)+field('phone',phone,'tel',false)+field('email',email,'email',false)+field('address',address,'text',false)+field('notes',tr('Notes','备注'),'area',false);
  }else{
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
   body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:'')+
-  field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',false,location)+
+  field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
-  field('staff',tr('Technician','服务人员'),{'':tr('Unassigned','未指派'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},false)+field('done',tr('Status','状态'),doneLabels,true,'yes')+
-  field('issue',tr('Service details and pest issue','具体服务内容与虫害问题'),'area')+field('work',tr('Solution','解决方案'),'area')+
-  field('result',tr('Outcome','最终结果'),'area',false)+field('plan',tr('Follow-up plan','后续跟进计划'),'area',false)+field('due',due,'date',false)+photoFields();
+  field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
+  field('pest',pestLabel,'text',true,data.issue||'')+field('issue',tr('Booking notes','预约备注'),'area',false);
  }
- editor.innerHTML=`<div class="modal-dialog modal-dialog-centered ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${id?edit+' · '+labels[kind]:add[kind]}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
+ const stageTitle=stage==='inspection'?inspection:stage==='summary'?summary:'';
+  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${stageTitle|| (id?edit+' · '+labels[kind]:add[kind])}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
  <div class="modal-body"><div class="row g-3">${body}</div><div class="invalid-feedback" role="alert"></div></div>
  <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
  const form=editor.querySelector('form');
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
- if(kind==='visits'){
+ if(stage==='inspection')Object.assign(form.elements.quote,{min:'0',step:'0.01'});
+ if(stage==='summary'){
+  const toggle=()=>{
+   const needed=['followup','revisit'].includes(form.elements.resolution.value);
+   for(const el of [form.elements.plan,form.elements.due]){
+    el.closest('.col-12').hidden=!needed;
+    el.required=needed;
+   }
+  };
+  jq(form.elements.resolution).on('change.portal',toggle);
+  toggle();
+ }
+ if(kind==='visits'&&stage==='booking'){
   let previousPlace=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
   jq(form.elements.customer).on('change.portal',()=>{
    const address=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
@@ -438,7 +482,6 @@ function openForm(kind,id,customer){
    if(!place.value||place.value===previousPlace)place.value=address;
    previousPlace=address;
   });
-  form.elements.plan.oninput=form.elements.due.oninput=()=>jq(form.elements.done).val('no').trigger('change.select2');
  }
  form.onsubmit=async e=>{
   e.preventDefault();
@@ -450,18 +493,28 @@ function openForm(kind,id,customer){
     alert.scrollIntoView({block:'nearest'});
   };
   form.classList.add('was-validated');
-  if(kind==='visits'&&store.period(v.time)==='unknown')return error(tr('Choose a service time.','请选择服务时间。'));
+  if(kind==='visits'&&stage==='booking'&&store.period(v.time)==='unknown')return error(tr('Choose a service time.','请选择服务时间。'));
   if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
   if([...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return error(tr('Complete all required fields.','请填写必填项。'));
-  if(kind==='visits'&&v.due&&v.due<v.day)return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
+  if(stage==='inspection'&&!form.elements.quote.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));
+  if(stage==='summary'){
+   v.stage=v.resolution;
+   delete v.resolution;
+   v.done=v.stage==='closed'?'yes':'no';
+   if(v.done==='yes')v.plan=v.due='';
+  }else if(stage==='inspection'&&!outcomes[data.stage]){
+   v.stage='inspected';v.done='no';
+  }else if(kind==='visits'&&!id){v.stage='booked';v.done='no'}
+  if(kind==='visits'&&(v.due??data.due)&&(v.due??data.due)<(v.day||data.day))return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
   const submit=form.querySelector('.btn-secondary');
   if(submit.disabled)return;
-  if(kind==='visits'){
+  if(savePhotos){
    submit.disabled=true;
    try{v.photoSet=await savePhotos()}
    catch{submit.disabled=false;return error(tr('Unable to save photos. Check your browser storage.','无法保存图片，请检查浏览器存储空间。'))}
    submit.disabled=false;
    if(!form.isConnected)return;
+   if(v.photoSet===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
   }
   const latest=read();
   if(kind==='accounts'){
@@ -471,7 +524,10 @@ function openForm(kind,id,customer){
   v.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
   const original=latest[kind].find(row=>row.id===id);
   if(kind==='accounts'&&original?.employeeNo)v.employeeNo=original.employeeNo;
-  if(kind==='visits')v.code=original?.code||issueCode(latest,v);
+  if(kind==='visits'){
+   const merged={...original,...v};
+   Object.assign(v,merged,{code:original?.code||issueCode(latest,merged)});
+  }
   if(id)latest[kind]=latest[kind].map(a=>a.id===id?v:a);
   else latest[kind].unshift(v);
   assignNumbers(latest);
@@ -483,8 +539,8 @@ function openForm(kind,id,customer){
  modal=new bootstrap.Modal(editor);
  modal.show();
  enhanceSelects(editor);
- releasePickers=attachPickers(editor,form);
- const savePhotos=kind==='visits'?editPhotos(form,data.photoSet):null;
+ releasePickers=attachPickers(editor,form,data.day);
+ const savePhotos=stage!=='booking'?editPhotos(form,data.photoSet):null;
 }
 function daySchedule(db,state){
  const slots=store.get(selected,state);
@@ -529,14 +585,14 @@ function render(){
  document.title=labels[page]+' · X Termite';
  let view='',action=add[page]?create(page):'';
  if(page==='home'){view=dashboard(db,state);action=create('visits')}
- else if(page==='calendar'){
+ else if(page==='calendar'||(['tasks','visits'].includes(page)&&location.hash.split('/')[1]==='detail')){
    if(selected<month(0)||selected>=month(13))selected=today();
    const record=location.hash.split('/')[2];
    if(record){
      const visit=db.visits.find(v=>v.id===record);
      const customer=visit&&db.customers.find(c=>c.id===visit.customer);
      view=customer?`<div class="customer-profile">${card(person(customer.id,customer.name),`<dl class="facts">${detail(phone,customer.phone,'phone')}${detail(email,customer.email,'mail')}${detail(address,customer.address,'map-pin')}</dl>`)}${serviceCard(db,visit)}</div>`:empty();
-     action=`<a class="btn btn-outline-primary" href="#calendar/${selected}">${icon('arrow-left')} ${labels.calendar}</a>`;
+     action=`<a class="btn btn-outline-primary" href="#${page==='calendar'?'calendar/'+selected:page}">${icon('arrow-left')} ${labels[page]}</a>`;
    }else view=calendar(state,db);
  }else if(page==='settings'){
    view=card(labels.calendar,`<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="visible" ${state.visible?'checked':''}><label for="visible">${tr('Show availability on both homepages','在中英文首页显示预约日历')}</label></div>
@@ -548,12 +604,12 @@ function render(){
      action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
    }else view=table(db);
  }
- const heading=page==='calendar'&&location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
+ const heading=location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  showPhotos();
  enhanceSelects($('#content'));
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
- jq('#filter').on('change.portal',e=>{filter=e.target.value;queueMicrotask(render)});
+ jq('#filter').on('change.portal',e=>{filter=e.target.value;if(page==='tasks'){taskStaff=filter;sessionStorage.setItem('xt.taskStaff',filter)}queueMicrotask(render)});
  jq('#month,#year').on('change.portal',e=>{
    const start=e.target.id==='month'?e.target.value:e.target.value+selected.slice(4,7)+'-01';
    const first=start<month(0)?month(0):start>month(12)?month(12):start;
@@ -567,7 +623,7 @@ function render(){
 $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  const {kind,id,customer,day}=btn.dataset;
- if(kind)openForm(kind,id,customer);
+ if(kind)openForm(kind,id,customer,btn.dataset.stage);
  if(day){selected=day;
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
  if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
@@ -582,16 +638,15 @@ function route(){
  page=Object.hasOwn(labels,name)?name:'home';
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id)))selected=id;
  if(editor.classList.contains('show'))closeForm();
- query='';filter=id==='pending'||page==='customers'?id||'':'';
+ if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);
+ query='';filter=page==='tasks'?taskStaff:id==='pending'||page==='customers'?id||'':'';
  render();window.scrollTo({top:0,behavior:'instant'});
- if(page==='visits'&&id&&read().visits.some(v=>v.id===id)){
-  history.replaceState(null,'','#visits');openForm('visits',id);
- }
+
 }
 window.onhashchange=route;
 window.addEventListener('storage',()=>{if(!editor.classList.contains('show'))render()});
 route();
-function attachPickers(dialog,form){
+function attachPickers(dialog,form,serviceDay){
  const instances=[];
  function position(fp){
    const panel=fp.calendarContainer,rect=fp._input.getBoundingClientRect();
@@ -616,14 +671,7 @@ function attachPickers(dialog,form){
      onReady:(_,__,instance)=>{
        instance.altInput.setAttribute('aria-label',input.parentElement.querySelector('label').textContent.trim());
      },
-     onChange:(_,value)=>{
-       if(input.name==='day'){
-         const due=form.elements.due;
-         if(due.value && due.value<value)due._flatpickr.clear(false);
-         due._flatpickr.set('minDate',value);
-       }
-     },
-     minDate:input.name==='due'?form.elements.day.value:undefined
+     minDate:input.name==='due'?serviceDay:undefined
    });
    instances.push(fp);
    if(input.name==='due'){
