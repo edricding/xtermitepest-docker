@@ -30,8 +30,6 @@ html{--bs-secondary:#f0a23c;--bs-secondary-rgb:240,162,60}
 .metric strong{font-size:29px;display:block;margin-top:5px;line-height:1.15}
 .metric{min-height:116px}
 .card{margin-bottom:22px}
-[data-module]{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-[data-module].btn-soft-success{color:#116347;background:#e7f6ef;border-color:#9cccb9}
 .card-body{min-width:0}
 h2{font-size:17px;margin:0}
 .card-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

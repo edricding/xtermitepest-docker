@@ -373,7 +373,8 @@ function homepageCards(state){
   return `<div class="col-md-6 col-xl-4"><section class="card h-100 mb-0">
   <div class="card-body"><div class="pair mb-3">
   <span class="avatar-md d-inline-flex align-items-center justify-content-center bg-secondary-subtle rounded text-dark fs-22">${icon(symbol)}</span>
-  <button type="button" data-module="${id}" aria-pressed="${on}" aria-label="${title}" class="btn btn-sm ${on?'btn-soft-success':'btn-light'}">${icon(on?'toggle-right':'toggle-left')} ${on?tr('Active','已启用'):tr('Inactive','已停用')}</button></div>
+  <input type="checkbox" id="module-${id}" data-module="${id}" data-switch="bool" aria-label="${title}" ${on?'checked':''}>
+  <label for="module-${id}" data-on-label="${tr('On','开')}" data-off-label="${tr('Off','关')}"></label></div>
   <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p></div></section></div>`;
  }).join('')}</div>`;
 }
@@ -941,13 +942,10 @@ $('#content').onclick=e=>{
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
  if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
 };
-jq('#content').on('click','[data-module]',e=>{
- const button=e.currentTarget,id=button.dataset.module;
- const active=button.getAttribute('aria-pressed')!=='true';
- try{store.setModule(id,active)}
- catch{notify(tr('Could not save the setting.','设置保存失败。'));return}
- render();
- document.querySelector(`[data-module="${id}"]`)?.focus({preventScroll:true});
+jq('#content').on('change','input[data-module]',e=>{
+ const input=e.currentTarget;
+ try{store.setModule(input.dataset.module,input.checked)}
+ catch{input.checked=!input.checked;notify(tr('Could not save the setting.','设置保存失败。'));return}
  notify(tr('Homepage updated','首页已更新'));
 });
 function route(event){
