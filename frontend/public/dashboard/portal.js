@@ -36,7 +36,7 @@ if(originalAdmin){
 }
 const labels={
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
- invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),bank:tr('Payment settings','收款设置'),settings:tr('Homepage','首页设置')
+ invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),bank:tr('Company & payments','公司与收款设置'),settings:tr('Homepage','首页设置')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
 const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单')};
@@ -343,30 +343,47 @@ const invoiceStatus=v=>v.paymentState==='open'&&v.payBy<today()?'overdue':v.paym
 const money=cents=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(cents/100);
 const invoiceLabel=tr('Invoice ID','发票编号'),issuedLabel=tr('Issue date','开票日期'),dueLabel=tr('Due date','付款截止日');
 const register=v=>v.invoiceNo?tr('Edit invoice record','编辑发票记录'):tr('Create invoice','开具发票');
+const originalIssuer={name:'X Termite & Pest Control',abn:'38144022175',phone:'0433458491',email:'xtermiteandpest@gmail.com'};
+const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email};
+function companySettings(db){
+ const company=db.company||originalIssuer;
+ const inputs=Object.entries(companyFields).map(([k,label])=>`<div class="col-sm-6">
+ <label class="form-label" for="company-${k}">${label} <span class="text-danger">*</span></label>
+ <input required class="form-control" type="${k==='email'?'email':k==='phone'?'tel':'text'}" id="company-${k}" name="${k}" value="${esc(company[k])}"></div>`).join('');
+ return card(tr('Invoice issuer','开票公司'),`<form id="company-form" class="row g-3" autocomplete="off" novalidate>
+ <p class="col-12 text-muted mb-0">${tr('New invoices use these details. Existing invoices keep the original issuer.','新发票自动使用以下资料。已开具的发票保留原开票资料。')}</p>
+ ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
+}
 const bankFields={bankName:tr('Account name','银行账户名'),bsb:'BSB',bankNumber:tr('Account number','银行账号')};
 const validBank=b=>!!b?.bankName?.trim()&&/^[0-9]{6}$/.test(b.bsb)&&/^[0-9]{5,12}$/.test(b.bankNumber);
 const paymentNames={cash:'Cash',card:'Card',transfer:'Bank transfer',other:'Other'};
 const billMethod=v=>v.invoicePayment||v.payment||(v.invoiceNo&&validBank(v)?'transfer':'');
-const bankPrompt=tr('Set up the bank account under Admin → Payment settings before issuing this invoice.','请先在管理员菜单的收款设置中配置银行账户，再开具转账发票。');
+const bankPrompt=tr('Set up the bank account under Admin → Company & payments before issuing this invoice.','请先在管理员菜单的公司与收款设置中配置银行账户，再开具转账发票。');
 function bankSettings(db){
  const inputs=Object.entries(bankFields).map(([k,label])=>`<div class="${k==='bankName'?'col-12':'col-sm-6'}">
  <label class="form-label" for="bank-${k}">${label} <span class="text-danger">*</span></label>
  <input type="text" required class="form-control" id="bank-${k}" name="${k}" value="${esc(db.bank?.[k])}" ${k==='bankName'?'':`inputmode="numeric" maxlength="${k==='bsb'?6:12}"`}></div>`).join('');
- return `<div class="row"><div class="col-xl-7 col-lg-9">${card(tr('Bank transfer details','银行转账账户'),`<form id="bank-form" class="row g-3" autocomplete="off" novalidate>
+ return `<div class="row"><div class="col-xl-6">${companySettings(db)}</div><div class="col-xl-6">${card(tr('Bank transfer details','银行转账账户'),`<form id="bank-form" class="row g-3" autocomplete="off" novalidate>
  <p class="col-12 text-muted mb-0">${tr('New bank transfer invoices use this account. Existing invoices keep their original details.','新开具的银行转账发票使用此账户。已开具的发票保留原收款信息。')}</p>
  ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`)}</div></div>`;
 }
-function saveBank(e){
+function saveSettings(e){
  e.preventDefault();
  const form=e.currentTarget;
- const bank=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
+ const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
  const alert=form.querySelector('[role=alert]');
- if(!validBank(bank)){
+ const db=read();
+ if(form.id==='company-form'){
+  values.abn=values.abn.replace(/\s/g,'');
+  if(!values.name||!/^\d{11}$/.test(values.abn)||!/^\+?[0-9 ()-]+$/.test(values.phone)||values.phone.replace(/\D/g,'').length<8||!form.checkValidity()){
+   alert.textContent=tr('Check the company name, 11-digit ABN, phone and email.','请核对公司名称、11 位 ABN、电话和邮箱。');
+   return;
+  }
+  db.company=values;
+ }else if(!validBank(values)){
   alert.textContent=tr('Enter the account name, six-digit BSB and a 5–12 digit account number.','请填写账户名、六位 BSB 和 5 至 12 位银行账号。');
   return;
- }
- const db=read();
- db.bank=bank;
+ }else db.bank=values;
  try{localStorage.setItem(key,JSON.stringify(db))}
  catch{alert.textContent=tr('Unable to save the account.','无法保存收款账户。');return}
  render();notify(tr('Saved locally','已保存到本机'));
@@ -386,10 +403,14 @@ function invoicePage(v){
  const tools=`<div class="tools mb-3"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>${editButton}
  ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div>`;
  if(!ready)return tools+`<p>${tr('Complete the missing invoice details before printing.','请先编辑发票，补齐缺失的开票信息。')}</p>`;
- document.title=v.invoiceNo+' - X Termite';
+ document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
  return tools+invoiceSheet(v);
 }
 function invoiceSheet(v){
+ const issuer=v.issuer||originalIssuer;
+ const companyName=esc(issuer.name),companyEmail=esc(issuer.email);
+ const companyPhone=esc(issuer.phone.replace(/^(0\d{3})(\d{3})(\d{3})$/,'$1 $2 $3'));
+ const abn=esc(issuer.abn.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/,'$1 $2 $3 $4'));
  const date=s=>new Date(s).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
  const line=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`;
  const discount=Math.round(v.discount*100),subtotal=v.cents+discount;
@@ -400,7 +421,7 @@ function invoiceSheet(v){
  <header><div class="bill-brand"><img src="../assets/images/brand/logo-dark.svg" alt="X"><b>TERMITE<small>&amp; PEST CONTROL</small></b></div>
  <div class="bill-title">Invoice <b>${esc(v.invoiceNo)}</b></div></header>
  <section class="bill-meta">
- <div><small>Invoice from</small><b>X Termite &amp; Pest Control</b>ABN 38 144 022 175<br>0433 458 491<br>xtermiteandpest@gmail.com</div>
+ <div><small>Invoice from</small><b>${companyName}</b>ABN ${abn}<br>${companyPhone}<br>${companyEmail}</div>
  <div><small>Bill to</small><b>${esc(v.billTo)}</b>Job location<br>${esc(v.jobLocation)}</div>
  <div class="bill-due"><small>${cancelled?'Cancelled':paid?'Paid in full':'Amount due · AUD'}</small><strong>${balance}</strong></div>
  <div><small>Invoice date</small><b>${date(v.issuedOn)}</b></div>
@@ -418,7 +439,7 @@ function invoiceSheet(v){
  ${line('Amount due',balance)}<p>No GST has been charged.</p></div></section>
  <footer><b>Thank you for your business.</b>
  ${!transfer||cancelled||paid?'':`<div>Please use <b>${esc(v.invoiceNo)}</b> as your bank transfer reference.</div>`}
- <div class="bill-end"><span>X Termite &amp; Pest Control</span><span>0433 458 491</span><span>xtermiteandpest@gmail.com</span></div></footer></article>`;
+ <div class="bill-end"><span>${companyName}</span><span>${companyPhone}</span><span>${companyEmail}</span></div></footer></article>`;
 }
 function invoiceSummary(){
  const stats=[[tr('No. of invoices','发票总数'),'file-invoice'],[tr('Paid','已收款'),'circle-check'],[tr('Outstanding','待收款'),'clock'],[tr('Cancelled','已作废'),'circle-x']];
@@ -685,6 +706,7 @@ function openForm(kind,id,customer,stage='booking'){
    const current=read();
    const record=current.visits.find(row=>row.id===id);
    if(!record||billMethod(data)!==billMethod(record))return error(tr('Reopen the invoice to check the payment method.','付款方式有变化，请重新打开并核对。'));
+   v.issuer=record.invoiceNo?(record.issuer||originalIssuer):(current.company||originalIssuer);
    v.invoicePayment=billMethod(record);
    if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。'));
    if(v.invoicePayment==='transfer'){
@@ -818,7 +840,7 @@ function render(){
  }
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
- if($('#bank-form'))$('#bank-form').onsubmit=saveBank;
+ if($('#bank-form'))$('#bank-form').onsubmit=$('#company-form').onsubmit=saveSettings;
  showPhotos();
  enhanceSelects($('#content'));
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
