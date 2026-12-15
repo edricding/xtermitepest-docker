@@ -156,6 +156,7 @@ function issueCode(db,visit){
  }
  return 'XT'+employee+date+String(last+1).padStart(3,'0');
 }
+const invoiceNumber=visit=>'INV-'+visit.code;
 function upgradeRecords(){
  const db=read();
  assignNumbers(db);
@@ -165,6 +166,10 @@ function upgradeRecords(){
    v.place=db.customers.find(c=>c.id===v.customer)?.address||'';
    v.time='';
    v.result='';
+  }
+  if(/^INV-\d{4,}$/.test(v.invoiceNo)&&!db.visits.some(other=>other.invoiceNo===invoiceNumber(v))){
+   v.legacyInvoiceNo=v.invoiceNo;
+   v.invoiceNo=invoiceNumber(v);
   }
  }
  const next=JSON.stringify(db);
@@ -436,14 +441,14 @@ function paymentPreview(v,db){
  if(!validBank(bank))return heading+`<p class="text-danger mb-0">${bankPrompt}</p>`;
  return heading+`<dl class="facts mt-2 mb-0">${Object.entries(bankFields).map(([k,label])=>detail(label,bank[k])).join('')}</dl>`;
 }
-function invoicePage(v){
+function invoicePage(v,back){
  const editButton=`<button data-id="${v.id}" data-stage="invoice" data-kind="visits" class="btn btn-outline-primary">${icon('pencil')} ${register(v)}</button>`;
  const ready=!!methods[billMethod(v)]&&(billMethod(v)!=='transfer'||validBank(v))&&['billTo','jobLocation','description','qty','unit','discount','received','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
- const tools=`<div class="tools mb-3"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>${editButton}
- ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div>`;
- if(!ready)return tools+`<p>${tr('Complete the missing invoice details before printing.','请先编辑发票，补齐缺失的开票信息。')}</p>`;
+ const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>${editButton}
+ ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}${back}</div>`;
+ if(!ready)return {action:tools,view:`<p>${tr('Complete the missing invoice details before printing.','请先编辑发票，补齐缺失的开票信息。')}</p>`};
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
- return tools+invoiceSheet(v);
+ return {action:tools,view:invoiceSheet(v)};
 }
 function invoiceSheet(v){
  const issuer=v.issuer||originalIssuer;
@@ -495,7 +500,7 @@ function updateTotals(){
 function invoiceRow(db,v,headers){
  const state=invoiceStatus(v);
  const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(v.customer,owner(db,v)),money(v.cents),fmt(v.payBy),badge(state,billingStates[state])];
- const keywords=[v.invoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
+ const keywords=[v.invoiceNo,v.legacyInvoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
  return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}
  <td><div class="row-actions">
@@ -649,8 +654,7 @@ function openForm(kind,id,customer,stage='booking'){
  let body='';
  if(stage==='invoice'){
   if(!canInvoice(data))return;
-  const next=Math.max(0,...db.visits.map(row=>Number(/^INV-(\d{1,9})$/.exec(row.invoiceNo)?.[1]||0)))+1;
-  body=field('invoiceNo',invoiceLabel,'text',true,'INV-'+String(next).padStart(4,'0'))+
+  body=field('invoiceNo',invoiceLabel,'text',true,invoiceNumber(data))+
    field('paymentState',tr('Payment status','付款状态'),invoiceStates,true,'open')+
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
@@ -693,6 +697,7 @@ function openForm(kind,id,customer,stage='booking'){
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
  if(stage==='invoice'){
   const f=form.elements;
+  f.invoiceNo.readOnly=true;
   for(const k of ['qty','unit','discount','received'])Object.assign(f[k],{min:k==='qty'?1:0,max:k==='qty'?9999:99999999,step:k==='qty'?1:0.01});
   function calculate(){
    const total=Math.round(f.unit.value*100)*f.qty.value-Math.round(f.discount.value*100);
@@ -745,6 +750,7 @@ function openForm(kind,id,customer,stage='booking'){
    const current=read();
    const record=current.visits.find(row=>row.id===id);
    if(!record||billMethod(data)!==billMethod(record))return error(tr('Reopen the invoice to check the payment method.','付款方式有变化，请重新打开并核对。'));
+   v.invoiceNo=record.invoiceNo||invoiceNumber(record);
    v.issuer=record.invoiceNo?(record.issuer||originalIssuer):(current.company||originalIssuer);
    v.invoicePayment=billMethod(record);
    if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。'));
@@ -863,8 +869,9 @@ function render(){
    if(record){
      const visit=db.visits.find(v=>v.id===record);
      const customer=visit&&db.customers.find(c=>c.id===visit.customer);
-     view=page==='invoices'&&visit?.invoiceNo?invoicePage(visit):customer?orderDetails(db,visit,customer):empty();
      action=`<a class="btn btn-outline-primary" href="#${page==='calendar'?'calendar/'+selected:page}">${icon('arrow-left')} ${labels[page]}</a>`;
+     if(page==='invoices'&&visit?.invoiceNo)({action,view}=invoicePage(visit,action));
+     else view=customer?orderDetails(db,visit,customer):empty();
    }else view=calendar(state,db);
  }else if(page==='settings'){
    view=settingsView(db,state);

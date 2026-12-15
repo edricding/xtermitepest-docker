@@ -8,6 +8,14 @@ html{--bs-secondary:#f0a23c;--bs-secondary-rgb:240,162,60}
 .topbar-menu,.heading,.pair{justify-content:space-between}
 .tools,.heading{flex-wrap:wrap}
 .heading{margin:24px 0}
+.heading .invoice-actions{margin-left:auto;justify-content:flex-end;gap:12px}
+.invoice-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+@media(max-width:680px){
+ .heading .invoice-actions{display:grid;width:100%;grid-template-columns:1fr 1fr;gap:10px}
+ .invoice-actions .btn{padding:7px 4px;white-space:normal;font-size:12px;overflow-wrap:anywhere}
+ .invoice-actions a:last-child{grid-area:1/2}
+ .bill .bill-title b{letter-spacing:0;font-size:11px}
+}
 .heading h1{margin:0;font-size:20px;text-transform:uppercase}
 #content{width:100%;padding-bottom:36px}
 .btn-secondary,.btn-secondary:focus{background:#f0a23c;border-color:#f0a23c;color:#18202e}
