@@ -797,12 +797,12 @@ function invoiceItems(v){
 const itemAmount=item=>Math.round(item.unit*100)*item.qty;
 const itemSubtotal=items=>items.reduce((sum,item)=>sum+itemAmount(item),0);
 const itemLabels=[tr('Description','收费项目'),tr('Qty','数量'),tr('Unit price (AUD)','单价（澳元）')];
-function itemRow(item={}){
+function itemRow(item={},lockStock=false){
  return `<tr data-item data-stock-id="${esc(item.stockId||'')}">
   <th scope="row" class="text-muted fw-normal text-center" data-line></th>
-  <td><textarea ${item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
+  <td><textarea ${lockStock&&item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
   <td><label><span>${itemLabels[1]} *</span><input class="form-control" aria-label="${itemLabels[1]}" type="number" min="1" max="9999" step="1" required value="${esc(item.qty??1)}"></label></td>
-  <td><label><span>${itemLabels[2]} *</span><input ${item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
+  <td><label><span>${itemLabels[2]} *</span><input ${lockStock&&item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
   <td class="text-end fw-semibold"><output></output></td>
   <td><button type="button" class="border-0 bg-transparent text-muted fs-20 p-0" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></td>
  </tr>`;
@@ -813,12 +813,12 @@ function readItems(form){
   const item={description:row.querySelector('textarea').value.trim(),qty:qty.value,unit:unit.value};
   if(row.dataset.stockId)item.stockId=row.dataset.stockId;
   row.querySelector('[data-line]').textContent=String(i+1).padStart(2,'0');
-  row.querySelector('[data-remove]').hidden=rows.length===1&&!item.stockId;
+  row.querySelector('[data-remove]').hidden=!!form.elements.quote&&rows.length===1&&!item.stockId;
   row.querySelector('output').textContent=money(itemAmount(item));
   return item;
  });
 }
-function itemEditor(db,items){
+function itemEditor(db,items,lockStock=false){
  const stock=db.inventory.filter(x=>!x.archived&&x.type==='consumable');
  const picker=options({'':'',...Object.fromEntries(stock.map(x=>[x.id,`${x.name} · ${x.qty} ${x.unit} · ${money(x.price)}`]))},'');
  return    `<div class="col-12">
@@ -828,7 +828,7 @@ function itemEditor(db,items){
     <thead class="bg-light"><tr><th scope="col" class="text-center">#</th>
     ${itemLabels.map(label=>`<th scope="col">${label} <span class="text-danger">*</span></th>`).join('')}
     <th scope="col" class="text-end">${tr('Amount','金额')}</th><th scope="col" aria-label="${tr('Actions','操作')}"></th></tr></thead>
-   <tbody id="invoice-items">${items.map(itemRow).join('')}</tbody></table>
+   <tbody id="invoice-items">${items.map(item=>itemRow(item,lockStock)).join('')}</tbody></table>
    <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`;
 }
 function openForm(kind,id,customer,stage='booking'){
@@ -846,15 +846,16 @@ function openForm(kind,id,customer,stage='booking'){
  let body='';
  if(stage==='invoice'){
   if(!canInvoice(data))return;
+  const report=!data.invoiceNo&&data.inspectionReport?.approval?data.inspectionReport:null;
   body=field('invoiceNo',invoiceLabel,'text',true,invoiceNumber(data))+
    field('paymentState',tr('Payment status','付款状态'),invoiceStates,true,'open')+
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
-   field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
-   field('jobLocation',tr('Job location','上门地址'),'text',true,data.place||'')+
-   itemEditor(db,data.invoiceItems?.length?data.invoiceItems:data.quoteItems?.length?data.quoteItems:[{
+   field('billTo',tr('Bill to','付款方'),'text',true,report?.customer||db.customers.find(c=>c.id===data.customer)?.name||'')+
+   field('jobLocation',tr('Job location','上门地址'),'text',true,report?.place||data.place||'')+
+   itemEditor(db,report?.items|| (data.invoiceItems?.length?data.invoiceItems:data.quoteItems?.length?data.quoteItems:[{
     description:data.description??data.pest??data.issue,qty:data.qty??1,
     unit:data.unit??(data.cents!=null?data.cents/100:data.quote)
-   }])+
+   }]))+
    field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
    field('reason',tr('Discount reason','折扣原因'),'text',false)+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
@@ -864,7 +865,7 @@ function openForm(kind,id,customer,stage='booking'){
   if(approved(data))return;
   body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
-   itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}])+
+   itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}],true)+
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
    field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),...methods})+photoFields('before');
  }else if(stage==='summary'){
@@ -898,7 +899,7 @@ function openForm(kind,id,customer,stage='booking'){
   const f=form.elements;
   const quoting=stage==='inspection';
   const list=form.querySelector('#invoice-items');
-  const placeholder=!data.invoiceNo&&!data.quoteItems?.length?list.firstElementChild:null;
+  const placeholder=quoting&&!data.invoiceNo&&!data.quoteItems?.length?list.firstElementChild:null;
   list.addEventListener('input',e=>e.target.closest('[data-item]').dataset.edited='yes');
   if(!quoting){
    f.invoiceNo.readOnly=true;
@@ -912,7 +913,7 @@ function openForm(kind,id,customer,stage='booking'){
    if(match)match.querySelector('input').stepUp();
    else{
     if(placeholder&&list.childElementCount===1&&list.firstElementChild===placeholder&&!placeholder.dataset.edited)list.replaceChildren();
-    list.insertAdjacentHTML('beforeend',itemRow({stockId:x.id,description:x.name,unit:(x.price/100).toFixed(2)}));
+    list.insertAdjacentHTML('beforeend',itemRow({stockId:x.id,description:x.name,unit:(x.price/100).toFixed(2)},quoting));
    }
    calculate();
   });

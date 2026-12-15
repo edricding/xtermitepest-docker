@@ -32,14 +32,17 @@ function inspectionView(v){
  <article class="inspection-paper">
  <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">
  <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div></header>
- <h1>${inspectionTitle()}</h1>
- <div class="text-muted d-flex flex-wrap column-gap-3"><span>${esc(r.code)}</span><span>${stamp(r.created)}</span></div>
- <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}</section>
- <section>${info(pestLabel,r.pest)}${info(tr('Inspection findings','初检结果'),r.diagnosis)}${info(tr('Proposed treatment','建议处理方案'),r.work)}
+ <div class="report-heading"><div><h1>${inspectionTitle()}</h1>
+ <strong>${esc(r.code)}</strong>
+ <time datetime="${esc(r.created)}">${stamp(r.created)}</time></div>
+ <div class="report-value"><small>${tr('Quoted total · AUD','报价合计 · 澳元')}</small><b>${money(itemSubtotal(r.items))}</b></div></div>
+ <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}${info(pestLabel,r.pest)}${info(tr('Payment method','付款方式'),methods[r.payment])}</section>
+ <section class="findings"><h2>${tr('Inspection findings','初检结果')}</h2><p>${esc(r.diagnosis)}</p>
+ <h2>${tr('Proposed treatment','建议处理方案')}</h2><p>${esc(r.work)}</p>
  <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>
  <section><h2>${tr('Quote','报价')}</h2>
  <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
- <div class="quote-total"><span>${methods[r.payment]}</span><strong>AUD ${money(itemSubtotal(r.items))}</strong></div></section>
+ <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items))}</strong></div></section>
  <section><h2>${tr('Customer approval','客户确认')}</h2>
  <p>${esc(a?.consent||consentText(r))}</p>
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
