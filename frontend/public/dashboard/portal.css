@@ -128,7 +128,18 @@ html{--bs-topbar-height:66px}
 :is(#content,#editor,#bar) .btn:focus-visible{outline:3px solid #a35e00;outline-offset:4px}
 #shade{background:#11182773}
 #editor .modal-dialog:not(.modal-lg){--bs-modal-width:620px}
-#editor .modal-content{width:100%}
+#editor .modal-dialog-scrollable{height:calc(100dvh - 2 * var(--bs-modal-margin))}
+#editor .modal-content{width:100%;min-height:0}
+#editor .modal-body{
+ min-height:0;overflow-y:auto;overscroll-behavior-y:contain;
+ scrollbar-gutter:stable;scrollbar-color:#8592a4 #f2f5f8;scroll-padding-block:16px
+}
+#editor .modal-body:focus-visible{outline:2px solid #d58922;outline-offset:-2px}
+#editor .modal-header,#editor .modal-footer{flex-shrink:0}
+@media(max-height:520px){
+ #editor .modal-dialog{margin-block:6px;height:calc(100dvh - 12px)}
+ #editor .modal-header,#editor .modal-footer{padding:6px 16px}
+}
 #editor .modal-body .col-12:has(.clear-date){position:relative}
 #editor .flatpickr-calendar{z-index:1080}
 #editor .modal-body .form-control,.form-label + select + .select2-container{margin-top:6px}

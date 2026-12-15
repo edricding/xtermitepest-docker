@@ -647,8 +647,8 @@ function openForm(kind,id,customer,stage='booking'){
   field('pest',pestLabel,'text',true,data.issue||'')+field('issue',tr('Booking notes','预约备注'),'area',false);
  }
  const stageTitle=stage==='invoice'?register(data):stage==='inspection'?inspection:stage==='summary'?summary:'';
-  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${stageTitle|| (id?edit+' · '+labels[kind]:add[kind])}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
- <div class="modal-body"><div class="row g-3">${body}</div><div class="invalid-feedback" role="alert"></div></div>
+  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${stageTitle|| (id?edit+' · '+labels[kind]:add[kind])}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
+ <div class="modal-body" tabindex="0" role="region" aria-labelledby="editor-title"><div class="row g-3">${body}</div><div class="invalid-feedback" role="alert"></div></div>
  <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
  const form=editor.querySelector('form');
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
@@ -936,7 +936,16 @@ function attachPickers(dialog,form,serviceDay){
    }
  }
  const align=()=>instances.forEach(fp=>{if(fp.isOpen)position(fp)});
- dialog.addEventListener('scroll',align);
+ const body=form.querySelector('.modal-body');
+ // Select2 locks its scroll parents while open. Dismiss it before scrolling the form.
+ function dismissMenu(e){
+   if(e.target.closest('.select2-dropdown,.flatpickr-calendar'))return;
+   jq(form).find('.select2-container--open').prev('select').select2('close');
+   instances.forEach(fp=>{if(fp.isOpen)fp.close()});
+ }
+ body.addEventListener('wheel',dismissMenu,{passive:true});
+ body.addEventListener('touchmove',dismissMenu,{passive:true});
+ body.addEventListener('scroll',align);
  window.addEventListener('resize',align);
  dialog.addEventListener('keydown',escape,true);
  function escape(e){
@@ -945,7 +954,9 @@ function attachPickers(dialog,form,serviceDay){
    if(active){e.preventDefault();e.stopPropagation();active.close()}
  }
  return ()=>{
-   dialog.removeEventListener('scroll',align);
+   body.removeEventListener('wheel',dismissMenu);
+   body.removeEventListener('touchmove',dismissMenu);
+   body.removeEventListener('scroll',align);
    window.removeEventListener('resize',align);
    dialog.removeEventListener('keydown',escape,true);
    instances.forEach(fp=>fp.destroy());
