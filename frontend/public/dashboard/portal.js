@@ -36,7 +36,7 @@ if(originalAdmin){
 }
 const labels={
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
- invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),bank:tr('Company & payments','公司与收款设置'),settings:tr('Homepage','首页设置')
+ invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
 const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单')};
@@ -103,7 +103,7 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
- <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${link('settings','settings')}${link('bank','building-bank')}
+ <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${link('settings','settings')}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=resetMenu;
 }
@@ -135,7 +135,7 @@ function dashboard(db,state){
  <div class="row"><div class="col-xl-7">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
  ${card(tr('Recent services','最近服务'),recent(db).slice(0,5).map(v=>row(v,false)).join('')||empty(),go('visits',tr('View all','查看全部')))}</div>
  <div class="col-xl-5">${card(tr('Follow-ups','待跟进'),todo.slice(0,5).map(v=>row(v,true)).join('')||empty(),go('visits/pending',tr('View all','查看全部')))}
- ${card(labels.settings,`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
+ ${card(settingsPages.home[0],`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
 }
 const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
 const activeLabels={yes:tr('Active','正常'),no:tr('Disabled','已停用')};
@@ -345,6 +345,38 @@ const invoiceLabel=tr('Invoice ID','发票编号'),issuedLabel=tr('Issue date','
 const register=v=>v.invoiceNo?tr('Edit invoice record','编辑发票记录'):tr('Create invoice','开具发票');
 const originalIssuer={name:'X Termite & Pest Control',abn:'38144022175',phone:'0433458491',email:'xtermiteandpest@gmail.com'};
 const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email};
+const settingsPages={
+ home:[tr('Homepage','首页设置'),'home'],
+ company:[tr('Company & invoicing','公司与开票'),'building'],
+ bank:[tr('Bank payments','银行支付'),'building-bank']
+};
+const modules=[
+ ['top','layout-dashboard',tr('Hero','首页首屏'),tr('Main headline and quote buttons.','主标题、电话和报价按钮。')],
+ ['services','bug',tr('Our services','服务项目'),tr('Termite inspections and pest treatments.','白蚁检查和虫害处理项目。')],
+ ['availability','calendar-event',labels.calendar,tr('Show appointment times. Hiding this keeps all bookings.','展示上午和下午的档期。隐藏后仍保留所有预约。')],
+ ['why-us','shield-check',tr('Why choose X Termite?','选择我们的理由'),tr('Licensing, reports, pricing and languages.','执照、检查报告、报价和语言服务。')],
+ ['agents','building-store',tr('Who we help','中介与商家'),tr('Real estate and commercial services.','房产中介、物业和商业除虫服务。')],
+ ['contact','phone',tr('Contact us','联系我们'),tr('Phone, email and WeChat QR code.','电话、邮箱及微信二维码。')]
+];
+function homepageCards(state){
+ return `<div class="pair mb-3 flex-wrap"><span class="text-muted">${tr('Changes apply to both language versions.','更改会同步到中英文首页。')}</span>
+ <a class="btn btn-outline-primary" href="${site}" target="_blank" rel="noopener">${icon('external-link')} ${tr('View homepage','查看首页')}</a></div>
+ <div class="row g-3">${modules.map(([id,symbol,title,description])=>{
+  const on=id==='availability'?state.visible:state.modules[id]!==false;
+  return `<div class="col-md-6 col-xl-4"><section class="card h-100 mb-0">
+  <div class="card-body"><div class="pair mb-3">
+  <span class="avatar-md d-inline-flex align-items-center justify-content-center bg-secondary-subtle rounded text-dark fs-22">${icon(symbol)}</span>
+  <button type="button" data-module="${id}" aria-pressed="${on}" aria-label="${title}" class="btn btn-sm ${on?'btn-soft-success':'btn-light'}">${icon(on?'toggle-right':'toggle-left')} ${on?tr('Active','已启用'):tr('Inactive','已停用')}</button></div>
+  <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p></div></section></div>`;
+ }).join('')}</div>`;
+}
+function settingsView(db,state){
+ const key=location.hash.split('/')[1];
+ const tab=Object.hasOwn(settingsPages,key)?key:'home';
+ const tabs=Object.entries(settingsPages).map(([id,[label,symbol]])=>`<a class="btn ${tab===id?'btn-secondary':'btn-outline-primary'}" href="#settings/${id}" ${tab===id?'aria-current="page"':''}>${icon(symbol)} ${label}</a>`).join('');
+ const body=tab==='home'?homepageCards(state):`<div class="row"><div class="col-xl-8 col-xxl-7">${tab==='bank'?bankSettings(db):companySettings(db)}</div></div>`;
+ return `<nav class="tools settings-nav mb-4" aria-label="${labels.settings}">${tabs}</nav>${body}`;
+}
 function companySettings(db){
  const company=db.company||originalIssuer;
  const inputs=Object.entries(companyFields).map(([k,label])=>`<div class="col-sm-6">
@@ -352,20 +384,24 @@ function companySettings(db){
  <input required class="form-control" type="${k==='email'?'email':k==='phone'?'tel':'text'}" id="company-${k}" name="${k}" value="${esc(company[k])}"></div>`).join('');
  return card(tr('Invoice issuer','开票公司'),`<form id="company-form" class="row g-3" autocomplete="off" novalidate>
  <p class="col-12 text-muted mb-0">${tr('New invoices use these details. Existing invoices keep the original issuer.','新发票自动使用以下资料。已开具的发票保留原开票资料。')}</p>
- ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
+ ${inputs}
+ <div class="col-12"><h2 class="border-top pt-3">${tr('Invoice defaults','开票默认值')}</h2></div>
+ <div class="col-sm-6"><label for="payment-days" class="form-label">${tr('Payment terms (days)','付款期限（天）')}</label>
+ <input class="form-control" id="payment-days" name="terms" type="number" required min="0" step="1" max="365" value="${db.invoiceTerms??7}"></div>
+ <div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
 }
 const bankFields={bankName:tr('Account name','银行账户名'),bsb:'BSB',bankNumber:tr('Account number','银行账号')};
 const validBank=b=>!!b?.bankName?.trim()&&/^[0-9]{6}$/.test(b.bsb)&&/^[0-9]{5,12}$/.test(b.bankNumber);
 const paymentNames={cash:'Cash',card:'Card',transfer:'Bank transfer',other:'Other'};
 const billMethod=v=>v.invoicePayment||v.payment||(v.invoiceNo&&validBank(v)?'transfer':'');
-const bankPrompt=tr('Set up the bank account under Admin → Company & payments before issuing this invoice.','请先在管理员菜单的公司与收款设置中配置银行账户，再开具转账发票。');
+const bankPrompt=tr('Set up the bank account under Settings → Bank payments before issuing this invoice.','请先在设置中的银行支付中配置银行账户，再开具转账发票。');
 function bankSettings(db){
  const inputs=Object.entries(bankFields).map(([k,label])=>`<div class="${k==='bankName'?'col-12':'col-sm-6'}">
  <label class="form-label" for="bank-${k}">${label} <span class="text-danger">*</span></label>
  <input type="text" required class="form-control" id="bank-${k}" name="${k}" value="${esc(db.bank?.[k])}" ${k==='bankName'?'':`inputmode="numeric" maxlength="${k==='bsb'?6:12}"`}></div>`).join('');
- return `<div class="row"><div class="col-xl-6">${companySettings(db)}</div><div class="col-xl-6">${card(tr('Bank transfer details','银行转账账户'),`<form id="bank-form" class="row g-3" autocomplete="off" novalidate>
+ return card(tr('Bank transfer details','银行转账账户'),`<form id="bank-form" class="row g-3" autocomplete="off" novalidate>
  <p class="col-12 text-muted mb-0">${tr('New bank transfer invoices use this account. Existing invoices keep their original details.','新开具的银行转账发票使用此账户。已开具的发票保留原收款信息。')}</p>
- ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`)}</div></div>`;
+ ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
 }
 function saveSettings(e){
  e.preventDefault();
@@ -374,11 +410,14 @@ function saveSettings(e){
  const alert=form.querySelector('[role=alert]');
  const db=read();
  if(form.id==='company-form'){
+  if(!form.elements.terms.validity.valid){alert.textContent=tr('Enter 0 to 365 whole days.','请输入 0 到 365 之间的整数天数。');return}
   values.abn=values.abn.replace(/\s/g,'');
   if(!values.name||!/^\d{11}$/.test(values.abn)||!/^\+?[0-9 ()-]+$/.test(values.phone)||values.phone.replace(/\D/g,'').length<8||!form.checkValidity()){
    alert.textContent=tr('Check the company name, 11-digit ABN, phone and email.','请核对公司名称、11 位 ABN、电话和邮箱。');
    return;
   }
+  db.invoiceTerms=Number(values.terms);
+  delete values.terms;
   db.company=values;
  }else if(!validBank(values)){
   alert.textContent=tr('Enter the account name, six-digit BSB and a 5–12 digit account number.','请填写账户名、六位 BSB 和 5 至 12 位银行账号。');
@@ -613,7 +652,7 @@ function openForm(kind,id,customer,stage='booking'){
   const next=Math.max(0,...db.visits.map(row=>Number(/^INV-(\d{1,9})$/.exec(row.invoiceNo)?.[1]||0)))+1;
   body=field('invoiceNo',invoiceLabel,'text',true,'INV-'+String(next).padStart(4,'0'))+
    field('paymentState',tr('Payment status','付款状态'),invoiceStates,true,'open')+
-   field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),7))+
+   field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,data.place||'')+
    field('description',tr('Description','收费项目'),'area',true,data.pest||data.issue||'')+
@@ -805,7 +844,7 @@ function calendar(state,db){
  <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===month(12)?'disabled':''}>${icon('chevron-right')}</button></div>`;
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
  <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state))}
- ${card(labels.settings,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',labels.settings)}`,status(state.visible))}</div></div>`;
+ ${card(settingsPages.home[0],`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home[0])}`,status(state.visible))}</div></div>`;
 }
 function render(){
  rangePicker?.destroy();
@@ -827,10 +866,8 @@ function render(){
      view=page==='invoices'&&visit?.invoiceNo?invoicePage(visit):customer?orderDetails(db,visit,customer):empty();
      action=`<a class="btn btn-outline-primary" href="#${page==='calendar'?'calendar/'+selected:page}">${icon('arrow-left')} ${labels[page]}</a>`;
    }else view=calendar(state,db);
- }else if(page==='bank'){view=bankSettings(db)
  }else if(page==='settings'){
-   view=card(labels.calendar,`<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="visible" ${state.visible?'checked':''}><label for="visible">${tr('Show availability on both homepages','在中英文首页显示预约日历')}</label></div>
-   <p class="mt-3">${tr('Hiding the calendar keeps all saved time slots.','隐藏日历不会删除排期，仍可在后台查看。')}</p>${go('calendar',labels.calendar)}`,status(state.visible));
+   view=settingsView(db,state);
  }else{
    if(page==='customers'&&filter){
      const c=db.customers.find(x=>x.id===filter);
@@ -840,7 +877,7 @@ function render(){
  }
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):labels[page];
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
- if($('#bank-form'))$('#bank-form').onsubmit=$('#company-form').onsubmit=saveSettings;
+ for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
  showPhotos();
  enhanceSelects($('#content'));
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
@@ -877,12 +914,17 @@ $('#content').onclick=e=>{
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
  if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
 };
-jq('#content').on('change','#visible',e=>{
- store.save({visible:e.target.checked});
+jq('#content').on('click','[data-module]',e=>{
+ const button=e.currentTarget,id=button.dataset.module;
+ const active=button.getAttribute('aria-pressed')!=='true';
+ try{store.setModule(id,active)}
+ catch{notify(tr('Could not save the setting.','设置保存失败。'));return}
  render();
- notify(tr('Saved locally','已保存到本机'));
+ document.querySelector(`[data-module="${id}"]`)?.focus({preventScroll:true});
+ notify(tr('Homepage updated','首页已更新'));
 });
 function route(event){
+ if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
  const [name,id]=location.hash.slice(1).split('/');
  const leavingPending=event?.oldURL&&new URL(event.oldURL).hash==='#visits/pending'&&!id;
  const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
@@ -896,7 +938,7 @@ function route(event){
 
 }
 window.onhashchange=route;
-window.addEventListener('storage',()=>{if(!editor.classList.contains('show'))render()});
+window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
 route();
 function attachPickers(dialog,form,serviceDay){
  const instances=[];
@@ -922,6 +964,11 @@ function attachPickers(dialog,form,serviceDay){
      altFormat:onlyTime?'H:i':tr('d M, Y','Y年m月d日')+(time?' H:i':''),
      onReady:(_,__,instance)=>{
        instance.altInput.setAttribute('aria-label',input.parentElement.querySelector('label').textContent.trim());
+     },
+     onChange:(_,day)=>{
+       if(input.name==='issuedOn'&&day&&form.elements.payBy){
+        form.elements.payBy._flatpickr.setDate(plus(day,read().invoiceTerms??7),false);
+       }
      },
      minDate:input.name==='due'?serviceDay:undefined
    });

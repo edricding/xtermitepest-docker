@@ -7,7 +7,8 @@ window.availabilityStore = {
     return time<'12:00'?'am':'pm';
   },
   read() {
-    const visible=JSON.parse(localStorage.getItem(this.key))?.visible!==false;
+    const config=JSON.parse(localStorage.getItem(this.key))||{};
+    const visible=config.visible!==false;
     const visits=JSON.parse(localStorage.getItem(this.officeKey))?.visits||[];
     const days={};
     for(const {day,time} of visits){
@@ -19,8 +20,13 @@ window.availabilityStore = {
         if(slots.pm)slots.pm=null;
       }else slots[slot]=false;
     }
-    return {visible,days};
+    return {visible,days,modules:config.modules||{}};
   },
-  save({visible}){localStorage.setItem(this.key,JSON.stringify({visible}))},
+  setModule(id,active){
+    const config=JSON.parse(localStorage.getItem(this.key))||{};
+    if(id==='availability')config.visible=active;
+    else config.modules={...config.modules,[id]:active};
+    localStorage.setItem(this.key,JSON.stringify(config));
+  },
   get(day,state){return state.days[day]||{am:true,pm:true}}
 };

@@ -6,8 +6,8 @@
 
 | 浏览器位置 | 内容 | 处理方式 |
 |---|---|---|
-| localStorage / xt.office.v1 | company 公司资料、bank 收款设置及 accounts、customers、visits 三个数组，发票和报告字段在 visits 内 | 按浏览器配置、协议、域名和端口分别盘点 |
-| localStorage / xt.availability.v1 | visible，缺省为 true | 保存为 site_settings.show_availability，旧手动档期不导入 |
+| localStorage / xt.office.v1 | invoiceTerms 默认付款天数（默认 7，范围 0 至 365）、company 公司资料、bank 收款设置及 accounts、customers、visits 三个数组，发票和报告字段在 visits 内 | 按浏览器配置、协议、域名和端口分别盘点 |
+| localStorage / xt.availability.v1 | visible 控制日历，modules 保存 top、services、why-us、agents、contact 各自的布尔值，默认全部显示 | 保存为 site_settings.show_availability 和 homepage_modules(module_key, enabled)，旧手动档期不导入 |
 | IndexedDB / xt.servicePhotos / sets | 键为 visits.photoSet，值含 before 和 after 两个文件数组 | 导出原文件、顺序和清单，单独校验 |
 | sessionStorage / xt.taskStaff | 技术人员筛选值 | 界面偏好，不是身份凭据 |
 | 页面参数及运行状态 | lang、搜索、日期、状态、所选日期、菜单 | 无需迁移。首页统计、委派任务、待跟进和档期均实时查询 |
