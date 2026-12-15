@@ -46,12 +46,12 @@ erDiagram
 | services | stage、done | booked 待初检，inspected 待验收，closed 已完结，followup 待跟进，revisit 再次上门。done 为历史兼容字段，不能仅凭 no 判断待跟进。旧数据无 stage 时 yes 对应 closed，no 对应 followup，保留原值供复核 |
 | inspections | diagnosis、work、quote、payment | 初检报告、处理方案、报价、拟收款方式 cash/card/transfer/other。报价转澳分。拟收款方式不能作为收款凭证 |
 | reviews | result、stage | 验收报告与结果。表单 resolution 写入 stage，无独立 resolution 列。初检后才能验收 |
-| followups | plan、due | followup 或 revisit 时二者必填，due 不早于 day。结案时当前页面清空二者。将来保留历史，并以可空 next_service_id 指向另建的复访单 |
+| followups | plan | followup 或 revisit 时必填后续安排。旧 due 仅供归档，不参与排期和校验。下次上门时间取关联后单的 day、time。 |
 | service_photos | photoSet → sets.before、sets.after | 每个阶段至少一张。每张存 service_id、阶段、顺序、私有对象键、原名、MIME、大小、校验值。JPEG、PNG、WebP、AVIF，当前单张上限 20 MB。文件访问需鉴权 |
 
 - code 唯一且创建后不随改期或改派改变。XT + 初始员工号三位 + 服务日 YYYYMMDD + 全公司当日三位流水。旧单可能为 000。服务端用日期计数器和事务分配，明确超过 999 的规则后再扩位。
-- day 和 time 是 Australia/Adelaide 本地日期与时间，保存时考虑夏令时。12:00 前占上午，12:00 起占下午。同一时段允许多单，任一单占用即不可约。时间缺失时未占用的半天为待确认。改期重算新旧两天。跟进日期不自动占用时段。
-- 官网仅当月和下月，后台可前看 12 个月，首页隐藏不删除数据。对外接口只返回日期和半天状态。建议索引 (day,time)、(staff,day)、(customer,day)、(stage,due)，跨表时将跟进索引放在 followups。
+- day 和 time 是 Australia/Adelaide 本地日期与时间，保存时考虑夏令时。12:00 前占上午，12:00 起占下午。同一时段允许多单，任一单占用即不可约。时间缺失时未占用的半天为待确认。改期重算新旧两天。验收不占用新时段，后续订单预约后才占用。
+- 官网仅当月和下月，后台可前看 12 个月，首页隐藏不删除数据。对外接口只返回日期和半天状态。建议索引 (day,time)、(staff,day)、(customer,day)、(stage,day)，跨表时将跟进索引放在 followups。
 
 ### 发票与收款
 

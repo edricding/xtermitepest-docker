@@ -118,7 +118,6 @@ html{--bs-topbar-height:66px}
 #editor .flatpickr-calendar:before,#editor .flatpickr-calendar:after{display:none}
 #editor .flatpickr-input + input{cursor:pointer;background:white}
 #editor [name=due] + input{padding-right:40px}
-#editor .clear-date{position:absolute;right:12px;bottom:1px;padding:0 10px;color:inherit}
 
 .row-actions{display:inline-flex;gap:4px;vertical-align:middle}
 .row-actions button{display:grid;place-items:center;min-width:32px;min-height:32px;color:inherit}
@@ -148,7 +147,6 @@ html{--bs-topbar-height:66px}
  #editor .modal-dialog{margin-block:6px;height:calc(100dvh - 12px)}
  #editor .modal-header,#editor .modal-footer{padding:6px 16px}
 }
-#editor .modal-body .col-12:has(.clear-date){position:relative}
 #editor .flatpickr-calendar{z-index:1080}
 #editor .modal-body .form-control,.form-label + select + .select2-container{margin-top:6px}
 .select2-container .select2-selection--single{height:42px;display:flex;align-items:center}

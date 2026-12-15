@@ -23,8 +23,8 @@ const defaults={
  {id:'staff',name:'Sam Lee',email:'sam@example.com',role:'staff',active:'yes'}],
  customers:[{id:'one',name:'Jamie Taylor',phone:'0400 000 001',email:'jamie@example.com',address:'Norwood, SA',notes:''},
  {id:'two',name:'Morgan Wu',phone:'0400 000 002',email:'morgan@example.com',address:'Glenelg, SA',notes:''}],
- visits:[{id:'a',customer:'one',day:plus(today(),-2),staff:'staff',issue:tr('Ants in the kitchen','厨房有蚂蚁'),work:tr('Checked entry points and placed bait.','检查入侵路径并放置诱饵。'),plan:tr('Check activity by phone','电话回访蚁情'),due:plus(today(),2),done:'no'},
- {id:'b',customer:'two',day:plus(today(),-6),staff:'admin',issue:tr('Annual termite inspection','年度白蚁检查'),work:tr('Inspected accessible timber and sent the report.','检查可见木结构并发送报告。'),plan:'',due:'',done:'yes'}]
+ visits:[{id:'a',customer:'one',day:plus(today(),-2),staff:'staff',issue:tr('Ants in the kitchen','厨房有蚂蚁'),work:tr('Checked entry points and placed bait.','检查入侵路径并放置诱饵。'),plan:tr('Check activity by phone','电话回访蚁情'),done:'no'},
+ {id:'b',customer:'two',day:plus(today(),-6),staff:'admin',issue:tr('Annual termite inspection','年度白蚁检查'),work:tr('Inspected accessible timber and sent the report.','检查可见木结构并发送报告。'),plan:'',done:'yes'}]
 };
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(defaults));
 const read=()=>JSON.parse(localStorage.getItem(key));
@@ -96,7 +96,7 @@ function quickbar(db,user){
  const links=[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
- ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/'+v.id,esc(owner(db,v))+' · '+(v.due?fmt(v.due):'—'),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
+ ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/detail/'+v.id,esc(owner(db,v))+' · '+esc(v.code),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item(site,tr('Website','官网'),'external-link'))}
  <div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#settings" aria-label="${labels.settings}" title="${labels.settings}">${icon('settings')}</a></div>
  ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
@@ -128,7 +128,7 @@ const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
 function pending(db){
  const scheduled=new Set(db.visits.map(v=>v.parentVisitId));
  return db.visits.filter(v=>['followup','revisit'].includes(stageOf(v))&&!scheduled.has(v.id))
-  .sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
+  .sort((a,b)=>a.day.localeCompare(b.day));
 }
 const recent=db=>[...db.visits].sort((a,b)=>b.day.localeCompare(a.day)||(b.time||"").localeCompare(a.time||""));
 const empty=()=>`<div class="text-muted py-3">${tr('No records found','暂无记录')}</div>`;
@@ -157,17 +157,17 @@ function statusDot(stage,labels=stages){
 }
 function serviceTable(db,list,follow){
  const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
- const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,follow?due:dateLabel];
+ const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,dateLabel];
  if(!follow)headers.push(tr('Status','状态'));
  const actions=tr('Actions','操作');
  headers.push(actions);
  const rows=list.slice(0,5).map(v=>{
-  const day=follow?v.due:v.day;
+  const day=v.day;
   const description=follow?v.plan||v.pest||v.issue:v.pest||v.issue;
   return `<tr>
    <td class="text-wrap" data-label="${client}">${person(db.customers.find(c=>c.id===v.customer))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
-   <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
+   <td data-label="${headers[2]}" class="text-wrap">${day?fmt(day):'—'}</td>
    ${follow?'':tableStatus(stageOf(v))}
    <td class="text-start justify-content-start">
     <div class="row-actions text-muted">
@@ -186,7 +186,7 @@ function serviceTable(db,list,follow){
    </table>
   </div></div></section>`;
 }
-const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
+const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
 const hasAdmin=accounts=>accounts.some(a=>a.active==='yes'&&a.role==='admin');
 const keepAdmin=tr('Keep at least one active administrator.','请至少保留一个启用中的管理员账号。');
 function boolSwitch(type,id,label,on){
@@ -425,7 +425,7 @@ function orderDetails(db,v,c){
  <div class="col-xl-4 col-lg-6">${card(tr('Appointment','预约信息'),facts(detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock'),detail(address,v.place,'map-pin'),detail(technician,tech?.name,'user')))}</div>
  <div class="col-xl-4">${card(person(c),facts(detail(phone,c.phone,'phone'),detail(email,c.email,'mail'),detail(address,c.address,'map-pin')),`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`)}</div>
  </div><div class="row">
- <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
+ <div class="col-xl-8">${card(tr('Service report','服务报告'),facts(detail(pestLabel,v.pest||v.issue),v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):'',detail(inspection,v.diagnosis),detail(tr('Proposed treatment','初步处理方案'),v.work),detail(tr('Treatment results','结果报告'),v.result),detail(tr('Follow-up','后续跟进'),v.plan))+`<div class="photos border-top mt-3 pt-3">${photoCards(v.photoSet)}</div>`)}</div>
  <div class="col-xl-4">${card(tr('Quote and payment','报价与收费方式'),facts(detail(tr('Quote','报价'),v.quote?'AUD '+v.quote:''),detail(tr('Payment method','收费方式'),methods[v.payment])))}<section class="card">${workflow(v)}</section></div>
  </div>${visitHistory(db,v)}</div>`;
 }
@@ -645,7 +645,7 @@ function serviceCard(db,v){
  ${v.quote?detail(tr('Quote and payment','报价与收费方式'),'AUD '+v.quote+' · '+methods[v.payment]):''}
  ${detail(tr('Solution','解决方案'),v.work)}
  ${detail(tr('Outcome','最终结果'),v.result)}
- ${v.plan||v.due?detail(tr('Follow-up','后续跟进'),[v.due&&fmt(v.due),v.plan].filter(Boolean).join(' · ')):''}
+ ${v.plan?detail(tr('Follow-up','后续跟进'),v.plan):''}
  </dl><div class="photos">${images}</div></div></div>${workflow(v)}</article>`;
 }
 function profile(db,c){
@@ -697,7 +697,8 @@ function table(db){
  if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
  if(filter==='pending') list=pending(db);
  else if(filter) list=list.filter(v=>(tasks?v.staff:v.customer)===filter);
- const cols={accounts:[nameLabel,tr('Employee ID','员工编号'),email,role,tr('Status','状态')],customers:[client,phone,email,address,labels.visits],visits:[tr('Code','服务编号'),client,dateLabel,pestLabel,due,tr('Status','状态')]};
+ const nextDates=new Map(db.visits.filter(v=>v.parentVisitId).map(v=>[v.parentVisitId,v.day]));
+ const cols={accounts:[nameLabel,tr('Employee ID','员工编号'),email,role,tr('Status','状态')],customers:[client,phone,email,address,labels.visits],visits:[tr('Code','服务编号'),client,dateLabel,pestLabel,tr('Next visit','下次上门'),tr('Status','状态')]};
  cols.invoices=[invoiceLabel,tr('Service code','服务编号'),issuedLabel,client,tr('Amount (AUD)','金额（澳元）'),dueLabel,tr('Status','状态')];
  cols.tasks=[...cols.visits];
  cols.tasks[4]=technician;
@@ -706,7 +707,7 @@ function table(db){
  if(billing)return invoiceRow(db,v,cols.invoices);
  const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
  page==='customers'?[person(v),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
- [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—'];
+ [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
  return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
@@ -801,7 +802,7 @@ function openForm(kind,id,customer,stage='booking'){
   const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
   const prefix={name:'user',email:'mail',phone:'phone',address:'map-pin',place:'map-pin'}[k];
   const input=`<input type="${type}" class="form-control" ${attrs} value="${value}">`;
-  return `<div class="${(k==='due'||(type==='area'))?'col-12':'col-sm-6'}"><label class="form-label" for="field-${k}">${title}${required?' <span class="text-danger">*</span>':''}</label>
+  return `<div class="${type==='area'?'col-12':'col-sm-6'}"><label class="form-label" for="field-${k}">${title}${required?' <span class="text-danger">*</span>':''}</label>
   ${typeof type==='object'?`<select class="form-select" ${attrs}>${options(type,value)}</select>`:
   type==='area'?`<textarea rows="2" class="form-control" ${attrs}>${value}</textarea>`:
   prefix?`<div class="input-group"><span class="input-group-text">${icon(prefix)}</span>${input}</div>`:input}</div>`;
@@ -839,7 +840,7 @@ function openForm(kind,id,customer,stage='booking'){
   if(!data.diagnosis)return;
   body=field('result',tr('Treatment results','结果报告'),'area')+
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
-   field('due',due,'date',false)+field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
+   field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
  }else if(kind==='accounts'){
   body=avatarPicker(data.avatar,data.id==='admin')+field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
  }else if(kind==='customers'){
@@ -894,10 +895,10 @@ function openForm(kind,id,customer,stage='booking'){
  if(stage==='summary'){
   const toggle=()=>{
    const needed=['followup','revisit'].includes(form.elements.resolution.value);
-   for(const el of [form.elements.plan,form.elements.due]){
-    el.closest('.col-12').hidden=!needed;
-    el.required=needed;
-   }
+   const plan=form.elements.plan;
+   plan.closest('.col-12').hidden=!needed;
+   plan.required=needed;
+   plan.closest('.col-12').querySelector('label').textContent=tr('Next steps *','后续安排 *');
   };
   jq(form.elements.resolution).on('change.portal',toggle);
   toggle();
@@ -920,7 +921,7 @@ function openForm(kind,id,customer,stage='booking'){
    let draft;
    const chooseParent=()=>{
     const prior=availableForBooking(parent.value);
-    hint.textContent=prior?[prior.plan,prior.due&&fmt(prior.due)].filter(Boolean).join(' · '):'';
+    hint.textContent=prior?.plan||'';
     hint.hidden=!hint.textContent;
     jq(f.customer).val(prior?.customer||'').trigger('change');
     f.place.value=prior?.place||db.customers.find(c=>c.id===prior?.customer)?.address||'';
@@ -991,11 +992,10 @@ function openForm(kind,id,customer,stage='booking'){
    v.stage=v.resolution;
    delete v.resolution;
    v.done=v.stage==='closed'?'yes':'no';
-   if(v.done==='yes')v.plan=v.due='';
+   if(v.done==='yes')v.plan='';
   }else if(stage==='inspection'&&!outcomes[data.stage]){
    v.stage='inspected';v.done='no';
   }else if(kind==='visits'&&!id){v.stage='booked';v.done='no'}
-  if(kind==='visits'&&stage!=='invoice'&&(v.due??data.due)&&(v.due??data.due)<(v.day||data.day))return error(tr('Follow-up must be on or after the service date.','跟进日期不能早于服务日期。'));
   const submit=form.querySelector('.btn-secondary');
   if(submit.disabled)return;
   if(savePhotos){
@@ -1048,7 +1048,7 @@ function openForm(kind,id,customer,stage='booking'){
  modal=new bootstrap.Modal(editor);
  modal.show();
  enhanceSelects(editor);
- releasePickers=attachPickers(editor,form,data.day);
+ releasePickers=attachPickers(editor,form);
  const savePhotos=['inspection','summary'].includes(stage)?editPhotos(form,data.photoSet):null;
 }
 function daySchedule(db,state){
@@ -1200,7 +1200,7 @@ function route(event){
 window.onhashchange=route;
 window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
 route();
-function attachPickers(dialog,form,serviceDay){
+function attachPickers(dialog,form){
  const instances=[];
  function position(fp){
    const panel=fp.calendarContainer,rect=fp._input.getBoundingClientRect();
@@ -1230,17 +1230,8 @@ function attachPickers(dialog,form,serviceDay){
         form.elements.payBy._flatpickr.setDate(plus(day,read().invoiceTerms??7),false);
        }
      },
-     minDate:input.name==='due'?serviceDay:undefined
    });
    instances.push(fp);
-   if(input.name==='due'){
-     const clear=document.createElement('button');
-     clear.type='button';clear.className='clear-date btn btn-link';
-     clear.setAttribute('aria-label',tr('Clear follow-up date','清除跟进日期'));
-     clear.innerHTML=icon('x');
-     clear.onclick=e=>{e.preventDefault();fp.clear(false);fp.close()};
-     fp.altInput.after(clear);
-   }
  }
  const align=()=>instances.forEach(fp=>{if(fp.isOpen)position(fp)});
  const body=form.querySelector('.modal-body');
