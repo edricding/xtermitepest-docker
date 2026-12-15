@@ -147,7 +147,15 @@ function serviceTable(db,list,follow){
    <td data-label="${client}">${person(v.customer,owner(db,v))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
    <td data-label="${headers[2]}" class="${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
-   <td class="text-center"><a class="btn btn-soft-primary btn-icon btn-sm rounded-circle" href="#visits/detail/${v.id}" aria-label="${tr('View service','查看服务详情')} ${esc(v.code)}">${icon('eye')}</a></td>
+   <td class="text-center">
+    <div class="dropdown">
+     <button type="button" class="dropdown-toggle text-muted drop-arrow-none card-drop p-0 border-0 bg-transparent" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${headers[3]} ${esc(v.code)}">${icon('dots-vertical')}</button>
+     <div class="dropdown-menu dropdown-menu-end">
+      <a class="dropdown-item" href="#visits/detail/${v.id}">${tr('View details','查看详情')}</a>
+      <button type="button" class="dropdown-item" data-kind="visits" data-id="${esc(v.id)}">${tr('Edit record','编辑记录')}</button>
+     </div>
+    </div>
+   </td>
   </tr>`;
  }).join('');
  return `<section class="card">
@@ -903,6 +911,7 @@ function calendar(state,db){
  ${card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible))}</div></div>`;
 }
 function render(){
+ for(const el of document.querySelectorAll('#content .card-drop'))bootstrap.Dropdown.getInstance(el)?.dispose();
  rangePicker?.destroy();
  rangePicker=null;
  document.querySelector('.photo-viewer')?.close();
@@ -936,6 +945,10 @@ function render(){
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
+ // Keep the last row's menu outside the responsive table's scroll clipping area.
+ for(const el of document.querySelectorAll('#content .card-drop')){
+  new bootstrap.Dropdown(el,{boundary:'viewport',popperConfig:{strategy:'fixed'}});
+ }
  showPhotos();
  enhanceSelects($('#content'));
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
