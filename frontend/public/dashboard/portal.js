@@ -373,9 +373,9 @@ const inspection=tr('Initial inspection','现场初检'),summary=tr('Final revie
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
 const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
-const stages={booked:tr('Awaiting inspection','待初检'),inspected:tr('Awaiting review','待验收'),...outcomes};
-const stageOf=v=>v.stage||(v.done==='yes'?'closed':'followup');
-const tones={paid:['success','check'],overdue:['danger','clock'],open:['warning','clock'],cancelled:['dark','x'],booked:['info','calendar-event'],inspected:['primary','clipboard-check'],closed:['success','check'],followup:['warning','clock'],revisit:['danger','calendar-event'],yes:['success','check'],no:['danger','x']};
+const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting inspection','待初检'),inspected:tr('Awaiting review','待验收'),...outcomes};
+const stageOf=v=>v.inspectionReport&&!v.inspectionReport.approval?'unsigned':v.stage||(v.done==='yes'?'closed':'followup');
+const tones={unsigned:['warning','pencil'],paid:['success','check'],overdue:['danger','clock'],open:['warning','clock'],cancelled:['dark','x'],booked:['info','calendar-event'],inspected:['primary','clipboard-check'],closed:['success','check'],followup:['warning','clock'],revisit:['danger','calendar-event'],yes:['success','check'],no:['danger','x']};
 function badge(key,label){
  const [tone,symbol]=tones[key];
  return `<span class="badge badge-soft-${tone} fs-12 p-1">${icon(symbol)} ${esc(label)}</span>`;
@@ -418,8 +418,8 @@ function quoteSummary(v){
 }
 function orderDetails(db,v,c){
  const tech=db.accounts.find(a=>a.id===v.staff);
- const steps=[tr('Booking','预约派单'),inspection,summary];
- const current=outcomes[v.stage]||(!v.stage&&v.done==='yes')?3:v.diagnosis?2:1;
+ const steps=[tr('Booking','预约派单'),inspection,tr('Customer approval','客户签署'),summary];
+ const current=outcomes[v.stage]||(!v.stage&&v.done==='yes')?4:approved(v)?3:v.diagnosis?2:1;
  const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 py-2"><span class="avatar-sm rounded-circle d-inline-flex align-items-center justify-content-center ${i<current?'bg-success-subtle text-success':'bg-light text-muted'}">${icon(i<current?'check':'clock')}</span>${step}</li>`).join('');
  const facts=(...parts)=>`<dl class="report mb-0">${parts.join('')}</dl>`;
  return `<div class="order-detail">
@@ -632,15 +632,17 @@ function invoiceRow(db,v,headers){
  </div></td></tr>`;
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
-const canInvoice=v=>Boolean(v.invoiceNo||v.diagnosis);
+const approved=v=>Boolean(v.inspectionReport?.approval);
+const canInvoice=v=>Boolean(v.invoiceNo||approved(v));
 function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
  ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${statusDot(invoiceStatus(v),billingStates)}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
- ${button('inspection',inspection,true)}${button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
- ${button('summary',summary,v.diagnosis)}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
- ${!canInvoice(v)?`<small class="text-muted">${tr('Save the initial inspection before creating an invoice.','保存现场初检后即可开票。')}</small>`:''}
+ ${v.inspectionReport?`<div class="w-100">${approvalStatus(v)}</div><a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View initial inspection report','查看初检报告')}</a>`:''}
+ ${approved(v)?'':button('inspection',inspection,true)}${button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="#invoices/detail/${v.id}">${tr('View invoice','查看发票')}</a>`:''}
+ ${button('summary',summary,approved(v))}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
+ ${!approved(v)?`<small class="text-muted">${tr('Get customer approval before treatment, invoicing or final review.','客户签署初检报告后，方可进行处理、开票和验收。')}</small>`:''}
  ${v.diagnosis?`<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small>`:''}</footer>`;
 }
 function serviceCard(db,v){
@@ -811,7 +813,7 @@ function readItems(form){
   const item={description:row.querySelector('textarea').value.trim(),qty:qty.value,unit:unit.value};
   if(row.dataset.stockId)item.stockId=row.dataset.stockId;
   row.querySelector('[data-line]').textContent=String(i+1).padStart(2,'0');
-  row.querySelector('[data-remove]').hidden=rows.length===1&&!form.elements.quote&&!item.stockId;
+  row.querySelector('[data-remove]').hidden=rows.length===1&&!item.stockId;
   row.querySelector('output').textContent=money(itemAmount(item));
   return item;
  });
@@ -859,13 +861,14 @@ function openForm(kind,id,customer,stage='booking'){
    '<div class="col-sm-6 align-self-end"><output class="fw-bold" id="balance"></output></div>'+
    `<div class="col-12"><div class="bg-light rounded p-3">${paymentPreview(data,db)}</div></div>`;
  }else if(stage==='inspection'){
+  if(approved(data))return;
   body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
-   (data.invoiceNo?'':itemEditor(db,data.quoteItems||[]))+
+   itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}])+
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
    field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),...methods})+photoFields('before');
  }else if(stage==='summary'){
-  if(!data.diagnosis)return;
+  if(!approved(data))return;
   body=field('result',tr('Treatment results','结果报告'),'area')+
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
@@ -894,9 +897,8 @@ function openForm(kind,id,customer,stage='booking'){
  if(form.querySelector('#invoice-items')){
   const f=form.elements;
   const quoting=stage==='inspection';
-  let originalQuote=data.quoteItems?.length?'':f.quote?.value;
   const list=form.querySelector('#invoice-items');
-  const placeholder=!quoting&&!data.invoiceNo&&!data.quoteItems?.length?list.firstElementChild:null;
+  const placeholder=!data.invoiceNo&&!data.quoteItems?.length?list.firstElementChild:null;
   list.addEventListener('input',e=>e.target.closest('[data-item]').dataset.edited='yes');
   if(!quoting){
    f.invoiceNo.readOnly=true;
@@ -922,19 +924,15 @@ function openForm(kind,id,customer,stage='booking'){
   list.onclick=e=>{
    const remove=e.target.closest('[data-remove]');
    if(!remove)return;
-   if(!quoting&&list.childElementCount===1)list.insertAdjacentHTML('beforeend',itemRow());
+   if(list.childElementCount===1)list.insertAdjacentHTML('beforeend',itemRow());
    remove.closest('[data-item]').remove();
    calculate();
   };
   function calculate(){
    const subtotal=itemSubtotal(readItems(form));
    if(quoting){
-    list.closest('table').hidden=!list.childElementCount;
-    if(!f.quote.readOnly&&!data.quoteItems?.length)originalQuote=f.quote.value;
-    f.quote.readOnly=!!list.childElementCount;
-    if(f.quote.readOnly)f.quote.value=(subtotal/100).toFixed(2);
-    else if(f.quote.dataset.calculated)f.quote.value=originalQuote;
-    f.quote.dataset.calculated=f.quote.readOnly?'yes':'';
+    f.quote.readOnly=true;
+    f.quote.value=(subtotal/100).toFixed(2);
     return;
    }
    const total=subtotal-Math.round(f.discount.value*100);
@@ -948,7 +946,7 @@ function openForm(kind,id,customer,stage='booking'){
   if(!quoting)jq(f.paymentState).on('change.portal',calculate);
   calculate();
  }
- if(stage==='inspection'&&data.invoiceNo)form.elements.quote.readOnly=true;
+
  if(stage==='inspection')Object.assign(form.elements.quote,{min:'0',step:'0.01'});
  if(stage==='summary'){
   const toggle=()=>{
@@ -1048,6 +1046,7 @@ function openForm(kind,id,customer,stage='booking'){
   delete v.stockChoice;
   if(stage==='inspection'&&form.elements.stockChoice){
    v.quoteItems=readItems(form);
+   v.quote=(itemSubtotal(v.quoteItems)/100).toFixed(2);
    if(!form.checkValidity())return error(tr('Check the quantity and unit price.','请检查数量和单价。'));
   }
   if(stage==='inspection'&&!form.elements.quote.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));
@@ -1078,6 +1077,10 @@ function openForm(kind,id,customer,stage='booking'){
   const original=latest[kind].find(row=>row.id===id);
   if(kind==='accounts'&&original?.employeeNo)v.employeeNo=original.employeeNo;
   if(kind==='visits'){
+   if(stage==='summary'&&!approved(original)||stage==='invoice'&&!canInvoice(original))
+    return error(tr('Customer approval is required.','请先取得客户签名。'));
+   if(stage==='inspection'&&(approved(original)||original.inspectionReport?.revision!==data.inspectionReport?.revision))
+    return error(tr('The report changed. Reopen the service.','报告已变更，请重新打开订单。'));
    if(stage==='booking'){
     const child=latest.visits.find(row=>row.parentVisitId===v.id);
     if(original&&(original.parentVisitId||child))v.customer=original.customer;
@@ -1093,6 +1096,12 @@ function openForm(kind,id,customer,stage='booking'){
      return error(tr('Each follow-up must be later than the previous service.','后续订单的预约时间必须晚于前序订单。'));
    }
    const merged={...original,...v};
+   if(stage==='inspection')merged.inspectionReport=makeReport(latest,merged);
+   if(stage==='booking'&&original?.inspectionReport&&['customer','place','day','time','staff','pest'].some(k=>merged[k]!==original[k])){
+    if(approved(original))return error(tr('Signed appointment details cannot be changed.','已签署报告的预约信息不可修改。'));
+    delete merged.inspectionReport;
+    merged.stage='booked';
+   }
    if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the inspection.','该订单已开票，请重新打开初检报告。'));
    if(stage==='invoice'){
     if(JSON.stringify(original.invoiceItems)!==JSON.stringify(data.invoiceItems)||original.paymentState!==data.paymentState)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
@@ -1109,7 +1118,8 @@ function openForm(kind,id,customer,stage='booking'){
   catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
   if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
   closeForm();
-  if(stage==='invoice'&&location.hash!=='#invoices/detail/'+v.id)location.hash='invoices/detail/'+v.id;
+  if(stage==='inspection')location.hash=reportLink(v);
+  else if(stage==='invoice'&&location.hash!=='#invoices/detail/'+v.id)location.hash='invoices/detail/'+v.id;
   else render();
   notify(tr('Saved locally','已保存到本机'));
  };
@@ -1162,6 +1172,14 @@ function render(){
  releaseSelects($('#content'));
  const db=read(),state=store.read();
  shell(db);
+ if(location.hash.startsWith('#visits/inspection/')){
+  const visit=db.visits.find(v=>reportLink(v)===location.hash);
+  document.title=inspectionTitle();
+  $('#content').innerHTML=visit?.inspectionReport?inspectionView(visit):go('visits',labels.visits);
+  if($('#sign-report'))$('#sign-report').onclick=()=>signReport(visit);
+  showPhotos();
+  return;
+ }
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]?create(page):'';

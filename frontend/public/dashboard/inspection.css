@@ -1,0 +1,36 @@
+body:has(.report-shell) :is(.app-topbar,.sidenav-menu){display:none}
+body:has(.report-shell) .page-content{margin:0;padding:0;width:100%}
+.report-shell{max-width:850px;margin:auto;padding-top:24px;color:#18202e}
+.inspection-paper{background:white;border:1px solid #343b46;border-radius:6px;box-shadow:4px 5px #343b46;padding:clamp(18px,5vw,54px);overflow-wrap:anywhere}
+.inspection-paper header{border-bottom:3px solid #f3a333;padding-bottom:18px}
+.inspection-paper h1{font-size:clamp(24px,4vw,32px);margin:24px 0 6px}
+.inspection-paper section{margin-top:22px;border-top:1px dashed #afb9c6;padding-top:20px;line-height:1.55}
+.inspection-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inspection-paper small{display:block;font-size:13px;color:#546476;font-weight:600}
+.inspection-paper small+div{white-space:pre-line}
+.inspection-paper section:not(.inspection-meta)>div:has(small){margin-bottom:14px}
+.inspection-paper .photo-list{grid-template-columns:repeat(auto-fit,minmax(100px,145px))}
+.inspection-paper h2{font-size:18px;margin-bottom:14px}
+.inspection-lines{width:100%;font-variant-numeric:tabular-nums}
+.inspection-lines :is(th,td){padding:10px 6px;text-align:right;border-bottom:1px solid #dee4eb}
+.inspection-lines th{background:#edf2f7}
+.inspection-lines tr>:nth-child(2){text-align:left;width:44%;white-space:pre-line}
+.quote-total{display:flex;align-items:center;justify-content:space-between;background:#fff3df;padding:14px 10px;border-left:4px solid #f3a333}
+.quote-total strong{font-size:19px}
+.signed-mark{display:block;width:min(280px,100%);border-bottom:1px solid #adb5bd;margin-bottom:8px}
+#signature-pad{width:100%;height:auto;display:block;border:1px solid #627188;border-radius:5px;background:linear-gradient(#fff 79%,#dae1e9 79%,#dae1e9 80%,#fff 80%);touch-action:none;user-select:none;cursor:crosshair}
+#editor #signer{font-size:16px}
+@media(max-width:575px){
+ .inspection-lines :is(th,td){font-size:12px;padding:10px 3px}
+ .inspection-lines tr>:first-child{display:none}
+ .inspection-lines tr>:nth-child(2){width:33%}
+ .report-shell #sign-report{width:100%;min-height:48px}
+ .report-shell{padding-top:14px}
+ .inspection-paper .photo-list{grid-template-columns:1fr 1fr}
+ .inspection-paper .quote-total{flex-wrap:wrap;gap:6px}
+}
+@media print{
+ .report-shell>div,.report-shell button#sign-report{display:none!important}
+ .inspection-paper{box-shadow:none;border:0;padding:0}
+ .inspection-paper section,.inspection-paper tr{break-inside:avoid}
+}

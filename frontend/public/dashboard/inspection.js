@@ -1,0 +1,110 @@
+'use strict';
+function inspectionTitle(){return tr('Initial inspection report','初检报告')}
+function approvalStatus(v){
+ const signed=v.inspectionReport?.approval;
+ return `<span class="d-inline-flex align-items-center gap-1 fw-normal"><i class="ti ti-circle-filled fs-12 text-${signed?'success':'warning'}"></i>${signed?tr('Signed','已签署'):tr('Awaiting signature','待客户签署')}</span>`;
+}
+function reportLink(v){
+ return `#visits/inspection/${encodeURIComponent(v.id)}`;
+}
+function makeReport(db,v){
+ return {
+  revision:crypto.randomUUID(),created:new Date().toISOString(),
+  company:db.company||originalIssuer,customer:db.customers.find(c=>c.id===v.customer)?.name,
+  technician:db.accounts.find(a=>a.id===v.staff)?.name,code:v.code,day:v.day,time:v.time,
+  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,items:v.quoteItems
+ };
+}
+function consentText(r){
+ const total=money(itemSubtotal(r.items));
+ return tr(`I agree to the proposed treatment and the quote of AUD ${total}. I authorise the technician to begin work.`,
+ `我同意以上处理方案及 ${total} 澳元的报价，并授权技术人员开始作业。`);
+}
+function inspectionView(v){
+ const r=v.inspectionReport,a=r.approval;
+ const stamp=time=>new Date(time).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'});
+ const info=(label,text)=>`<div><small>${label}</small><div>${esc(text||'—')}</div></div>`;
+ const rows=r.items.map((x,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${esc(x.description)}</td><td>${esc(x.qty)}</td><td>${money(Math.round(x.unit*100))}</td><td>${money(itemAmount(x))}</td></tr>`).join('');
+ return `<div class="report-shell">
+ <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+ <a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')} ${tr('Service details','服务详情')}</a>
+ ${approvalStatus(v)}</div>
+ <article class="inspection-paper">
+ <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">
+ <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div></header>
+ <h1>${inspectionTitle()}</h1>
+ <div class="text-muted d-flex flex-wrap column-gap-3"><span>${esc(r.code)}</span><span>${stamp(r.created)}</span></div>
+ <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}</section>
+ <section>${info(pestLabel,r.pest)}${info(tr('Inspection findings','初检结果'),r.diagnosis)}${info(tr('Proposed treatment','建议处理方案'),r.work)}
+ <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>
+ <section><h2>${tr('Quote','报价')}</h2>
+ <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
+ <div class="quote-total"><span>${methods[r.payment]}</span><strong>AUD ${money(itemSubtotal(r.items))}</strong></div></section>
+ <section><h2>${tr('Customer approval','客户确认')}</h2>
+ <p>${esc(a?.consent||consentText(r))}</p>
+ ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
+ <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:
+ `<button id="sign-report" class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('E-sign report','电子签名')}</button>`}</section>
+ </article></div>`;
+}
+function signReport(visit){
+ const r=visit.inspectionReport;
+ if(r.approval)return;
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
+ <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${tr('Sign the report','签署初检报告')}</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-body">
+ <p class="text-muted">${esc(r.code)} · ${esc(r.customer)}</p>
+ <label for="signer" class="form-label">${tr('Your full name','签署人姓名')}</label>
+ <input class="form-control" id="signer" maxlength="120" autocomplete="off" required>
+ <div class="d-flex justify-content-between align-items-center mt-2">
+ <strong>${tr('Sign below','请在下方签名')}</strong>
+ <div><button type="button" id="undo-stroke" class="btn btn-link">${tr('Undo','撤销')}</button><button type="button" class="btn btn-link" id="erase">${tr('Clear','清空')}</button></div></div>
+ <canvas id="signature-pad" width="960" height="480" aria-label="${tr('Signature','签名区')}"></canvas>
+ <label class="d-flex gap-2 mt-3"><input type="checkbox" class="form-check-input flex-shrink-0" required>${esc(consentText(r))}</label>
+ <div role="alert" class="text-danger mt-2"></div></div>
+ <div class="modal-footer"><button class="btn btn-secondary w-100">${tr('Confirm and sign','确认签署')}</button></div></form></div>`;
+ const canvas=$('#signature-pad'),ctx=canvas.getContext('2d'),form=editor.querySelector('form');
+ const strokes=[];
+ let pointer=null;
+ function draw(){
+  ctx.clearRect(0,0,960,480);
+  ctx.lineWidth=5;ctx.strokeStyle='#18202e';ctx.lineCap=ctx.lineJoin='round';
+  for(const points of strokes){
+   ctx.beginPath();
+   for(const [x,y] of points)ctx.lineTo(x,y);
+   ctx.stroke();
+  }
+ }
+ function point(e){
+  if(pointer!==e.pointerId||!strokes.length)return;
+  const rect=canvas.getBoundingClientRect();
+  strokes.at(-1).push([(e.clientX-rect.left)*960/rect.width,(e.clientY-rect.top)*480/rect.height]);
+  draw();
+ }
+ canvas.onpointerdown=e=>{
+  if(pointer!==null||e.button!==0)return;
+  $('#signer').blur();
+  pointer=e.pointerId;
+  canvas.setPointerCapture(pointer);
+  strokes.push([]);point(e);
+ };
+ canvas.onpointermove=point;
+ canvas.onlostpointercapture=e=>{if(pointer===e.pointerId)pointer=null};
+ $('#undo-stroke').onclick=()=>{strokes.pop();draw()};
+ $('#erase').onclick=()=>{strokes.length=0;draw()};
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const fail=text=>form.querySelector('[role=alert]').textContent=text;
+  const name=$('#signer').value.trim();
+  if(!name||!form.checkValidity())return fail(tr('Enter your name and confirm your agreement.','请填写姓名并勾选同意。'));
+  if(!strokes.some(s=>s.some(([x,y])=>Math.hypot(x-s[0][0],y-s[0][1])>14)))return fail(tr('Please sign in the box.','请在签名区手写签名。'));
+  const db=read(),current=db.visits.find(x=>x.id===visit.id)?.inspectionReport;
+  if(current?.revision!==r.revision||current.approval)return fail(tr('This report has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
+  current.approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
+  try{localStorage.setItem(key,JSON.stringify(db))}
+  catch{return fail(tr('Could not save the signature. Check browser storage.','签名未保存，请检查浏览器存储空间。'))}
+  editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Report signed','报告已签署'))},{once:true});
+  closeForm();
+ };
+ modal=new bootstrap.Modal(editor);modal.show();
+}
