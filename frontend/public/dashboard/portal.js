@@ -140,6 +140,13 @@ function dashboard(db,state){
  ${card(settingsPages.home,`<div class="pair">${labels.calendar} ${status(state.visible)}</div>`,go('settings',edit))}</div></div>`;
 }
 const nameLabel=tr('Name','姓名'),email=tr('Email','邮箱'),phone=tr('Phone','电话'),address=tr('Address','地址'),role=tr('Role','角色'),issue=tr('Pest issue','虫害问题'),due=tr('Follow-up date','跟进日期'),client=tr('Customer','客户'),dateLabel=tr('Service date','服务日期');
+const hasAdmin=accounts=>accounts.some(a=>a.active==='yes'&&a.role==='admin');
+const keepAdmin=tr('Keep at least one active administrator.','请至少保留一个启用中的管理员账号。');
+function boolSwitch(type,id,label,on){
+ const key=type+'-'+esc(id);
+ return `<input type="checkbox" id="${key}" data-${type}="${esc(id)}" data-switch="bool" aria-label="${esc(label)}" ${on?'checked':''}>
+ <label for="${key}" data-on-label="${tr('On','开')}" data-off-label="${tr('Off','关')}"></label>`;
+}
 const activeLabels={yes:tr('Active','正常'),no:tr('Disabled','已停用')};
 // Keep employee numbers and issued codes stable across later edits.
 const employeeCode=a=>a.employeeNo?'XT'+a.employeeNo:'—';
@@ -373,8 +380,7 @@ function homepageCards(state){
   return `<div class="col-md-6 col-xl-4"><section class="card h-100 mb-0">
   <div class="card-body"><div class="pair mb-3">
   <span class="avatar-md d-inline-flex align-items-center justify-content-center bg-secondary-subtle rounded text-dark fs-22">${icon(symbol)}</span>
-  <input type="checkbox" id="module-${id}" data-module="${id}" data-switch="bool" aria-label="${title}" ${on?'checked':''}>
-  <label for="module-${id}" data-on-label="${tr('On','开')}" data-off-label="${tr('Off','关')}"></label></div>
+  ${boolSwitch('module',id,title,on)}</div>
   <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p></div></section></div>`;
  }).join('')}</div>`;
 }
@@ -594,7 +600,7 @@ function table(db){
  const staffNames=Object.fromEntries(db.accounts.filter(a=>a.role!=='customer'||db.visits.some(v=>v.staff===a.id)).map(a=>[a.id,a.name]));
  const rows=list.map(v=>{
  if(billing)return invoiceRow(db,v,cols.invoices);
- const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),`<span class="badge border text-primary p-1">${roles[v.role]}</span>`,badge(v.active,activeLabels[v.active])]:
+ const cells=page==='accounts'?[person(v.id,v.name),esc(employeeCode(v)),esc(v.email),`<span class="badge border text-primary p-1">${roles[v.role]}</span>`,boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
  page==='customers'?[person(v.id,v.name),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(v.customer,owner(db,v)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):v.due?fmt(v.due):'—',progress(v)];
  return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}<td class="text-muted"><div class="row-actions">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="btn btn-soft-primary btn-icon btn-sm rounded-circle" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(page==='customers'?v.id:v.customer)}${tasks?'':rowAction(page,v.id)}${page==='customers'?rowAction('visits',v.id,true):''}</div></td></tr>`;
@@ -810,7 +816,7 @@ function openForm(kind,id,customer,stage='booking'){
   const latest=read();
   if(kind==='accounts'){
    if(latest.accounts.some(a=>a.id!==id&&a.email.toLowerCase()===v.email.toLowerCase()))return error(tr('This email is already in use.','该邮箱已使用。'));
-   if(![...latest.accounts.filter(a=>a.id!==id),v].some(a=>a.active==='yes'&&a.role==='admin'))return error(tr('Keep at least one active administrator.','请保留至少一个正常使用的管理员账号。'));
+   if(!hasAdmin([...latest.accounts.filter(a=>a.id!==id),v]))return error(keepAdmin);
   }
   v.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
   const original=latest[kind].find(row=>row.id===id);
@@ -942,6 +948,26 @@ $('#content').onclick=e=>{
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
  if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
 };
+jq('#content').on('change','input[data-account]',e=>{
+ const input=e.currentTarget;
+ const db=read(),account=db.accounts.find(a=>a.id===input.dataset.account);
+ if(!account){render();return}
+ const previous=account.active;
+ account.active=input.checked?'yes':'no';
+ if(!hasAdmin(db.accounts)){
+  input.checked=previous==='yes';
+  notify(keepAdmin);
+  return;
+ }
+ try{localStorage.setItem(key,JSON.stringify(db))}
+ catch{
+  input.checked=previous==='yes';
+  notify(tr('Could not save the account status.','账号状态保存失败。'));
+  return;
+ }
+ render();
+ notify(input.checked?tr('Account enabled','账号已启用'):tr('Account disabled','账号已停用'));
+});
 jq('#content').on('change','input[data-module]',e=>{
  const input=e.currentTarget;
  try{store.setModule(input.dataset.module,input.checked)}
