@@ -133,23 +133,27 @@ function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
  const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
  return `<div class="row gx-3">${stats.map(([id,title,count,i])=>`<div class="col-6 col-xl-3"><a href="#${id}" class="card metric"><div class="card-body pair"><div>${title}<strong>${count}</strong></div>${icon(i)}</div></a></div>`).join('')}</div>
- <div class="row"><div class="col-xl-7">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
+ <div class="row"><div class="col-xl-6">${card(tr('Next seven days','未来七天'),'<div class="grid7">'+week.map(d=>dayButton(d,state,true)).join('')+'</div>'+legend(),go('calendar',labels.calendar))}
  ${serviceTable(db,todo,true)}</div>
- <div class="col-xl-5">${serviceTable(db,recent(db),false)}</div></div>`;
+ <div class="col-xl-6">${serviceTable(db,recent(db),false)}</div></div>`;
 }
 function serviceTable(db,list,follow){
  const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
- const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,follow?due:dateLabel,tr('Actions','操作')];
+ const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,follow?due:dateLabel];
+ if(!follow)headers.push(tr('Status','状态'));
+ const actions=tr('Actions','操作');
+ headers.push(actions);
  const rows=list.slice(0,5).map(v=>{
   const day=follow?v.due:v.day;
   const description=follow?v.plan||v.pest||v.issue:v.pest||v.issue;
   return `<tr>
-   <td data-label="${client}">${person(v.customer,owner(db,v))}</td>
+   <td class="text-wrap" data-label="${client}">${person(v.customer,owner(db,v))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
-   <td data-label="${headers[2]}" class="${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
+   <td data-label="${headers[2]}" class="text-wrap ${follow&&day&&day<today()?'text-danger':''}">${day?fmt(day):'—'}</td>
+   ${follow?'':`<td data-label="${headers[3]}">${progress(v)}</td>`}
    <td class="text-center">
     <div class="dropdown">
-     <button type="button" class="dropdown-toggle text-muted drop-arrow-none card-drop p-0 border-0 bg-transparent" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${headers[3]} ${esc(v.code)}">${icon('dots-vertical')}</button>
+     <button type="button" class="dropdown-toggle text-muted drop-arrow-none card-drop p-0 border-0 bg-transparent" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${actions} ${esc(v.code)}">${icon('dots-vertical')}</button>
      <div class="dropdown-menu dropdown-menu-end">
       <a class="dropdown-item" href="#visits/detail/${v.id}">${tr('View details','查看详情')}</a>
       <button type="button" class="dropdown-item" data-kind="visits" data-id="${esc(v.id)}">${tr('Edit record','编辑记录')}</button>
@@ -161,9 +165,9 @@ function serviceTable(db,list,follow){
  return `<section class="card">
   <div class="card-header"><h2 class="header-title mb-0">${title}</h2>${go(follow?'visits/pending':'visits',tr('View all','查看全部'))}</div>
   <div class="card-body p-0"><div class="table-responsive">
-   <table class="table table-custom align-middle table-nowrap table-hover mb-0" aria-label="${title}">
-   <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
-   <tbody>${rows||`<tr><td colspan="4" class="text-center">${empty()}</td></tr>`}</tbody>
+   <table class="table table-custom ${follow?'':'table-sm'} align-middle table-nowrap table-hover mb-0" aria-label="${title}">
+   <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th class="text-wrap" scope="col">${h}</th>`).join('')}</tr></thead>
+   <tbody>${rows||`<tr><td colspan="${headers.length}" class="text-center">${empty()}</td></tr>`}</tbody>
    </table>
   </div></div></section>`;
 }
