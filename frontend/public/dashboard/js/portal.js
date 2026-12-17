@@ -1456,6 +1456,46 @@ function render(){
   try{if(version===renderVersion)drawPortal(db)}finally{end()}
  }));
 }
+function validDashboardRoute(name,parts){
+ const rest=parts.slice(1);
+ if(['home','notifications','accounts'].includes(name))return rest.length===0;
+ if(name==='customers')return rest.length<=1;
+ if(name==='tasks')return rest.length===0||(rest.length===1&&rest[0]==='pending')||
+  (rest.length===2&&rest[0]==='detail'&&Boolean(rest[1]));
+ if(name==='visits'){
+  if(rest.length===0||(rest.length===1&&rest[0]==='pending'))return true;
+  if(rest.length===2&&['detail','documents','inspection'].includes(rest[0])&&Boolean(rest[1]))return true;
+  return rest[0]==='pdf'&&rest.length>=3&&rest.length<=4&&Boolean(rest[1])&&['inspection','invoice'].includes(rest[2]);
+ }
+ if(name==='invoices')return rest.length===0||(rest[0]==='detail'&&Boolean(rest[1])&&
+  (rest.length===2||(rest.length===3&&Boolean(rest[2]))));
+ if(name==='calendar')return rest.length===0||((rest.length===1||(rest.length===2&&Boolean(rest[1])))&&
+  /^\d{4}-\d{2}-\d{2}$/.test(rest[0])&&Number.isFinite(Date.parse(rest[0]))&&iso(new Date(rest[0]))===rest[0]);
+ if(name==='inventory')return rest.length===0||(rest.length===1&&['manage','stats'].includes(rest[0]))||
+  (rest.length===2&&rest[0]==='item'&&Boolean(rest[1]));
+ if(name==='settings')return rest.length===1&&Object.hasOwn(settingsPages,rest[0]);
+ return false;
+}
+function portalErrorPage(status){
+ const forbidden=status===403;
+ const action=forbidden
+  ?`<button type="button" class="error-btn error-btn-secondary" data-error-back data-fallback-hash="#home">${icon('arrow-left')} ${tr('Go back','返回上一页')}</button>
+    <a class="error-btn error-btn-primary" href="#home">${icon('layout-dashboard')} ${tr('Back to dashboard','返回后台')}</a>`
+  :`<a class="error-btn error-btn-primary" href="${zh?'../zh.html':'../index.html'}">${icon('home')} ${tr('Back to homepage','返回首页')}</a>
+    <button type="button" class="error-btn error-btn-secondary" data-error-back data-fallback-hash="#home">${icon('arrow-left')} ${tr('Go back','返回上一页')}</button>`;
+ const text=forbidden?[tr('ERROR 403','错误 403'),tr('Access denied','无权访问'),
+   tr('You do not have permission to access this page.','您没有权限访问当前页面。'),
+   tr('This area is restricted to administrators. If you believe this is a mistake, contact your office administrator.','此页面仅向管理员开放。如果您认为这是误判，请联系办公室管理员。')]
+  :[tr('ERROR 404','错误 404'),tr('Page not found','页面不存在'),
+   tr('The address may be incorrect, or the page may have moved.','当前地址可能不存在，或页面已经移动。'),
+   tr('Check the link for typos, or return to the homepage to find what you need.','请检查链接是否输入正确，或返回首页查找所需内容。')];
+ return `<section class="error-page error-page-embedded" aria-labelledby="error-title" data-error-status="${status}">
+  <div class="error-copy"><span class="error-eyebrow">${text[0]}</span><h1 id="error-title">${text[1]}</h1>
+   <p class="error-lead">${text[2]}</p><p class="error-detail">${text[3]}</p><div class="error-actions">${action}</div></div>
+  <div class="error-visual" aria-hidden="true"><span class="error-number">${status}</span>
+   <img class="error-illustration" src="../assets/images/illustrations/${forbidden?'monitor':'inspect'}.svg" alt=""></div>
+ </section>`;
+}
 function drawPortal(db){
  rangePicker?.destroy();
  rangePicker=null;
@@ -1480,6 +1520,12 @@ function drawPortal(db){
   $('#content').innerHTML=visit?.inspectionReport?inspectionView(visit):go('visits',labels.visits);
   if($('#sign-report'))$('#sign-report').onclick=()=>signReport(visit);
   showPhotos();
+  return;
+ }
+ if(page==='forbidden'||page==='notFound'){
+  const status=page==='forbidden'?403:404;
+  document.title=(status===403?tr('Access denied','无权访问'):tr('Page not found','页面不存在'))+' · X Termite';
+  $('#content').innerHTML=portalErrorPage(status);
   return;
  }
  if(page==='notifications'){
@@ -1669,17 +1715,27 @@ jq('#content').on('change','input[data-module]',async e=>{
  finally{switches.forEach(el=>el.disabled=false)}
 });
 function route(event){
+ if(location.hash==='#settings')history.replaceState(null,'','#settings/home');
+ if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
+ const parts=location.hash.slice(1).split('/'),name=parts[0]||'home',id=parts[1];
+ let target='home';
+ if(!Object.hasOwn(labels,name))target='notFound';
+ else if(!isAdmin()&&['inventory','settings'].includes(name))target='forbidden';
+ else if(!validDashboardRoute(name,parts))target='notFound';
+ else target=name;
+ if(target==='notFound'||target==='forbidden'){
+  page=target;
+  if(editor.classList.contains('show'))closeForm();
+  render();window.scrollTo({top:0,behavior:'instant'});
+  return;
+ }
  if(event&&location.hash.startsWith('#customers')){
   loadCustomers().then(()=>{if(page==='customers'&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
  }
- if(location.hash==='#settings')history.replaceState(null,'','#settings/home');
- if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
- const [name,id]=location.hash.slice(1).split('/');
  const leavingPending=event?.oldURL&&new URL(event.oldURL).hash==='#visits/pending'&&!id;
  const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
  if(!returning){dates=[];stageFilter=null;query=''}
- page=Object.hasOwn(labels,name)?name:'home';
- if(!isAdmin()&&['inventory','settings'].includes(page)){history.replaceState(null,'','#home');page='home'}
+ page=target;
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id))&&iso(new Date(id))===id)selected=id;
  if(editor.classList.contains('show'))closeForm();
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);
@@ -1697,7 +1753,7 @@ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSe
 }).catch(err=>{$('#content').textContent=err.message;console.error(err)});
 function refreshDirectory(){
  window.xtNotifications?.refresh({list:page==='notifications'});
- if(document.hidden||page==='settings')return;
+ if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
  Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
