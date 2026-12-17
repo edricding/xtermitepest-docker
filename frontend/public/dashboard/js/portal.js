@@ -99,6 +99,7 @@ async function persistService(action,v,original){
  if(response.status===403)throw Error(tr('Only the assigned technician or an administrator can do this.','仅指派的技术员或管理员可以操作。'));
  if(!response.ok)throw Error(tr('Could not save the service. Check the booking details.','订单保存失败，请核对预约信息。'));
  const saved=await response.json();
+ if(!isAdmin()&&saved.staff!==directory.me){await Promise.all([loadServices(),loadLedger()]);return saved}
  ++serviceRequest;
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
  Object.assign(v,saved);
@@ -122,7 +123,7 @@ async function loadLedger(){
  if(response.status===401)location.replace('../login.html');
  if(!response.ok)throw Error(tr('Unable to load invoices and inventory.','无法读取发票与库存。'));
  const rows=await response.json();
- if(serial===ledgerSerial)ledgerData=rows;
+ if(serial===ledgerSerial){ledgerData=rows;store.busy=rows.busy||{}}
 }
 async function writeLedger(url,data){
  const options=data instanceof FormData?{body:data}:{body:JSON.stringify(data),headers:{'Content-Type':'application/json'}};
@@ -143,7 +144,7 @@ function read(){
  const active=new Map(bills.filter(b=>b.paymentState!=='cancelled').map(b=>[b.id,b]));
  const lastVoid=new Map([...voidInvoices].reverse().map(b=>[b.id,b.invoiceNo]));
  const visits=serviceList.map(row=>({...row,...active.get(row.id),lastVoid:lastVoid.get(row.id)}));
- return {...settings,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
+ return {...settings,nextInvoice:ledgerData.nextInvoice,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
 }
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
@@ -203,10 +204,10 @@ function quickbar(db,user){
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/detail/'+v.id,esc(owner(db,v))+' · '+esc(v.code),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link'))}
- ${drop('settingsQuick',labels.settings,icon('settings'),
+ ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
-   item('#settings/bank',settingsPages.bank,'building-bank'))}
+   item('#settings/bank',settingsPages.bank,'building-bank')):''}
  ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
@@ -217,7 +218,7 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
- <li class="side-nav-title">${tr('Admin','管理员')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${inventoryMenu()}${settingsMenu()}
+ <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?inventoryMenu()+settingsMenu():''}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -235,7 +236,7 @@ function rowAction(kind,id,adding=false,inTable=false){
 const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
 function pending(db){
  const scheduled=new Set(db.visits.map(v=>v.parentVisitId));
- return db.visits.filter(v=>['followup','revisit'].includes(stageOf(v))&&!scheduled.has(v.id))
+ return db.visits.filter(v=>['followup','revisit'].includes(stageOf(v))&&!v.scheduledElsewhere&&!scheduled.has(v.id))
   .sort((a,b)=>a.day.localeCompare(b.day));
 }
 const recent=db=>[...db.visits].sort((a,b)=>b.day.localeCompare(a.day)||(b.time||"").localeCompare(a.time||""));
@@ -844,7 +845,7 @@ function invoiceRow(db,v,headers){
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}${tableStatus(state,billingStates)}
  <td class="text-start justify-content-start"><div class="row-actions text-muted">
  <a class="${tableLink}" href="${invoiceLink(v)}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
- ${state==='overdue'?`<a class="btn btn-sm btn-outline-danger" href="${invoiceLink(v)}">${tr('Resolve','处理')}</a>`:''}
+ ${isAdmin()&&state==='overdue'?`<a class="btn btn-sm btn-outline-danger" href="${invoiceLink(v)}">${tr('Resolve','处理')}</a>`:''}
  </div></td></tr>`;
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
@@ -1075,7 +1076,7 @@ async function openForm(kind,id,customer,stage='booking'){
   if(!canInvoice(data))return;
   const report=!data.invoiceNo&&data.inspectionReport?.approval?data.inspectionReport:null;
   body=field('invoiceNo',invoiceLabel,'text',true,invoiceNumber(db))+
-   field('paymentState',tr('Payment status','付款状态'),{open:invoiceStates.open,paid:invoiceStates.paid},true,'open')+
+   field('paymentState',tr('Payment status','付款状态'),isAdmin()?{open:invoiceStates.open,paid:invoiceStates.paid}:{open:invoiceStates.open},true,'open')+
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,report?.customer||db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,report?.place||data.place||'')+
@@ -1111,7 +1112,7 @@ async function openForm(kind,id,customer,stage='booking'){
   body=(data.stage==='unsigned'?'<div class="col-12 text-warning">'+tr('Saving this booking will invalidate the unsigned report.','保存预约后，未签署的初检报告将失效。')+'</div>':'')+(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
-  field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
+  field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>id&&!isAdmin()?a.id===data.staff:(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
   field('pest',pestLabel,'text',true,data.issue||'')+field('issue',tr('Booking notes','预约备注'),'area',false);
  }
  const stageTitle=stage==='invoice'?register(data):stage==='inspection'?inspection:stage==='summary'?summary:'';
@@ -1167,8 +1168,8 @@ async function openForm(kind,id,customer,stage='booking'){
    const total=subtotal-Math.round(f.discount.value*100);
    f.reason.required=Number(f.discount.value)>0;
    form.querySelector('[for="field-reason"]').textContent=tr('Discount reason','折扣原因')+(f.reason.required?' *':'');
-   f.received.readOnly=f.paymentState.value==='paid';
-   if(f.received.readOnly)f.received.value=(total/100).toFixed(2);
+   f.received.readOnly=!isAdmin()||f.paymentState.value==='paid';
+   if(!isAdmin())f.received.value='0';else if(f.received.readOnly)f.received.value=(total/100).toFixed(2);
    $('#balance').textContent=tr('Total ','合计 ')+money(total)+tr(' · Owed ',' · 未付 ')+money(total-Math.round(f.received.value*100));
   }
   form.addEventListener('input',calculate);
@@ -1269,6 +1270,7 @@ async function openForm(kind,id,customer,stage='booking'){
    v.invoiceItems=readItems(form);
    v.cents=itemSubtotal(v.invoiceItems)-Math.round(v.discount*100);
    v.paidCents=Math.round(v.received*100);
+   if(!isAdmin()&&v.cents===0)return error(tr('Only administrators can issue zero-total invoices.','零金额发票仅限管理员开具。'));
    if(!Number.isSafeInteger(v.cents)||v.cents<0||v.paidCents>v.cents)return error(tr('Check the discount and payment against the total.','折扣不能超过小计，实收不能超过合计。'));
    v.paymentState=v.paidCents===v.cents?'paid':'open';
    if(v.paymentState==='paid')v.paidAt=v.invoiceCreatedAt;
@@ -1669,6 +1671,7 @@ function route(event){
  const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
  if(!returning){dates=[];stageFilter=null;query=''}
  page=Object.hasOwn(labels,name)?name:'home';
+ if(!isAdmin()&&['inventory','settings'].includes(page)){history.replaceState(null,'','#home');page='home'}
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id))&&iso(new Date(id))===id)selected=id;
  if(editor.classList.contains('show'))closeForm();
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);

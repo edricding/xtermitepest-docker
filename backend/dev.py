@@ -41,6 +41,9 @@ if os.environ['XT_ENV']=='ci':
         check(staff.post('/api/accounts/'+op,json=dict(id='admin')),403)
     check(staff.post('/api/accounts/change',json=dict(current=password,password=password+'2')),204)
     check(staff.get('/api/auth'),401)
+    check(client.post('/api/accounts/create',json=dict(email='other@example.invalid',name='Other',password=password)),204)
+    other=app.test_client()
+    check(other.post('/api/login',json=dict(email='other@example.invalid',password=password)),204)
     check(client.post('/api/logout',json={}),204)
     check(client.get('/api/auth'),401)
 
@@ -73,6 +76,10 @@ if os.environ['XT_ENV']=='ci':
         return client.get('/api/availability').get_json()[day]
     assert slots()==dict(am=False,pm=True)
     change = {**booking,'revision':visit['revision'],'time':'12:00'}
+    check(other.put(path,json=change),403)
+    check(staff.put(path,json={**change,'staff':'admin'}),403)
+    assert other.get('/api/services').json==[]
+    assert other.get('/api/ledger').json['busy'][day]==slots()
     moved = staff.put(path,json=change)
     check(moved,200)
     assert moved.get_json()['code']==visit['code'] and slots()==dict(am=True,pm=False)
@@ -90,10 +97,10 @@ if os.environ['XT_ENV']=='ci':
         with tempfile.TemporaryDirectory() as root:
             os.environ['XT_ARCHIVE_DIR']=root
             report=dict(diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
-                        items=[dict(description='Treatment',qty='2',unit='1.20')],payment='cash' if row['id']==visit['id'] else 'transfer')
+                        items=[dict(description='Treatment',qty='2',unit='1.20'),dict(description='Labour',qty='1',unit='0.15')],payment='cash' if row['id']==visit['id'] else 'transfer')
             draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),photos=picture()))
             check(draft,200)
-            assert draft.json['quote']=='2.40'
+            assert draft.json['quote']=='2.55'
             sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',consent='Test')
             check(staff.post(url+'/archive/approve',data=sign),400)
             from unittest.mock import patch
@@ -114,6 +121,10 @@ if os.environ['XT_ENV']=='ci':
             check(client.get(approved.json['pdfUrl']),401)
             check(client.get(approved.json['inspectionQr']),401)
             check(staff.get(approved.json['inspectionQr']),200)
+            for resource in [approved.json['inspectionQr'],approved.json['pdfUrl'],approved.json['photoUrls']['before'][0],
+                             approved.json['inspectionReport']['approval']['image'],url+'/invoice-settings']:
+                check(other.get(resource),403)
+            assert not other.get('/api/services').json
             link='/api/pdf/'+report_token
             original=staff.get(approved.json['pdfUrl']).data
             assert client.get(link).data==original
@@ -143,8 +154,8 @@ if os.environ['XT_ENV']=='ci':
                 bill=dict(invoiceNo=number+'0001',invoiceItems=[line],billTo='Test',jobLocation='Site',
                           issuedOn=str(today),payBy=str(today),issuer=cfg['company'],
                           received='0',discount='1',reason='Test')
-                def issue():
-                    return staff.post(url+'/invoice',data=dict(settingsRevision=cfg['revision'],qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
+                def issue(who=staff):
+                    return who.post(url+'/invoice',data=dict(settingsRevision=cfg['revision'],qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
                 assert 'bank' not in staff.get(url+'/invoice-settings').json
                 assert draft.json['inspectionReport']['company']==cfg['company']
                 bill['issuer']={**cfg['company'],'name':'Changed'}
@@ -170,6 +181,11 @@ if os.environ['XT_ENV']=='ci':
                     result=issue()
                 check(result,201)
                 check(issue(),409)
+                view=other.get('/api/ledger').json
+                assert not view['bills'] and not view['movements'] and view['nextInvoice']==number+'0002'
+                assert set(view['inventory'][0])=={'id','name','brand','type','unit','qty','price'}
+                check(other.get(result.json['invoicePdf']),403)
+                check(other.get(result.json['invoiceQr']),403)
                 assert stock()['qty']==2 and stock()['value']==600
                 assert result.json['cents']==1900 and ledger()['movements'][0]['revenue']==1900
                 assert staff.get(result.json['invoicePdf']).data.startswith(b'%PDF')
@@ -178,7 +194,9 @@ if os.environ['XT_ENV']=='ci':
                 check(staff.get(result.json['invoiceQr']),200)
                 assert client.get(invoice_link).data==staff.get(result.json['invoicePdf']).data!=original
                 def update(state,expected,restock="yes"):
-                    return staff.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=state,expected=expected,restock=restock))
+                    return admin.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=state,expected=expected,restock=restock))
+                for action in ('paid','cancelled'):
+                    check(staff.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=action,expected='open',restock='yes')),403)
                 check(update('paid','open'),204)
                 check(update('paid','open'),409)
                 assert stock()['qty']==2
@@ -190,14 +208,16 @@ if os.environ['XT_ENV']=='ci':
                 check(update('cancelled','paid'),409)
                 assert stock()['qty']==4 and stock()['value']==1200
                 bill.update(invoiceNo=number+'0002',received='19')
-                check(issue(),201)
+                check(issue(),403)
+                check(issue(admin),201)
                 assert stock()['qty']==2 and len(ledger()['bills'])==2
                 check(staff.get(result.json['invoicePdf']),200)
                 check(update('cancelled','paid','no'),204)
                 assert stock()['qty']==2 and stock()['value']==600
                 assert ledger()['movements'][0]['type']=='consumed'
                 bill.update(invoiceNo=number+'0003',received='5')
-                check(issue(),201)
+                check(issue(),403)
+                check(issue(admin),201)
                 assert stock()['qty']==0
                 check(update('cancelled','open','yes'),204)
                 assert stock()['qty']==2 and stock()['value']==600
@@ -219,6 +239,7 @@ if os.environ['XT_ENV']=='ci':
             check(summary,200)
             check(staff.get(summary.json['photoUrls']['after'][0]),200)
     review(moved.get_json())
+    check(other.post('/api/services',json={**booking,'parentVisitId':visit['id'],'time':'13:00'}),403)
     follow = {**booking,'parentVisitId':visit['id']}
     check(staff.post('/api/services',json=follow),409)
     follow['time']='13:00'
@@ -228,3 +249,37 @@ if os.environ['XT_ENV']=='ci':
     review(second.get_json())
     check(staff.post('/api/services',json={**follow,'parentVisitId':second.get_json()['id'],'time':'14:00'}),201)
     assert len(staff.get('/api/services').get_json())==3
+
+    manager=app.test_client()
+    check(manager.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)
+    third=next(s for s in manager.get('/api/services').json if s['time']=='14:00')
+    other_id=other.get('/api/directory').json['me']
+    reassigned=manager.put('/api/services/'+third['id'],json={**booking,'time':'14:00','staff':other_id,
+        'parentVisitId':third['parentVisitId'],'revision':third['revision']})
+    check(reassigned,200)
+    assert [s['id'] for s in other.get('/api/services').json]==[third['id']]
+    remaining=staff.get('/api/services').json
+    assert len(remaining)==2 and any(s.get('scheduledElsewhere') for s in remaining)
+    assert len(manager.get('/api/ledger').json['bills'])==4
+    assert other.get('/api/ledger').json['bills']==[]
+
+    from pathlib import Path
+    with db() as conn,conn.cursor() as c:
+        for key,expected in [('inspection',4),('invoice',5)]:
+            table=key+'_items'
+            query='SELECT parent_id,line_no,product_id,description,qty,unit_cents FROM '+table+' ORDER BY parent_id,line_no'
+            c.execute(query)
+            before=c.fetchall()
+            assert len(before)==expected and sum(row[1]==2 and row[3]=='Labour' and row[5]==15 for row in before)==(2 if key=='inspection' else 1)
+            if key=='invoice':
+                assert sum(row[2] is not None and row[5]==1000 for row in before)==3
+            sql=next(Path('migrations').glob('*_'+table+'.sql')).read_text()
+            c.execute('START TRANSACTION')
+            try:
+                c.execute('DELETE FROM '+table+' WHERE parent_id=%s',(before[0][0],))
+                c.execute(sql)
+                c.execute(sql)
+                c.execute(query)
+                assert before==c.fetchall()
+            finally:
+                conn.rollback()

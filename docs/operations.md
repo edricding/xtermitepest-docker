@@ -27,3 +27,7 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 订单归档见 [服务归档说明](service-archive.md)，包含 0002 迁移、存储配置和部署验收。
 
 [发票与库存](invoice-inventory.md) 记录开票事务、权限、作废选择、迁移和归档。
+
+## 0005 和 0006 上线
+
+先备份并暂停写入，执行 python migrate.py 后同步切换 API 和前端。核对每个父记录的 JSON 数组长度与明细数，金额核对初检 quote_cents 和发票 total_cents 加 discount_cents。出现差异先检查原始快照与商品关联。回滚保留明细表，若旧版恢复写入，重新升级需手动重跑两条补缺 SQL，迁移器会跳过已登记的版本。不要在业务库运行 dev.py 的 CI 测试。

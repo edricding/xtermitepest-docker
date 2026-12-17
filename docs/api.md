@@ -36,3 +36,7 @@ GET /api/availability 公开返回阿德莱德今天到下月底有订单的日�
 [发票与库存](invoice-inventory.md) 记录开票事务、权限、作废选择、迁移和归档。
 
 GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。详见 [扫码权限和撤销](service-archive.md)。
+
+## 订单范围和权限
+
+详见 [权限](permissions.md)。GET /api/services 仅返回当前用户可见的订单。scheduledElsewhere 为 true 表示后续单已交给其他人。GET /api/ledger 的 busy 仅提供其他人占用的日期和上下午标记，nextInvoice 是全局下一编号预览，并非预留。员工 movements 为空，bills 仅本人，inventory 仅在用耗材。订单改派、员工代收款或作废请求返回 403。

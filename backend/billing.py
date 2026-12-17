@@ -155,6 +155,13 @@ def payment(cur,b,actor,amount):
             VALUES(%s,%s,%s,%s,%s,UTC_TIMESTAMP(),%s)""",
             (uuid.uuid4().hex,b['invoiceId'],amount,b['invoicePayment'],b['invoiceNo'],actor))
 
+def save_items(cur,kind,parent,items):
+    table={'invoice':'invoice_items','inspection':'inspection_items'}[kind]
+    cur.executemany(f"""INSERT INTO {table}(parent_id,line_no,product_id,description,qty,unit_cents)
+        VALUES(%s,%s,%s,%s,%s,%s)""",[
+        (parent,n,line.get('stockId'),line['description'],quantity(line['qty']),money(line['unit']))
+        for n,line in enumerate(items,1)])
+
 def issue(cur,b,actor,report,document,key,checksum):
     day=b['invoiceNo'].split('-')[1]
     seq='invoice-'+day
@@ -168,6 +175,7 @@ def issue(cur,b,actor,report,document,key,checksum):
         discount_cents,snapshot,paid_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,IF(%s,UTC_TIMESTAMP(),NULL))""",
         (b['invoiceId'],b['invoiceNo'],b['id'],b['paymentState'],b['issuedOn'],b['payBy'],b['cents'],
          b['paidCents'],money(b['discount']),json.dumps(b),b['paymentState']=='paid'))
+    save_items(cur,"invoice",b["invoiceId"],b["invoiceItems"])
     cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
         VALUES(%s,%s,'invoice',1,%s,%s,'issued')""",(document,b['id'],key,checksum))
     for x,item in lines:
@@ -180,7 +188,7 @@ def change_status(cur,actor,role,d):
     if not row: abort(404)
     status,snapshot,paid=row
     b=json.loads(snapshot)
-    if role!='admin' and actor!=b['staff']: abort(403)
+    if role!='admin': abort(403)
     if status!=d.get('expected') or status=='cancelled': abort(409)
     if d.get('state')=='paid' and status=='open':
         payment(cur,b,actor,b['cents']-paid)

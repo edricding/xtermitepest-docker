@@ -221,10 +221,19 @@ def service_row(row):
 @app.get('/api/services')
 def services():
     with db() as conn, conn.cursor() as cur:
-        identity(cur)
-        cur.execute(SERVICE_SELECT+' ORDER BY s.appointment DESC,s.code DESC')
+        actor,role=identity(cur)
+        scope,args=('',()) if role=='admin' else (' WHERE s.technician_id=%s',(actor,))
+        cur.execute(SERVICE_SELECT+scope+' ORDER BY s.appointment DESC,s.code DESC',args)
         rows = cur.fetchall()
-        return [with_media(cur,service_row(row)) if row[9]!='booked' else service_row(row) for row in rows]
+        result=[with_media(cur,service_row(row)) if row[9]!='booked' else service_row(row) for row in rows]
+        if role!='admin':
+            # Suppress duplicate follow-up prompts without returning another technician's order.
+            cur.execute('''SELECT child.parent_id FROM services child JOIN services parent
+                ON child.parent_id=parent.id WHERE parent.technician_id=%s AND child.technician_id<>%s''',(actor,actor))
+            scheduled={row[0] for row in cur.fetchall()}
+            for item in result:
+                if item['id'] in scheduled: item['scheduledElsewhere']=True
+        return result
 
 @app.post('/api/services')
 @app.put('/api/services/<uuid:service_id>')
@@ -241,6 +250,7 @@ def save_service(service_id=None):
             cur.execute(SERVICE_SELECT+' WHERE s.id=%s FOR UPDATE',(uid,))
             row = cur.fetchone()
             if not row: abort(404)
+            if role!='admin' and row[3]!=actor: abort(403)
             current = with_media(cur,service_row(row))
             if data.get('revision') != current['revision']: abort(409)
             cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
@@ -254,6 +264,7 @@ def save_service(service_id=None):
                 abort(400)
             if at.year < 1000 or at.strftime('%H:%M') != data['time']: abort(400)
             customer,staff = data['customer'],data['staff']
+            if current and role!='admin' and staff!=actor: abort(403)
             cur.execute('SELECT id FROM customers WHERE id=%s',(customer,))
             if not cur.fetchone(): abort(400)
             cur.execute("""SELECT employee_no FROM users WHERE id=%s AND active=1
@@ -263,8 +274,9 @@ def save_service(service_id=None):
             parent = data.get('parentVisitId') or None
             if current and (parent or '') != current['parentVisitId']: abort(409)
             if parent:
-                cur.execute('SELECT customer_id,appointment,stage FROM services WHERE id=%s FOR UPDATE',(parent,))
+                cur.execute('SELECT customer_id,appointment,stage,technician_id FROM services WHERE id=%s FOR UPDATE',(parent,))
                 prior = cur.fetchone()
+                if prior and not current and role!='admin' and prior[3]!=actor: abort(403)
                 if not prior or prior[0]!=customer or prior[1]>=at or prior[2] not in ('followup','revisit'): abort(409)
                 cur.execute('SELECT id FROM services WHERE parent_id=%s AND id<>%s',(parent,uid))
                 if cur.fetchone(): abort(409)
@@ -323,7 +335,7 @@ def with_media(cur, service):
 def service_file(service_id,file_id):
     uid=str(service_id)
     with db() as conn,conn.cursor() as cur:
-        identity(cur)
+        check_file_access(cur,uid)
         if file_id=='signature':
             cur.execute("""SELECT signature_object FROM approvals a JOIN service_media m
                 ON m.inspection_id=a.inspection_id WHERE m.service_id=%s""",(uid,))
@@ -338,6 +350,13 @@ def service_file(service_id,file_id):
     mime='application/pdf' if ext=='pdf' else 'image/'+ext
     return Response(archive.get(key),mimetype=mime,headers={'Cache-Control':'private, no-store',
         'X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="'+key.split('/')[-1]+'"'})
+
+def check_file_access(cur,uid):
+    actor,role=identity(cur)
+    if role!='admin':
+        cur.execute('SELECT technician_id FROM services WHERE id=%s',(uid,))
+        row=cur.fetchone()
+        if not row or row[0]!=actor: abort(403)
 
 def report_snapshot(cur,service,data):
     try:
@@ -354,7 +373,7 @@ def report_snapshot(cur,service,data):
                 x=billing.locked(cur,billing.text(item['stockId'],64))
                 label=' · '.join(filter(None,[x['brand'],x['name']]))
                 if x['archived'] or x['type']!='consumable' or item['description']!=label or billing.money(item['unit'])!=x['price']: abort(409)
-            cents+=int(item['qty'])*round(float(item['unit'])*100)
+            cents+=int(item['qty'])*billing.money(item['unit'])
     except (ValueError,KeyError,TypeError): abort(400)
     cur.execute('SELECT c.name,u.name FROM customers c JOIN users u ON u.id=%s WHERE c.id=%s',
                 (service['staff'],service['customer']))
@@ -417,6 +436,7 @@ def save_archive(service_id,action):
             cur.execute("""INSERT INTO inspections(id,service_id,revision,findings,proposal,quote_cents,payment_method,snapshot)
                            VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",(report['revision'],uid,number,report['diagnosis'],
                            report['work'],cents,report['payment'],json.dumps(report)))
+            billing.save_items(cur,"inspection",report["revision"],report["items"])
             cur.execute("""INSERT INTO service_media(service_id,inspection_id,version) VALUES(%s,%s,%s)
                 ON DUPLICATE KEY UPDATE inspection_id=VALUES(inspection_id),version=VALUES(version)""",(uid,report['revision'],version))
         elif action=='approve':
@@ -448,13 +468,29 @@ import billing
 def ledger():
     with db() as conn,conn.cursor() as cur:
         conn.begin()
-        identity(cur)
-        cur.execute(billing.PRODUCTS+' ORDER BY name,id')
-        products=[billing.product(row) for row in cur.fetchall()]
-        cur.execute('SELECT snapshot FROM stock_movements ORDER BY created_at DESC')
-        events=[json.loads(row[0]) for row in cur.fetchall()]
-        events.sort(key=lambda m:m['at'],reverse=True)
-        cur.execute('SELECT i.status,i.snapshot,i.paid_cents,i.paid_at,i.voided_at,v.restock FROM invoices i LEFT JOIN invoice_voids v ON v.invoice_id=i.id ORDER BY i.number DESC')
+        actor,role=identity(cur)
+        events=[]
+        busy={}
+        if role=='admin':
+            cur.execute(billing.PRODUCTS+' ORDER BY name,id')
+            products=[billing.product(row) for row in cur.fetchall()]
+            cur.execute('SELECT snapshot FROM stock_movements ORDER BY created_at DESC')
+            events=[json.loads(row[0]) for row in cur.fetchall()]
+            events.sort(key=lambda m:m['at'],reverse=True)
+        else:
+            cur.execute("""SELECT id,name,brand,category,unit,quantity,sale_price FROM products
+                WHERE archived=0 AND category='consumable' ORDER BY name,id""")
+            products=[dict(zip(('id','name','brand','type','unit','qty','price'),row)) for row in cur.fetchall()]
+            cur.execute('SELECT DISTINCT DATE(appointment),HOUR(appointment)<12 FROM services WHERE technician_id<>%s',(actor,))
+            for day,am in cur.fetchall():
+                busy.setdefault(day.isoformat(),dict(am=True,pm=True))['am' if am else 'pm']=False
+        today=datetime.now(ZoneInfo('Australia/Adelaide')).strftime('%Y%m%d')
+        cur.execute('SELECT last_number FROM sequences WHERE name=%s',('invoice-'+today,))
+        next_number='INV-'+today+'-'+str((cur.fetchone() or (0,))[0]+1).zfill(4)
+        scope,args=('',()) if role=='admin' else (' WHERE s.technician_id=%s',(actor,))
+        cur.execute('''SELECT i.status,i.snapshot,i.paid_cents,i.paid_at,i.voided_at,v.restock
+            FROM invoices i JOIN services s ON s.id=i.service_id
+            LEFT JOIN invoice_voids v ON v.invoice_id=i.id'''+scope+' ORDER BY i.number DESC',args)
         bills=[]
         for state,snapshot,paid,paid_at,voided_at,restock in cur.fetchall():
             bill=json.loads(snapshot)
@@ -464,7 +500,7 @@ def ledger():
             if voided_at: bill['voidedAt']=voided_at.isoformat()+'Z'
             bills.append(bill)
         conn.commit()
-        return dict(inventory=products,movements=events,bills=bills)
+        return dict(inventory=products,movements=events,bills=bills,busy=busy,nextInvoice=next_number)
 
 @app.post('/api/products')
 def write_product():
@@ -481,6 +517,7 @@ def invoice_status():
     with db() as conn,conn.cursor() as cur:
         conn.begin()
         actor,role=identity(cur)
+        if role!='admin': abort(403)
         billing.change_status(cur,actor,role,payload())
         conn.commit()
         return '',204
@@ -497,7 +534,7 @@ def create_invoice(service_id):
     uid=str(service_id)
     request.max_content_length=24*1024*1024
     with db() as conn,conn.cursor() as cur:
-        identity(cur)
+        _,role=identity(cur)
         data=request.form
         service=invoice_source(cur,uid,data)
         try:
@@ -505,6 +542,7 @@ def create_invoice(service_id):
         except ValueError: abort(400)
         site_config.apply_invoice(cur,service,invoice,data.get('settingsRevision'))
         bill=billing.invoice_data(service,invoice)
+        if role!='admin' and (bill['paidCents'] or bill['paymentState']=='paid'): abort(403)
         list(billing.deductions(cur,bill,service['inspectionReport']))
     tile,token_hash=archive.make_qr()
     pdf,_,mime=archive.image(request.files.get('page'),'page',tile,data.get('qrBox'))
@@ -514,7 +552,8 @@ def create_invoice(service_id):
     archive.save_qr(key,tile)
     with db() as conn,conn.cursor() as cur:
         conn.begin()
-        actor,_=identity(cur)
+        actor,role=identity(cur)
+        if role!='admin' and (bill['paidCents'] or bill['paymentState']=='paid'): abort(403)
         service=invoice_source(cur,uid,data)
         site_config.apply_invoice(cur,service,invoice,data.get('settingsRevision'),True)
         billing.issue(cur,bill,actor,service['inspectionReport'],doc,key,hashlib.sha256(pdf).digest())
@@ -526,7 +565,7 @@ def create_invoice(service_id):
 @app.get('/api/services/<uuid:service_id>/files/<file_id>/qr')
 def document_qr(service_id,file_id):
     with db() as conn,conn.cursor() as cur:
-        identity(cur)
+        check_file_access(cur,str(service_id))
         cur.execute("""SELECT object_key FROM documents WHERE service_id=%s AND id=%s
           AND token_hash IS NOT NULL AND status IN ('signed','issued')""",(str(service_id),file_id))
         row=cur.fetchone()

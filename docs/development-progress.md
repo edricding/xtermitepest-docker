@@ -11,3 +11,5 @@ Customers 已在开发分支接入 MySQL，旧浏览器客户资料保留在原�
 Windows 本机已安装 Docker Desktop 与 WSL。2026-12-17 已通过容器重建、MySQL 持久化、迁移、上传和导出目录读写验证。Edge 在 http://localhost:8080/login.html 登录成功，退出后会话失效。参见 operations.md 和 TODO.md。
 
 开发分支已接入新签初检报告和新开发票的二维码。Poppler 渲染与 ZXing 解码测试、临时 MySQL 匿名读取及作废测试通过。未上线，真实 GCS 与外网手机扫码待验证。详见 [服务归档](service-archive.md)。
+
+开发分支已限制员工订单、账单、库存及附件范围，改派、收款、作废限管理员。初检和发票同事务写逐行明细，迁移 0005、0006 补历史数据。见 [权限](permissions.md)、[数据表](database.md) 与 [部署](operations.md)。未部署生产。

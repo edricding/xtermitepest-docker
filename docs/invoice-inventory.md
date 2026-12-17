@@ -11,9 +11,9 @@
 ## 实现与权限
 
 - backend/billing.py 处理商品、金额和流水。xtapi.py 注册接口。前端位于 dashboard/js 的 portal.js、inventory.js、billing.js 和 documents.js。
-- GET /api/ledger 返回 inventory、movements 和 bills，限已登录管理员和员工。旧浏览器的演示库存和发票不导入。POST /api/products 仅管理员，op 为 new、receive、edit 或 archive。更改现有商品带 id、revision。删除为归档并核销余额，保留流水。
-- POST /api/services/{uuid}/invoice 限指派技术员与管理员，multipart 字段 revision、invoice JSON 和 page JPEG，最大请求 24 MiB。服务端先核对已签报告、价格、数量和可用库存，再生成单页 PDF 并上传。事务中重新检查订单和库存，按商品编号锁行，写发票、支付、出库及文档。active_service 唯一约束限制每单一张有效发票。编号 INV-YYYYMMDD-0001 以阿德莱德当天为准，浏览器预览，数据库 sequences 核准。冲突返回 409，刷新后重新开票。
-- POST /api/invoices/status 限管理员或指派技术员，传 number、expected 和 state。paid 补齐余款，cancelled 要求 restock 为 yes 或 no。锁行检查预期状态，重复变更不会重复入账。数据库保留开具快照，页面叠加当前支付与作废状态。
+- GET /api/ledger 返回 inventory、movements 和 bills，按[权限](permissions.md)过滤。旧浏览器的演示库存和发票不导入。POST /api/products 仅管理员，op 为 new、receive、edit 或 archive。更改现有商品带 id、revision。删除为归档并核销余额，保留流水。
+- POST /api/services/{uuid}/invoice 限指派技术员与管理员，员工只能开实收为零且总额大于零的待付款发票。multipart 字段 revision、settingsRevision、qrBox、invoice JSON 和 page JPEG，最大请求 24 MiB。服务端先核对已签报告、价格、数量和可用库存，再生成单页 PDF 并上传。事务中重新检查订单和库存，按商品编号锁行，写发票、支付、出库及文档。active_service 唯一约束限制每单一张有效发票。编号 INV-YYYYMMDD-0001 以阿德莱德当天为准，浏览器预览，数据库 sequences 核准。冲突返回 409，刷新后重新开票。
+- POST /api/invoices/status 仅管理员，传 number、expected 和 state。paid 补齐余款，cancelled 要求 restock 为 yes 或 no。锁行检查预期状态，重复变更不会重复入账。数据库保留开具快照，页面叠加当前支付与作废状态。
 
 ## 归档和上线
 

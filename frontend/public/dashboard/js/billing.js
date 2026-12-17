@@ -11,6 +11,7 @@ function invoiceLink(v){
 }
 function invoiceNumber(db){
  const prefix='INV-'+today().replaceAll('-','')+'-';
+ if(db.nextInvoice?.startsWith(prefix))return db.nextInvoice;
  let last=0;
  for(const {invoiceNo} of invoices(db)){
   if(invoiceNo.startsWith(prefix))last=Math.max(last,Number(invoiceNo.slice(prefix.length))||0);
@@ -18,6 +19,7 @@ function invoiceNumber(db){
  return prefix+String(last+1).padStart(4,'0');
 }
 function invoiceMenu(v){
+ if(!isAdmin())return '';
  if(v.paymentState==='cancelled'){
   const service=read().visits.find(row=>row.id===v.id);
   const decision=v.invoiceItems.some(item=>item.stockId)&&typeof v.restocked==='boolean'?
