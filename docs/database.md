@@ -1,6 +1,6 @@
 # 后台数据字典与迁移清单
 
-本档对应本地静态版。字段名以 frontend/public/dashboard/js/portal.js 和 frontend/public/assets/js/schedule.js 为准。下文的目标表、外键和事务约束供后端开发使用，目前没有数据库、真实登录、授权或跨设备同步。修改表单、状态或存储结构时同步更新本档。
+当前已建 19 张业务表及 schema_migrations。已接入范围见 development-progress.md，结构以 backend/schema.sql 和增量迁移为准。下文为业务映射和后续设计参考。
 
 ## 发票逾期（后端开发前提醒用户，尚未实现）
 

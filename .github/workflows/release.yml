@@ -30,6 +30,7 @@ jobs:
           node --check frontend/public/assets/js/login.js
           bash -n server/deploy.sh
       - run: |
+          echo "$GITHUB_SHA" > frontend/public/version.txt
           docker compose up --build --wait
           docker compose exec -T api python migrate.py
           docker compose exec -T api python migrate.py
@@ -61,4 +62,3 @@ jobs:
         run: |
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
           gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$GITHUB_SHA" --notes "Tested Linux images"
-

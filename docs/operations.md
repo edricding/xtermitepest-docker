@@ -1,0 +1,23 @@
+# 本地开发和上线
+
+## 本地
+
+Windows 重启后启动 Docker Desktop，选择 Linux 容器。项目根目录运行 `pwsh -File dev.ps1 up`，等待数据库健康检查、迁移和本地账号初始化。访问 http://localhost:8080/login.html ，使用 admin@example.invalid 和 dev.env 的 DEV_PASSWORD。使用 localhost，以便浏览器接受 Secure Cookie。初始密码只在首次创建时使用。
+
+数据在 E:/_temp_for_codex/xtermitepest。mysql 保存本地 MySQL 数据，uploads 和 exports 预留给后续文件接口，dev.env 存放随机开发密码。不要清理整个目录。修改源码后重新运行 up。查看日志用 `pwsh -File dev.ps1 logs`，停止用 `pwsh -File dev.ps1 down`。不在本地使用线上密码或生产备份。
+
+## 测试与发布
+
+PR 运行 .github/workflows/release.yml 的 test。检查脚本、构建镜像、启动临时 MySQL、运行两次迁移，使用 backend/dev.py 测试账号和会话，检查登录页及匿名拦截。测试账号只写入临时数据库。main 通过后发布 deploy-加完整提交哈希的 images.tar.gz。公开仓库禁止上传任何用户文件、环境配置或密钥。严格限制 main 写权限。
+
+悉尼 VM 上 /etc/cron.d/xt-release 每三分钟执行 /opt/xt/server/deploy.sh。核对 main、标签及 GitHub 提供的 SHA256，加载镜像，迁移后只重建 api 和 web。可能短暂中断。生产项目名 server，持久卷 server_data。生产配置使用 images.yml、xt.conf 和服务器上的 .env。宿主机脚本及配置更新需单独通过 IAP 审核安装。旧 docker-compose.yml 用于原版本回退与备份，不能直接用它启动新版本。
+
+检查 GitHub Actions、Releases、官网 /version.txt 和 /login.html，确认 /api/directory 未登录返回 401。异常时在 VM 查看 /var/log/xt-deploy.log、.current、.previous、.paused 和 docker ps。若没有新版本，已有容器不会重启。
+
+## 回滚与迁移
+
+在 /opt/xt/server 运行 `sudo bash deploy.sh rollback` 回到上一版并暂停自动更新。新版本启动或健康检查失败时脚本也会暂停并尝试恢复。核实版本、修复原因并确认 main 已安全后，执行 `sudo mv .paused .paused-resolved` 再运行 `sudo bash deploy.sh`。保留当前、上一版和最初的本机构建镜像。检查磁盘用 docker system df，不要清理数据库卷。
+
+backend/schema.sql 只初始化空库。新变更在 backend/migrations 新增按序编号、单条、可重试的 SQL。已执行文件禁止修改。migrate.py 以数据库锁防并发，记录 SHA256。迁移失败时检查部分执行的 DDL，先修复再重试。应用回滚不回滚数据库，采用先扩展后清理的兼容变更。高风险操作前独立备份。
+
+server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL 到私有桶 backups/。恢复演练须在独立临时 MySQL 8.4 环境中解压导入，核对表数、迁移记录、关键关联和抽样行数。不要覆盖生产。证书每天检查两次。

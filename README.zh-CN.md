@@ -12,30 +12,7 @@
 
 X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务。访客可以在中英文官网了解服务、查看上门时间并咨询报价。后台用于管理客户档案、服务记录和后续跟进。
 
-**当前版本仅供本地演示，请使用模拟数据。** 登录页不验证身份，角色分组只用于展示。任何能打开后台的人都能使用全部功能。
-
-## 本地运行
-
-在项目根目录使用 Python 3 启动静态服务器。
-
-```sh
-python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public
-```
-
-也可以使用 Docker 和 Nginx，两种启动方式任选一种。
-
-```sh
-docker build -t xtermitepest-docker .
-docker run --rm -p 127.0.0.1:8080:80 xtermitepest-docker
-```
-
-| 页面 | 中文 | English |
-| --- | --- | --- |
-| 官网 | [首页](http://127.0.0.1:8080/zh.html) | [Home](http://127.0.0.1:8080/) |
-| 登录 | [登录页](http://127.0.0.1:8080/login-zh.html) | [Log in](http://127.0.0.1:8080/login.html) |
-| 后台 | [工作台](http://127.0.0.1:8080/dashboard/?lang=zh) | [Dashboard](http://127.0.0.1:8080/dashboard/) |
-
-登录时无需填写邮箱和密码，直接点击「登录」即可进入工作台。在终端按 Ctrl+C 可停止服务。
+登录和账号管理已使用 MySQL。其他模块请使用测试数据。启动 Docker Desktop 后，在项目根目录运行 `pwsh -File dev.ps1 up`，打开[本地登录页](http://localhost:8080/login.html)。
 
 ## 后台操作流程
 
@@ -58,21 +35,6 @@ docker run --rm -p 127.0.0.1:8080:80 xtermitepest-docker
 
 ## 数据保存与项目结构
 
-请在同一浏览器配置下，用相同的协议、主机名和端口打开官网与后台。修改会同步到其他同源标签页，换浏览器或设备后数据不互通。清除网站数据会删除本地记录和照片。
+客户、订单、库存、发票和设置仍使用浏览器存储。照片暂存于 IndexedDB。
 
-| 位置 | 内容 |
-| --- | --- |
-| `frontend/public/` | 中英文官网、登录页和共用资源 |
-| `frontend/public/assets/` | 官网资源按 `css/`、`js/`、`images/`、`fonts/` 分类 |
-| `frontend/public/dashboard/` | `index.html` · `css/` · `js/` · `images/` · `fonts/` · Boron、Bootstrap 5 后台及 Select2、Flatpickr、Dropzone 组件 |
-| `frontend/public/assets/js/schedule.js` | 官网与后台共用的排期逻辑 |
-| `localStorage` | `xt.office.v1` 保存账号、客户、服务记录、发票和库存，`xt.availability.v1` 保存排期与显示设置 |
-| `IndexedDB` | `xt.servicePhotos` 保存服务照片 |
-| [`template/email/`](template/email/README.md) | 独立邮件模板、预览及预约示例数据 |
-| `design/` | 品牌源文件和导出素材，位于网站目录之外 |
-| `server/nginx/default.conf` | 静态服务器配置 |
-| `backend/` | 后续接口开发说明 |
-
-Docker 镜像只提供静态前端。正式使用客户信息前，需要接入服务端身份验证、权限控制和共享存储。
-
-[后台数据字典、关联图与迁移清单](docs/database.md)
+[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md)

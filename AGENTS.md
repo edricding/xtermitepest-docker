@@ -1,0 +1,10 @@
+# X Termite 开发入口
+
+先运行 `git status -sb`，阅读 docs/development-progress.md。按任务查阅相关文件，避免整仓扫描、整页浏览器快照和完整日志。保留正在进行的工作，用户追加要求时继续跟踪未完成项。
+
+- 业务规则见 docs/business-rules.md，数据字典见 docs/database.md，具体字段以 backend/schema.sql 和 backend/migrations 为准。
+- API 与权限见 docs/api.md 和 docs/permissions.md。登录与账户已有真实数据，业务演示数据禁止用于生产业务。服务端必须验证身份及操作权限。
+- 前端入口见 docs/architecture.md。保持 Boron 组件和中英文同步。样式、脚本和图片各自归档。修改视觉设计时遵循用户的设计技能要求。
+- 开发、测试、部署、回滚见 docs/operations.md。只用本地测试账号。不要提交凭据、客户资料、数据库文件、照片、备份或浏览器导出数据。
+- main 推送会自动上线。先在分支开发，按用户授权发布。日常验证优先用 Git、Actions 状态和 HTTPS，不需要打开 Cloud Shell。涉及服务器脚本、证书或 Compose 配置时单独核对生产环境。
+- 每次交付更新相关接口、迁移说明、进度与 TODO。说明测试范围和未验证项。
