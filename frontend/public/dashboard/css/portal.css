@@ -459,3 +459,107 @@ body:has(.photo-viewer[open]){overflow:hidden}
  color:white;
 }
 [data-invoice-state="cancelled"]:is(:hover,:focus-visible) .ti {color:inherit}
+
+/* Notifications: Boron dropdown plus the server-paginated inbox. */
+.notification-bell{position:relative}
+.noti-icon-badge{position:absolute;top:-5px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--bs-danger);color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--bs-body-bg);pointer-events:none}
+.noti-icon-badge[hidden]{display:none!important}
+.quickbar .notification-menu{width:min(390px,calc(100vw - 20px));max-width:calc(100vw - 20px);overflow:hidden;background-color:var(--bs-body-bg)}
+.notification-menu-header{display:flex;align-items:center;gap:8px;padding:12px 16px!important}
+.quickbar .notification-read-all{flex:0 0 auto;min-height:0!important;padding:2px 0!important;font-size:12px;font-weight:600;line-height:1.4;text-decoration:none;white-space:nowrap}
+.notification-read-all:disabled{opacity:.45}
+.notification-menu-list{max-height:min(380px,62vh);overflow-y:auto;overscroll-behavior:contain;background-color:var(--bs-body-bg)}
+.quickbar .notification-menu .notification-item{display:block;background-color:var(--bs-body-bg);border-left:3px solid transparent;padding:12px 14px;overflow:visible;white-space:normal;text-decoration:none}
+.quickbar .notification-menu .notification-item:hover,.quickbar .notification-menu .notification-item:focus-visible{background-color:var(--bs-tertiary-bg)}
+.quickbar .notification-menu .notification-item.notification-unread{background-color:#f3f6ff;border-left-color:var(--bs-primary)}
+.notification-type-icon{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;flex:0 0 auto;line-height:1}
+.notification-type-icon i{font-size:20px!important;line-height:1}
+.notification-tone-assigned{color:#3f57e8;background:#edf0ff}
+.notification-tone-signed{color:#30824a;background:#e9f6ee}
+.notification-tone-followup{color:#b75c00;background:#fff0dc}
+.notification-tone-overdue{color:#c24141;background:#fdecec}
+.notification-tone-stock{color:#936600;background:#fff5d4}
+.notification-compact-copy{display:block;min-width:0}
+.notification-compact-copy .notification-title{font-size:14px;font-weight:600;line-height:1.35}
+.notification-compact-copy .notification-summary{display:-webkit-box;margin-top:2px;overflow:hidden;color:var(--bs-secondary-color);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.notification-menu-item:not(.notification-unread) .notification-title{color:var(--bs-secondary-color);font-weight:500}
+.notification-time{margin-top:4px;color:var(--bs-secondary-color);font-size:11.5px!important}
+.notification-unread-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bs-primary);flex:0 0 auto}
+.notification-avatar-dot{position:absolute;top:-1px;right:-1px;width:9px;height:9px;border:2px solid var(--bs-body-bg);box-sizing:content-box}
+.notification-menu-message{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:160px;padding:24px;color:var(--bs-secondary-color);font-size:13px;text-align:center}
+.notification-menu-message>i{font-size:28px}
+.notification-menu-message .btn{min-height:0}
+.notification-menu-warning{padding:8px 14px;border-bottom:1px solid var(--bs-border-color);background:#fff8e8;font-size:12px}
+.notification-menu-warning .btn{min-height:0;padding:0;font-size:12px;text-decoration:underline}
+.quickbar .notification-view-all{display:block;padding:10px 14px!important;background:var(--bs-body-bg);color:var(--bs-body-color);font-weight:600;text-align:center;text-decoration:none}
+.quickbar .notification-view-all:hover,.quickbar .notification-view-all:focus-visible{background-color:var(--bs-tertiary-bg)}
+.notification-view-all i{margin-left:4px;font-size:14px!important;vertical-align:middle}
+
+.notification-center{background-color:var(--bs-body-bg)}
+.notification-center .card-body{background-color:var(--bs-body-bg)}
+.notification-center .notification-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);align-items:center;gap:12px;padding:16px 18px;background-color:var(--bs-body-bg)}
+.notification-tools-title{font-size:17px}
+#notification-search{grid-column:2;width:100%;max-width:none;margin:0}
+.notification-filter-group{display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.notification-filter-group .form-select{width:auto;max-width:100%;height:42px;margin:0}
+.notification-filter-toggle{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;min-width:154px;max-width:100%}
+.notification-filter-toggle i{font-size:17px}
+#notification-type-filter .dropdown-menu{min-width:250px;max-width:calc(100vw - 24px)}
+#notification-type-filter .dropdown-item{gap:8px!important;white-space:normal}
+#notification-type-filter .notification-type-icon{width:28px;height:28px}
+#notification-type-filter .notification-type-icon i{font-size:15px!important}
+.notification-date{flex:0 1 250px;min-width:210px;height:42px;margin:0}
+.notification-date .input-group-text{background:transparent}
+.notification-date .form-control{min-height:42px;height:42px;margin:0;cursor:pointer;font-size:13px}
+#notification-reset-filters{display:inline-grid;place-items:center;flex:0 0 42px;width:42px;padding:0}
+#notification-results{min-width:0}
+.notification-loading{display:flex;align-items:center;justify-content:center;gap:8px;padding:48px 20px;font-size:13px}
+.notification-empty-state{padding:52px 20px}
+.notification-empty-icon{display:inline-grid;place-items:center;width:52px;height:52px;margin-bottom:10px;border-radius:50%;background:var(--bs-tertiary-bg);font-size:25px}
+.notification-empty-state p{font-size:15px}
+.notification-error{margin:16px}
+.notification-pagination{padding:12px 18px!important;border-top:1px solid var(--bs-border-color);background:var(--bs-body-bg)}
+.notification-pagination .page-link{min-width:32px;text-align:center}
+.notification-table th:last-child{text-align:left}
+.notification-type-label{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:13px;font-weight:600}
+.notification-table .notification-type-icon{width:34px;height:34px}
+.notification-table .notification-type-icon i{font-size:17px!important}
+.notification-type-text{min-width:0;white-space:normal}
+.notification-copy{display:flex;align-items:flex-start;gap:9px;min-width:220px;max-width:470px;white-space:normal}
+.notification-copy .notification-unread-dot{margin-top:5px}
+.notification-copy .notification-title{display:block;margin-bottom:2px;font-size:14px;font-weight:500}
+.notification-unread .notification-copy .notification-title{color:var(--bs-body-color);font-weight:700}
+.notification-row:not(.notification-unread) .notification-copy{color:var(--bs-secondary-color)}
+.notification-copy .notification-summary{white-space:normal;overflow-wrap:anywhere;color:var(--bs-secondary-color);font-size:13px;line-height:1.5}
+.notification-row.notification-unread{background-color:#f8faff}
+.notification-status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;white-space:nowrap}
+.notification-status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#8996a6;flex:0 0 auto}
+.notification-status-pending{color:#895000}
+.notification-status-pending .notification-status-dot{background:#d98218}
+.notification-status-resolved{color:#15715a}
+.notification-status-resolved .notification-status-dot{background:#15976e}
+.notification-status-info{color:#415e96}
+.notification-status-info .notification-status-dot{background:#5f7bb3}
+@media(max-width:767px){
+ .notification-center .notification-tools{grid-template-columns:minmax(0,1fr);padding:14px;gap:10px}
+ .notification-tools-title{grid-column:1/-1;width:auto}
+ #notification-search{grid-column:1/-1;max-width:none;width:100%}
+ .notification-filter-group{display:flex;grid-column:1/-1;width:100%}
+ .notification-filter-group #notification-type-filter{flex:1 1 100%}
+ .notification-filter-toggle{width:100%}
+ .notification-filter-group .form-select{flex:1 1 calc(50% - 4px);width:auto;min-width:0}
+ .notification-date{flex:1 1 calc(100% - 50px);min-width:0}
+ #notification-reset-filters{flex:0 0 42px}
+}
+@media(max-width:575px){
+ #bar .quickbar .notification-read-all{width:auto;height:auto;min-width:max-content}
+ .notification-copy{min-width:0;max-width:100%}
+ .notification-type-icon{width:34px;height:34px}
+ .notification-menu-header{padding:12px 14px!important}
+ .notification-pagination{padding:12px 14px!important}
+ .notification-error{margin:14px}
+ #notification-type-filter .dropdown-menu{min-width:min(250px,calc(100vw - 44px))}
+}
+@media(prefers-reduced-motion:reduce){
+ .notification-loading .spinner-border{animation:none}
+}

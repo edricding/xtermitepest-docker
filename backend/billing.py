@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from flask import abort, request
 import archive
+import notifications
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -31,11 +32,11 @@ def quantity(value, minimum=1):
 def rounded(n,d):
     return (2*n+d)//(2*d) if d else 0
 
-PRODUCTS='SELECT id,name,brand,notes,category,unit,quantity,stock_value,sale_price,archived FROM products'
+PRODUCTS='SELECT id,name,brand,notes,category,unit,quantity,stock_value,sale_price,archived,low_stock_threshold FROM products'
 
 def product(row):
     if not row: abort(409)
-    item=dict(zip(('id','name','brand','notes','type','unit','qty','value','price','archived'),row))
+    item=dict(zip(('id','name','brand','notes','type','unit','qty','value','price','archived','lowStockThreshold'),row))
     item.update(cost=rounded(item['value'],item['qty']),revision=hashlib.sha256(repr(row).encode()).hexdigest())
     return item
 
@@ -60,6 +61,14 @@ def move(cur,x,actor,kind,delta,cost,bill=None,sale=None,net=None):
         balance,cost_cents,revenue_cents,snapshot) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
         (uuid.uuid4().hex,x['id'],event.get('visitId'),(bill or {}).get('invoiceId'),actor,kind,
          delta,balance,cost,net,json.dumps(event)))
+    notifications.sync_product(cur,x['id'])
+
+def low_threshold(value):
+    if value is None:return None
+    value=str(value).strip()
+    if not value:return None
+    if not re.fullmatch('[0-9]{1,10}',value) or int(value)>4294967295:abort(400)
+    return int(value)
 
 def change_product(cur,actor,d):
     op=d.get('op')
@@ -76,10 +85,16 @@ def change_product(cur,actor,d):
         if cur.fetchone(): abort(409)
         if op=='new':
             if d.get('type') not in ('asset','equipment','consumable'): abort(400)
-            cur.execute("""INSERT INTO products(name,brand,notes,sale_price,id,category,unit,quantity,stock_value)
-                VALUES(%s,%s,%s,%s,%s,%s,%s,0,0)""",(*fields,uid,d['type'],text(d.get('unit'),32)))
+            threshold=low_threshold(d.get('lowStockThreshold'))
+            if d['type']!='consumable' and threshold is not None:abort(400)
+            cur.execute("""INSERT INTO products(name,brand,notes,sale_price,id,category,unit,quantity,stock_value,
+                low_stock_threshold) VALUES(%s,%s,%s,%s,%s,%s,%s,0,0,%s)""",
+                (*fields,uid,d['type'],text(d.get('unit'),32),threshold))
         else:
-            cur.execute('UPDATE products SET name=%s,brand=%s,notes=%s,sale_price=%s WHERE id=%s',(*fields,uid))
+            threshold=low_threshold(d['lowStockThreshold']) if 'lowStockThreshold' in d else x['lowStockThreshold']
+            if x['type']!='consumable' and threshold is not None:abort(400)
+            cur.execute('UPDATE products SET name=%s,brand=%s,notes=%s,sale_price=%s,low_stock_threshold=%s WHERE id=%s',
+                        (*fields,threshold,uid))
         x=locked(cur,uid)
     if op in ('new','receive'):
         qty=quantity(d.get('qty'),0 if op=='new' else 1)
@@ -87,6 +102,7 @@ def change_product(cur,actor,d):
         if qty: move(cur,x,actor,'receive',qty,qty*cost)
     if op=='archive':
         move(cur,x,actor,'archive',-x['qty'],x['value'])
+    notifications.sync_product(cur,uid)
     return dict(id=uid)
 
 def invoice_data(service,d):
@@ -205,3 +221,4 @@ def change_status(cur,actor,role,d):
         cur.execute("UPDATE invoices SET status='cancelled',voided_at=UTC_TIMESTAMP() WHERE id=%s",(b['invoiceId'],))
         cur.execute("UPDATE documents SET status='cancelled' WHERE id=%s",(b['invoicePdf'].split('/')[-1],))
     else: abort(400)
+    notifications.resolve_subject(cur,'invoice.overdue',b['invoiceId'])

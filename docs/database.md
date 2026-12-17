@@ -4,11 +4,17 @@
 
 基础表见 schema.sql，新增表及 schema_migrations 由迁移流程管理。已接入范围见 development-progress.md，结构以 backend/schema.sql 和增量迁移为准。下文为业务映射和后续设计参考。
 
+## 站内通知（开发分支）
+
+详见[站内通知](notifications.md)。复用已有 `notifications` 表，保留 `id、user_id、event_key、payload、created_at、read_at` 和 `UNIQUE(user_id,event_key)`。迁移 `0007_notifications_inbox.sql` 增加 `kind VARCHAR(40) NULL`（五类事件键之一）、`subject_id VARCHAR(64) NULL`（订单/发票/商品 ID，不是带级联删除的外键）、`resolved_at DATETIME NULL`，以及收件箱、待处理、业务对象三个查询索引。旧表已有未知行保持 `kind=NULL` 不删除，新接口忽略。
+
+`read_at` 表示已读，`resolved_at` 表示待处理提醒解除；解除时同时补写未设置的 `read_at`。`payload` 是结构化显示内容，不存敏感凭据或文件。迁移 `0008_service_notification_versions.sql` 给 `services` 增加 `assignment_version、followup_version`（无符号非空，默认 0），由新代码在真实改派或新一轮跟进时递增以生成新事件键。迁移 `0009_product_low_stock.sql` 给 `products` 增加 `low_stock_threshold INT UNSIGNED NULL`（消耗品可空预警阈值，0 有效，NULL 关闭）和 `low_stock_version`（轮次）。这些列不参与库存价值和成本计算。事件写入与业务在同一事务；查询只返回当前会话自己的可见行。
+
 ## 发票逾期
 
-按阿德莱德日期超过 payBy 且状态为 open 时显示逾期。管理员手工处理，禁止自动作废、回补或退款。详见[发票与库存](invoice-inventory.md)。
+按阿德莱德日期超过 payBy 且状态为 open 时显示逾期。管理员手工处理，禁止自动作废、回补或退款。详见[发票与库存](invoice-inventory.md)和[站内通知](notifications.md)。
 
-- [ ] 系统通知提醒管理员，包含发票号、客户、逾期金额、到期时间和原发票详情链接。按发票、事件和管理员去重，任务重试不重复发送。
+- [x] 站内通知提醒启用中的管理员，包含发票号、订单号、客户、实际未收金额、到期日和按读取日计算的逾期天数。事件键为发票 ID，每人一条，读取或重复检查不解除、不重复；部分付款按 `total_cents - paid_cents`，确认收款或作废时解除。
 
 ## 数据源
 

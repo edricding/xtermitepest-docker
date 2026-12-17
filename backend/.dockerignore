@@ -9,3 +9,5 @@
 !archive.py
 !billing.py
 !site_config.py
+!notifications.py
+!notifications_test.py

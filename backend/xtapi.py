@@ -288,6 +288,12 @@ def save_service(service_id=None):
                     cur.execute("UPDATE services SET stage='booked' WHERE id=%s",(uid,))
                 cur.execute("""UPDATE services SET customer_id=%s,technician_id=%s,appointment=%s,
                                location=%s,pest=%s,notes=%s WHERE id=%s""",(*fields,uid))
+                if staff != current['staff']:
+                    notifications.revoke_service_access(cur,current['staff'],uid)
+                    cur.execute('UPDATE services SET assignment_version=assignment_version+1 WHERE id=%s',(uid,))
+                    cur.execute('SELECT assignment_version FROM services WHERE id=%s',(uid,))
+                    notifications.service_assigned(cur,uid,actor,False,int(cur.fetchone()[0]))
+                    notifications.sync_service_followup(cur,uid)
             else:
                 day = at.strftime('%Y%m%d')
                 seq = 'service-'+day
@@ -296,8 +302,11 @@ def save_service(service_id=None):
                 cur.execute('SELECT last_number FROM sequences WHERE name=%s',(seq,))
                 code = tech[0]+day+str(cur.fetchone()[0]).zfill(3)
                 cur.execute("""INSERT INTO services(customer_id,technician_id,appointment,location,pest,notes,
-                               id,code,parent_id,stage) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'booked')""",
+                               id,code,parent_id,stage,assignment_version)
+                               VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'booked',1)""",
                             (*fields,uid,code,parent))
+                notifications.service_assigned(cur,uid,actor,True,1)
+                if parent: notifications.sync_service_followup(cur,parent)
         else: abort(400)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
         saved = service_row(cur.fetchone())
@@ -457,12 +466,17 @@ def save_archive(service_id,action):
             cur.execute("UPDATE photos SET phase=CONCAT('old-',phase) WHERE service_id=%s AND phase=%s",(uid,phase))
             cur.executemany('INSERT INTO photos(id,service_id,phase,object_key) VALUES(%s,%s,%s,%s)',photos)
         cur.execute('UPDATE services SET stage=%s WHERE id=%s',(stage,uid))
+        if action=='approve':
+            notifications.inspection_signed(cur,uid,service['inspectionReport']['revision'])
+        elif action=='summary':
+            notifications.sync_service_followup(cur,uid)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
         saved=with_media(cur,service_row(cur.fetchone()))
         conn.commit()
         return saved
 
 import billing
+import notifications
 
 @app.get('/api/ledger')
 def ledger():
@@ -630,3 +644,37 @@ def invoice_settings(service_id):
         cfg=site_config.read(cur)
         if service['inspectionReport']['payment']!='transfer': cfg.pop('bank',None)
         return cfg,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/notifications/summary')
+def notification_summary():
+    with db() as conn,conn.cursor() as cur:
+        uid,role=identity(cur)
+        return notifications.summary(cur,uid,role),{'Cache-Control':'private, no-store'}
+
+@app.get('/api/notifications')
+def notification_list():
+    with db() as conn,conn.cursor() as cur:
+        uid,role=identity(cur)
+        return notifications.list_notifications(cur,uid,role,request.args),{'Cache-Control':'private, no-store'}
+
+@app.post('/api/notifications/read-all')
+def notification_read_all():
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        uid,role=identity(cur)
+        if not request.is_json: abort(400)
+        payload()
+        notifications.mark_all_read(cur,uid,role)
+        conn.commit()
+        return '',204
+
+@app.post('/api/notifications/<int:notification_id>/read')
+def notification_read(notification_id):
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        uid,role=identity(cur)
+        if not request.is_json: abort(400)
+        payload()
+        notifications.mark_read(cur,uid,role,notification_id)
+        conn.commit()
+        return '',204

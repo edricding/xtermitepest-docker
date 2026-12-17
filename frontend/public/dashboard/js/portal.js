@@ -99,6 +99,7 @@ async function persistService(action,v,original){
  if(response.status===403)throw Error(tr('Only the assigned technician or an administrator can do this.','仅指派的技术员或管理员可以操作。'));
  if(!response.ok)throw Error(tr('Could not save the service. Check the booking details.','订单保存失败，请核对预约信息。'));
  const saved=await response.json();
+ window.xtNotifications?.refresh({list:true});
  if(!isAdmin()&&saved.staff!==directory.me){await Promise.all([loadServices(),loadLedger()]);return saved}
  ++serviceRequest;
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
@@ -113,6 +114,7 @@ async function saveArchive(action,service,body){
  if(response.status===413)throw Error(tr('Reduce the file size and try again.','文件过大，请压缩后重试。'));
  if(!response.ok)throw Error(tr('Could not archive the report. Check the files and retry.','归档失败，请检查文件后重试。'));
  const saved=await response.json();
+ window.xtNotifications?.refresh({list:true});
  ++serviceRequest;
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
 }
@@ -136,6 +138,7 @@ async function writeLedger(url,data){
  }
  if(!response.ok)throw Error(tr('Unable to save. Check the details and try again.','保存失败，请检查填写内容后重试。'));
  try{await loadLedger()}catch{location.reload();throw Error(tr('Saved. Refreshing records.','已保存，正在刷新记录。'))}
+ window.xtNotifications?.refresh({list:true});
 }
 function read(){
 
@@ -147,7 +150,7 @@ function read(){
  return {...settings,nextInvoice:ledgerData.nextInvoice,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
 }
 const labels={inventory:tr('Inventory','库存'),
- home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
+ home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
@@ -198,11 +201,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
 window.addEventListener('resize',closePop);
 function quickbar(db,user){
- const todo=pending(db);
  const links=[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
- ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/detail/'+v.id,esc(owner(db,v))+' · '+esc(v.code),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
+ ${window.xtNotifications.bell()}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link'))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
@@ -217,7 +219,7 @@ function shell(db){
  $('#record').onclick=()=>openForm('visits');
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
- $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}
+ $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
  <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?inventoryMenu()+settingsMenu():''}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=e=>{
@@ -1479,6 +1481,11 @@ function drawPortal(db){
   showPhotos();
   return;
  }
+ if(page==='notifications'){
+  document.title=labels.notifications+' · X Termite';
+  window.xtNotifications.openPage();
+  return;
+ }
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&(page!=='accounts'||isAdmin())?create(page):'';
@@ -1685,8 +1692,10 @@ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSe
 
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  route();
+ window.xtNotifications?.init();
 }).catch(err=>{$('#content').textContent=err.message;console.error(err)});
 function refreshDirectory(){
+ window.xtNotifications?.refresh();
  if(document.hidden||page==='settings')return;
  Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }

@@ -8,9 +8,11 @@ Windows 重启后启动 Docker Desktop，选择 Linux 容器。项目根目录�
 
 数据在 E:/_temp_for_codex/xtermitepest。mysql 保存本地 MySQL 数据，uploads 和 exports 预留给后续文件接口，dev.env 存放随机开发密码。不要清理整个目录。修改源码后重新运行 up。查看日志用 `pwsh -File dev.ps1 logs`，停止用 `pwsh -File dev.ps1 down`。不在本地使用线上密码或生产备份。
 
+`compose.dev.yml` 的 `scheduler` 服务使用同一 API 镜像，默认每 300 秒运行 `python notifications.py watch --interval 300` 做站内通知的逾期、低库存和待跟进补偿，不新增依赖或端口。`dev.ps1 up` 会启动它；首次检查在间隔之后。手动立即检查可在项目根目录运行 `docker exec xtdev-api-1 python notifications.py check`，或通过 Compose 的同一 `--env-file` 执行 `exec -T api python notifications.py check`。输出只有计数或锁占用跳过；详见[站内通知](notifications.md)。
+
 ## 测试与发布
 
-PR 运行 .github/workflows/release.yml 的 test。检查脚本、构建镜像、启动临时 MySQL、运行两次迁移，使用 backend/dev.py 测试账号和会话，检查登录页及匿名拦截。测试账号只写入临时数据库。main 通过后发布 deploy-加完整提交哈希的 images.tar.gz。公开仓库禁止上传任何用户文件、环境配置或密钥。严格限制 main 写权限。
+PR 运行 .github/workflows/release.yml 的 test。检查脚本、构建镜像、启动临时 MySQL、运行两次迁移，使用 backend/dev.py 测试账号和会话，再运行 backend/notifications_test.py 的五类通知/权限/幂等测试，检查登录页及匿名拦截。测试账号只写入临时数据库。main 通过后发布 deploy-加完整提交哈希的 images.tar.gz。公开仓库禁止上传任何用户文件、环境配置或密钥。严格限制 main 写权限。
 
 悉尼 VM 上 /etc/cron.d/xt-release 每三分钟执行 /opt/xt/server/deploy.sh。核对 main、标签及 GitHub 提供的 SHA256，加载镜像，迁移后只重建 api 和 web。可能短暂中断。生产项目名 server，持久卷 server_data。生产配置使用 images.yml、xt.conf 和服务器上的 .env。宿主机脚本及配置更新需单独通过 IAP 审核安装。旧 docker-compose.yml 用于原版本回退与备份，不能直接用它启动新版本。
 
@@ -18,11 +20,17 @@ PR 运行 .github/workflows/release.yml 的 test。检查脚本、构建镜像�
 
 ## 回滚与迁移
 
-在 /opt/xt/server 运行 `sudo bash deploy.sh rollback` 回到上一版并暂停自动更新。新版本启动或健康检查失败时脚本也会暂停并尝试恢复。核实版本、修复原因并确认 main 已安全后，执行 `sudo mv .paused .paused-resolved` 再运行 `sudo bash deploy.sh`。保留当前、上一版和最初的本机构建镜像。检查磁盘用 docker system df，不要清理数据库卷。
+在 /opt/xt/server 运行 `sudo bash deploy.sh rollback` 回到上一版并暂停自动更新。新版本启动或健康检查失败时脚本也会暂停并尝试恢复。核实版本、修复原因并确认 main 已安全后，执行 `sudo mv .paused .paused-resolved` 再运行 `sudo bash deploy.sh`。保留当前、上一版和最初的本机构建镜像。检查磁盘用 docker system df，不要清理数据库卷。通知迁移只增列/索引，应用回滚保留通知与版本列；若回退到不含 `notifications.py` 的旧 API 镜像，应暂时停用宿主机新增的通知 cron 行，恢复后再启用。
 
 backend/schema.sql 只初始化空库。新变更在 backend/migrations 新增按序编号、单条、可重试的 SQL。已执行文件禁止修改。migrate.py 以数据库锁防并发，记录 SHA256。迁移失败时检查部分执行的 DDL，先修复再重试。应用回滚不回滚数据库，采用先扩展后清理的兼容变更。高风险操作前独立备份。
 
 server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL 到私有桶 backups/。恢复演练须在独立临时 MySQL 8.4 环境中解压导入，核对表数、迁移记录、关键关联和抽样行数。不要覆盖生产。证书每天检查两次。
+
+## 站内通知上线与定时检查
+
+仓库 `server/xt-cron` 新增一行每 5 分钟在现有 `api` 容器执行 `python notifications.py check` 的生产配置，输出追加到 `/var/log/xt-notifications.log`。自动发布只更新镜像，不安装宿主机 cron；上线时按现有 IAP/人工配置流程单独核对并同步该文件，检查路径、时区、日志轮转和权限。API 镜像已包含通知模块，不需要修改 `server/images.yml`、开放新端口或增加生产容器。未获上线授权前不要部署，也不要直接操作生产服务器。
+
+发布顺序为备份后运行新增迁移 `0007` 至 `0009`，再配套切换 API 和前端。迁移器在同一发布流程中记录 SHA256，重复执行跳过；不要改已执行迁移。上线后用授权管理员与员工检查铃铛、通知页、中英文和手机宽度，再用 `docker-compose exec -T api python notifications.py check` 核对可重复执行、无自动发票/库存变化。定时任务用 MySQL 咨询锁和唯一事件键处理重启、多个执行者与重复通知；它不依赖浏览器打开。详细验收、故障排查和回滚见[站内通知](notifications.md)。
 
 订单归档见 [服务归档说明](service-archive.md)，包含 0002 迁移、存储配置和部署验收。
 
@@ -31,3 +39,5 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 ## 0005 和 0006 上线
 
 先备份并暂停写入，执行 python migrate.py 后同步切换 API 和前端。核对每个父记录的 JSON 数组长度与明细数，金额核对初检 quote_cents 和发票 total_cents 加 discount_cents。出现差异先检查原始快照与商品关联。回滚保留明细表，若旧版恢复写入，重新升级需手动重跑两条补缺 SQL，迁移器会跳过已登记的版本。不要在业务库运行 dev.py 的 CI 测试。
+
+2026-12-17 的站内通知迁移为 `0007`、`0008`、`0009`；它们与 `0005/0006` 明细迁移独立，空库和升级库都需按空库/旧库迁移步骤核对。

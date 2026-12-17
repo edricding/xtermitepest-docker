@@ -1,0 +1,3 @@
+ALTER TABLE services
+    ADD COLUMN assignment_version INT UNSIGNED NOT NULL DEFAULT 0,
+    ADD COLUMN followup_version INT UNSIGNED NOT NULL DEFAULT 0

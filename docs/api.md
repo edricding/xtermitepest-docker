@@ -40,3 +40,14 @@ GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。�
 ## 订单范围和权限
 
 详见 [权限](permissions.md)。GET /api/services 仅返回当前用户可见的订单。scheduledElsewhere 为 true 表示后续单已交给其他人。GET /api/ledger 的 busy 仅提供其他人占用的日期和上下午标记，nextInvoice 是全局下一编号预览，并非预留。员工 movements 为空，bills 仅本人，inventory 仅在用耗材。订单改派、员工代收款或作废请求返回 403。
+
+## 站内通知
+
+详见 [站内通知](notifications.md)。所有接口只使用当前登录会话的账号，不接受 `user_id`，响应 `Cache-Control: private, no-store`；未登录返回 401，参数错误返回 400。
+
+- `GET /api/notifications/summary` 返回 `unread` 和当前可见、未解除的最近 5 条 `recent`。页面每 60 秒刷新摘要，标签页隐藏时由前端暂停。
+- `GET /api/notifications` 返回 `items、page、limit、pages、total、unread`。`limit` 1 至 10、默认 10；`page` 从 1 起。支持 `q` 关键词，`types` 逗号分隔五类，`read=all|unread|read`，`state=all|pending|resolved|info`，`from`、`to` 阿德莱德当地日期。每条含 `id、type、payload、createdAt、readAt、resolvedAt、unread、state`，逾期另有 `overdueDays`。
+- `POST /api/notifications/{id}/read` 使用 JSON 对象，只标记会话本人的可见通知；重复调用幂等，不属于本人或已失去业务访问权的 ID 返回 404。不解除提醒。
+- `POST /api/notifications/read-all` 使用 JSON 对象，只将自己的可见未读通知标为已读，不影响其他账号或业务状态。
+
+`POST /api/products` 额外接受可选的 `lowStockThreshold`（`0` 至 `4294967295` 的整数字符串或空字符串；空表示关闭），只允许消耗品。编辑商品时省略该字段保持原值；库存返回给字段为 `lowStockThreshold`。商品达到预警条件或解除后，库存不足通知自动生成或解除。

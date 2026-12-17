@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
 RUN pip install --no-cache-dir Flask==3.1.3 PyMySQL[rsa]==1.1.2 gunicorn==23.0.0 google-cloud-storage==3.4.1 Pillow==12.2.0 qrcode==8.2
-COPY site_config.py billing.py archive.py xtapi.py dev.py migrate.py ./
+COPY site_config.py billing.py archive.py xtapi.py notifications.py notifications_test.py dev.py migrate.py ./
 COPY migrations migrations
 USER 10001
 CMD ["gunicorn","--threads","2","-b","0.0.0.0:8000","xtapi:app"]

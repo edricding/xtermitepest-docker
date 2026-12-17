@@ -17,6 +17,7 @@ jobs:
       VERSION: ${{ github.sha }}
       XT_DATA: /tmp/xt-ci
       COMPOSE_FILE: compose.dev.yml
+      XT_NOTIFICATIONS_INTERVAL: 3600
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +36,7 @@ jobs:
           docker compose exec -T api python migrate.py
           docker compose exec -T api python migrate.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python dev.py
+          docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python notifications_test.py
           curl -fsS http://localhost:8080/login.html >/dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/dashboard/)" = 302
           docker save xt-api:$VERSION xt-web:$VERSION | gzip -1 > images.tar.gz

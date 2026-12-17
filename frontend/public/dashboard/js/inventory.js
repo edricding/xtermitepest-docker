@@ -69,7 +69,9 @@ function stockTable(headers,rows,emptyId='stock-empty'){
  <p class="text-muted text-center my-3" id="${emptyId}" ${rows.length?'hidden':''}>${tr('No matching records','暂无记录')}</p>`;
 }
 function inventoryView(db){
- const stats=stockSection()==='stats',items=db.inventory.filter(x=>!x.archived);
+ const [,inventorySection,productId]=location.hash.split('/');
+ const focused=inventorySection==='item'?productId:'';
+ const stats=stockSection()==='stats'&&!focused,items=db.inventory.filter(x=>!x.archived&&(!focused||x.id===focused));
  const types=stockTypes(),events=movementTypes(),name=tr('Product','商品'),cost=tr('Cost (AUD)','成本（澳元）');
  const headers=stats?[tr('Date & time','时间'),name,tr('Movement','出入库类型'),tr('Change','变动'),tr('Balance','结存'),tr('Cost per unit','单位成本'),cost,tr('Sale price','销售单价'),tr('Net sales','净销售额'),tr('Recorded by','操作人'),technician,tr('Service / invoice','订单 / 发票')]:
  [name,tr('Brand','品牌'),tr('Category','类别'),tr('On hand','库存数量'),tr('Unit','单位'),tr('Avg. unit cost','平均成本单价'),tr('Selling price','销售单价'),tr('Value','库存价值'),tr('Actions','操作')];
@@ -78,15 +80,15 @@ function inventoryView(db){
  new Date(m.at).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'short',timeStyle:'short'}),esc(productLabel(m)),events[m.type],
  `<span class="${m.delta<0?'text-danger':'text-success'}">${m.delta>0?'+':''}${m.delta} ${esc(m.unit)}</span>`,m.balance,m.delta?money(Math.round(m.amount/Math.abs(m.delta))):'—',money(m.amount),m.saleUnit==null?'—':money(m.saleUnit),m.revenue==null?'—':money(m.revenue),esc(m.actor),esc(m.staff||'—'),
  m.visitId?`<a class="link-primary" href="#visits/detail/${encodeURIComponent(m.visitId)}">${esc(m.code)}</a><br><a href="#invoices/detail/${encodeURIComponent(m.visitId)}/${encodeURIComponent(m.invoice)}">${esc(m.invoice)}</a>`:'—'
- ]):items.map(x=>[`<strong>${esc(x.name)}</strong>${x.notes?`<span class="visually-hidden"> ${esc(x.notes)}</span>`:''}`,esc(x.brand||'—'),types[x.type],x.qty,
+  ]):items.map(x=>[`<strong>${esc(x.name)}</strong>${x.notes?`<span class="visually-hidden"> ${esc(x.notes)}</span>`:''}`,esc(x.brand||'—'),types[x.type],`${x.qty}${x.lowStockThreshold!=null?`<small>${tr('Low stock alert at','库存预警线')} ${x.lowStockThreshold}</small>`:''}`,
  esc(x.unit),x.qty?money(Math.round(x.value/x.qty)):'—',money(x.price),money(x.value),
  `<div class="row-actions text-muted">${isAdmin()?action(x,'receive','plus',tr('Receive stock','入库')):''}${isAdmin()?action(x,'edit','pencil',edit)+action(x,'archive','trash',tr('Delete','删除')):''}</div>`]);
- const search=`<input id="stock-search" type="search" class="form-control w-auto mw-100" placeholder="${tr('Search records','搜索记录')}" aria-label="${tr('Search records','搜索记录')}">`;
+ const search=focused?`<a class="btn btn-outline-primary" href="#inventory">${icon('arrow-left')} ${tr('Show all products','显示全部商品')}</a>`:`<input id="stock-search" type="search" class="form-control w-auto mw-100" placeholder="${tr('Search records','搜索记录')}" aria-label="${tr('Search records','搜索记录')}">`;
  return (stats?stockOverview(db,items):'')+
  card(stats?tr('Stock movements','库存流水'):tr('Products','库存商品'),(stats?`<p class="text-muted">${tr('Receipts show purchase prices. Issues show cost and selling price before discounts. Net sales show the change after discounts. A dash means no price was recorded.','入库单价为当批采购价，出库单价为加权平均成本。销售单价为折前价格，净销售额为折后变动金额。横线表示该项无记录。')}</p>`:'')+stockTable(headers,rows),search);
 }
 function bindStock(){
- $('#stock-search').oninput=e=>{
+ const search=$('#stock-search');if(search)search.oninput=e=>{
   const empty=$('#stock-empty'),term=e.target.value.trim().toLowerCase();
   portalBusy.filter(empty.previousElementSibling.querySelectorAll('tbody tr'),
    row=>!row.textContent.toLowerCase().includes(term),found=>empty.hidden=found);
@@ -99,10 +101,14 @@ function stockDialog(op,id){
  const input=(k,label,value='',number=false,min=0)=>`<div class="col-sm-6"><label class="form-label" for="stock-${k}">${label} *</label><input class="form-control" id="stock-${k}" name="${k}" required value="${esc(value)}" ${number?`type="number" min="${min}" max="9999999" step="${k==='qty'?1:0.01}"`:'maxlength="100"'}></div>`;
  const product=op==='new'||op==='edit';
  const remove=op==='archive';
+ const thresholdField=product?`<div class="col-sm-6" id="stock-low-stock-field" ${x&&x.type!=='consumable'?'hidden':''}>
+  <label class="form-label" for="stock-lowStockThreshold">${tr('Low stock threshold (optional)','库存预警数量（选填）')}</label>
+  <input class="form-control" id="stock-lowStockThreshold" name="lowStockThreshold" type="number" min="0" max="4294967295" step="1" value="${esc(x?.lowStockThreshold ?? '')}" placeholder="${tr('Off','不启用')}" ${x&&x.type!=='consumable'?'disabled':''}>
+  <small class="text-muted d-block mt-1">${tr('Leave blank to turn alerts off. Enter 0 to alert when stock reaches zero.','留空表示不开启；填 0 表示库存为 0 时提醒。')}</small></div>`:'';
  const fields=(product?input('name',tr('Product name','商品名称'),x?.name)+
  `<div class="col-sm-6"><label class="form-label" for="stock-brand">${tr('Brand (optional)','品牌（选填）')}</label><input class="form-control" id="stock-brand" name="brand" maxlength="100" value="${esc(x?.brand)}"></div>`+
  `<div class="col-sm-6"><label class="form-label" for="stock-type">${tr('Category','类别')} *</label><select class="form-select" name="type" id="stock-type" ${x?'disabled':''}>${options(stockTypes(),x?.type)}</select></div>`+
- (x?'':input('unit',tr('Unit (e.g. bag, can)','单位（如袋、罐、台）')))+input('price',tr('Selling price per unit (AUD)','销售单价（澳元）'),x?x.price/100:'',true):'')+
+ (x?'':input('unit',tr('Unit (e.g. bag, can)','单位（如袋、罐、台）')))+input('price',tr('Selling price per unit (AUD)','销售单价（澳元）'),x?x.price/100:'',true)+thresholdField:'')+
  (op==='receive'||op==='new'?input('qty',tr('Quantity','数量'),1,true,op==='new'?0:1)+input('cost',tr('Purchase price per unit (AUD)','采购单价（澳元）'),x?x.cost/100:'',true):'')+
  (product?`<div class="col-12"><label class="form-label" for="stock-notes">${tr('Description / notes (optional)','描述备注（选填）')}</label><textarea class="form-control" id="stock-notes" name="notes" maxlength="2000" rows="3">${esc(x?.notes)}</textarea></div>`:'');
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
@@ -113,11 +119,20 @@ function stockDialog(op,id){
  <div class="modal-footer gap-2"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button><button class="btn ${remove?'btn-danger':'btn-secondary'}">${remove?tr('Delete','删除'):save}</button></div></form></div>`;
  const form=editor.querySelector('form');
  modal=new bootstrap.Modal(editor);modal.show();enhanceSelects(editor);
+ const typeSelect=form.querySelector('#stock-type'),thresholdCol=form.querySelector('#stock-low-stock-field'),thresholdInput=thresholdCol?.querySelector('input');
+ const toggleThreshold=()=>{
+  if(!typeSelect||!thresholdCol||!thresholdInput)return;
+  const enabled=typeSelect.value==='consumable';
+  thresholdCol.hidden=!enabled;thresholdInput.disabled=!enabled;
+ };
+ if(typeSelect&&!x){jq(typeSelect).on('change.portal',toggleThreshold);toggleThreshold();}
  form.onsubmit=async e=>{
   e.preventDefault();form.classList.add('was-validated');
   const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
   const fail=text=>form.querySelector('[role=alert]').textContent=text;
   if(!form.checkValidity()||[...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return fail(tr('Check the required fields.','请检查必填项。'));
+  if(thresholdInput&&!thresholdInput.disabled&&thresholdInput.value.trim()!==''&&(!/^[0-9]+$/.test(thresholdInput.value.trim())||Number(thresholdInput.value)>4294967295))
+   return fail(tr('Enter a whole number from 0 to 4,294,967,295 for the low stock threshold, or leave it blank.','库存预警数量请填写 0 至 4,294,967,295 的整数，或留空。'));
   const button=form.querySelector('.modal-footer .btn-secondary,.modal-footer .btn-danger');
   if(button?.disabled)return;
   if(button)button.disabled=true;
