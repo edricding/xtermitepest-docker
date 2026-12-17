@@ -12,7 +12,7 @@
 
 X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual site explains pest treatments, shows morning and afternoon availability and lets visitors request a quote. The dashboard tracks customers, service visits and follow-ups.
 
-Authentication and accounts use MySQL. Use sample data for other modules. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root. Open [local login](http://localhost:8080/login.html).
+Authentication, accounts and customer profiles use MySQL. Use sample data for other modules. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root. Open [local login](http://localhost:8080/login.html).
 
 ## Dashboard workflow
 
@@ -35,6 +35,6 @@ Authentication and accounts use MySQL. Use sample data for other modules. Start 
 
 ## Data and files
 
-Customer and service data, settings, inventory and invoices still use browser storage. Photos use IndexedDB.
+Service records, settings, inventory and invoices still use browser storage. Photos use IndexedDB.
 
 [architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md)

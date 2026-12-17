@@ -12,7 +12,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uxt xt -e 'SELECT 1 FROM users LIMIT 1'"]
       interval: 3s
-      retries: 50
+      retries: 150
   api:
     image: xt-api:${VERSION:-dev}
     build: ./backend

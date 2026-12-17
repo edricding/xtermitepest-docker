@@ -12,7 +12,7 @@
 
 X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务。访客可以在中英文官网了解服务、查看上门时间并咨询报价。后台用于管理客户档案、服务记录和后续跟进。
 
-登录和账号管理已使用 MySQL。其他模块请使用测试数据。启动 Docker Desktop 后，在项目根目录运行 `pwsh -File dev.ps1 up`，打开[本地登录页](http://localhost:8080/login.html)。
+登录、账号管理和客户资料已使用 MySQL。其他模块请使用测试数据。启动 Docker Desktop 后，在项目根目录运行 `pwsh -File dev.ps1 up`，打开[本地登录页](http://localhost:8080/login.html)。
 
 ## 后台操作流程
 
@@ -35,6 +35,6 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 
 ## 数据保存与项目结构
 
-客户、订单、库存、发票和设置仍使用浏览器存储。照片暂存于 IndexedDB。
+订单、库存、发票和设置仍使用浏览器存储。照片暂存于 IndexedDB。
 
 [architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md)

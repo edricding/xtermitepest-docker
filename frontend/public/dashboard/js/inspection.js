@@ -105,7 +105,7 @@ function signReport(visit){
   const db=read(),current=db.visits.find(x=>x.id===visit.id)?.inspectionReport;
   if(current?.revision!==r.revision||current.approval)return fail(tr('This report has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
   current.approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
-  try{localStorage.setItem(key,JSON.stringify(db))}
+  try{localStorage.setItem(key,localData(db))}
   catch{return fail(tr('Could not save the signature. Check browser storage.','签名未保存，请检查浏览器存储空间。'))}
   editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Report signed','报告已签署'))},{once:true});
   closeForm();

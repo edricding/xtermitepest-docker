@@ -16,3 +16,9 @@
 | POST /api/accounts/reset | id、password |
 
 新密码 12 至 128 个字符。权限边界见 permissions.md。
+
+## 客户档案
+
+GET /api/customers 返回按姓名排序的客户数组。POST /api/customers 创建并返回 201。PUT /api/customers/{uuid} 提交完整档案及读取时的 revision，成功返回 200。版本冲突返回 409，需重新读取再编辑。字段过长返回 422。
+
+姓名 name、电话 phone 和地址 address 必填。email、notes、avatar 可选。客户编号由服务器生成。服务次数和服务历史仍取自本机订单。

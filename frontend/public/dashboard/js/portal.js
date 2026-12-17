@@ -20,15 +20,37 @@ function month(n){
 const fmt=(day,options={day:'numeric',month:'short',year:'numeric'})=>new Date(day).toLocaleDateString(lang,{timeZone:'UTC',...options});
 const defaults={
  accounts:[],
- customers:[{id:'one',name:'Jamie Taylor',phone:'0400 000 001',email:'jamie@example.com',address:'Norwood, SA',notes:''},
- {id:'two',name:'Morgan Wu',phone:'0400 000 002',email:'morgan@example.com',address:'Glenelg, SA',notes:''}],
- visits:[{id:'a',customer:'one',day:plus(today(),-2),staff:'staff',issue:tr('Ants in the kitchen','厨房有蚂蚁'),work:tr('Checked entry points and placed bait.','检查入侵路径并放置诱饵。'),plan:tr('Check activity by phone','电话回访蚁情'),done:'no'},
- {id:'b',customer:'two',day:plus(today(),-6),staff:'admin',issue:tr('Annual termite inspection','年度白蚁检查'),work:tr('Inspected accessible timber and sent the report.','检查可见木结构并发送报告。'),plan:'',done:'yes'}]
+ customers:[],visits:[]
 };
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(defaults));
-let directory={accounts:[]};
-const read=()=>({inventory:[],movements:[],...JSON.parse(localStorage.getItem(key)),accounts:directory.accounts});
-const localData=db=>JSON.stringify({...db,accounts:[]});
+let directory={accounts:[]}, customerList=[], customerRequest=0;
+async function loadCustomers(){
+ const serial=++customerRequest;
+ const response=await fetch('/api/customers',{cache:'no-store'});
+ if(response.status===401)location.replace('../login.html');
+ if(!response.ok)throw Error(tr('Could not load customers.','无法加载客户列表。'));
+ const rows=await response.json();
+ if(serial===customerRequest)customerList=rows;
+}
+async function persistCustomer(id,data,fields){
+ const response=await fetch('/api/customers'+(id?'/'+encodeURIComponent(id):''),{
+  method:id?'PUT':'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...fields,revision:data.revision})
+ });
+ if(response.status===401)location.replace('../login.html');
+ if(response.status===409){
+  await loadCustomers();
+  throw Error(tr('Another person updated this customer. Copy your changes and reopen the form.','客户资料已更新，请复制你的修改后重新打开表单。'));
+ }
+ if(response.status===422)throw Error(tr('A field is too long. Notes can contain up to 2,000 characters.','字段过长，备注最多可填 2000 个字符。'));
+ if(!response.ok)throw Error(tr('Could not save. Check the required fields and email address.','保存失败，请检查必填项和邮箱地址。'));
+ const saved=await response.json();
+ ++customerRequest;
+ customerList=[saved,...customerList.filter(c=>c.id!==saved.id)];
+}
+
+const read=()=>({inventory:[],movements:[],...JSON.parse(localStorage.getItem(key)),accounts:directory.accounts,customers:customerList});
+const localData=db=>JSON.stringify({...db,accounts:[],customers:JSON.parse(localStorage.getItem(key)).customers||[]});
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
@@ -1205,6 +1227,17 @@ function openForm(kind,id,customer,stage='booking'){
    if(!form.isConnected)return;
    if(v.photoSet===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
   }
+  if(kind==='customers'){
+   submit.disabled=true;
+   try{
+    await persistCustomer(id,data,v);
+    if(form.isConnected)closeForm();
+    render();
+    notify(tr('Customer saved','客户已保存'));
+   }catch(err){error(err.message)}
+   finally{submit.disabled=false}
+   return;
+  }
   const latest=read();
   v.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
   const original=latest[kind].find(row=>row.id===id);
@@ -1527,6 +1560,9 @@ jq('#content').on('change','input[data-module]',e=>{
  notify(tr('Homepage updated','首页已更新'));
 });
 function route(event){
+ if(event&&location.hash.startsWith('#customers')){
+  loadCustomers().then(()=>{if(page==='customers'&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ }
  if(location.hash==='#settings')history.replaceState(null,'','#settings/home');
  if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
  const [name,id]=location.hash.slice(1).split('/');
@@ -1541,7 +1577,7 @@ function route(event){
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
-accountRequest().then(()=>{
+Promise.all([accountRequest(),loadCustomers()]).then(()=>{
  upgradeRecords();
  window.onhashchange=route;
  window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
@@ -1550,7 +1586,7 @@ accountRequest().then(()=>{
 }).catch(err=>{$('#content').textContent=err.message;console.error(err)});
 function refreshDirectory(){
  if(document.hidden)return;
- accountRequest().then(()=>{if(page==='accounts'&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ Promise.all([accountRequest(),loadCustomers()]).then(()=>{if(['accounts','customers'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);

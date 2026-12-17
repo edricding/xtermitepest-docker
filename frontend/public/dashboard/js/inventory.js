@@ -123,7 +123,7 @@ function inventoryView(db){
  card(stats?tr('Stock movements','库存流水'):tr('Products','库存商品'),(stats?`<p class="text-muted">${tr('Receipts show purchase prices. Issues show cost and selling price before discounts. Net sales show the change after discounts. A dash means no price was recorded.','入库单价为当批采购价，出库单价为加权平均成本。销售单价为折前价格，净销售额为折后变动金额。横线表示该项无记录。')}</p>`:'')+stockTable(headers,rows),search);
 }
 function saveStock(db){
- try{localStorage.setItem(key,JSON.stringify(db))}
+ try{localStorage.setItem(key,localData(db))}
  catch{notify(tr('Browser storage is full.','浏览器存储空间已满。'));return false}
  render();notify(tr('Saved locally','已保存到本机'));return true;
 }

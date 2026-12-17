@@ -3,7 +3,7 @@ import pymysql
 from flask import Flask,request,abort,make_response
 from werkzeug.security import check_password_hash
 app=Flask(__name__)
-app.config['MAX_CONTENT_LENGTH']=4096
+app.config['MAX_CONTENT_LENGTH']=16384
 def db():
  return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
 def digest(s):return hashlib.sha256(s.encode()).digest()
@@ -138,4 +138,56 @@ def manage(action):
             cur.execute('DELETE FROM sessions WHERE user_id=%s',(target,))
         conn.commit()
     return '',204
+
+
+# Customers are shared by authenticated staff and administrators.
+CUSTOMER_COLUMNS = 'id,name,phone,email,address,notes,avatar'
+
+def customer_record(row):
+    record = dict(zip(CUSTOMER_COLUMNS.split(','), (v or '' for v in row)))
+    record['revision'] = digest(app.json.dumps(record)).hex()
+    return record
+
+@app.get('/api/customers')
+def customers():
+    with db() as conn, conn.cursor() as cur:
+        identity(cur)
+        cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers ORDER BY name,id')
+        response = app.json.response([customer_record(row) for row in cur.fetchall()])
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+
+@app.post('/api/customers')
+@app.put('/api/customers/<uuid:customer_id>')
+def save_customer(customer_id=None):
+    with db() as conn, conn.cursor() as cur:
+        conn.begin()
+        identity(cur)
+        data = payload()
+        limits = dict(name=160,phone=50,email=254,address=500,notes=2000,avatar=32)
+        values = {k:data.get(k,'').strip() for k in limits}
+        if any(len(values[k])>limit for k,limit in limits.items()):
+            abort(422)
+        if not all(values[k] for k in ('name','phone','address')):
+            abort(400)
+        if values['email'] and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',values['email']):
+            abort(400)
+        values['avatar'] = values['avatar'] or 'default'
+        if not re.fullmatch('default|(male|female)-(young|middle|senior)',values['avatar']):
+            abort(400)
+        uid = str(customer_id or uuid.uuid4())
+        if customer_id:
+            cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers WHERE id=%s FOR UPDATE',(uid,))
+            row = cur.fetchone()
+            if not row:
+                abort(404)
+            if customer_record(row)['revision'] != data.get('revision'):
+                abort(409)
+            cur.execute('UPDATE customers SET name=%s,phone=%s,email=%s,address=%s,notes=%s,avatar=%s WHERE id=%s',
+                        (*values.values(),uid))
+        else:
+            cur.execute(f'INSERT INTO customers ({CUSTOMER_COLUMNS}) VALUES (%s,%s,%s,%s,%s,%s,%s)',
+                        (uid,*values.values()))
+        conn.commit()
+        return customer_record((uid,*values.values())), 200 if customer_id else 201
 

@@ -72,7 +72,7 @@ function confirmInvoiceState(btn){
     current.received=(current.cents/100).toFixed(2);
     current.paidAt=now;
    }
-   localStorage.setItem(key,JSON.stringify(db));
+   localStorage.setItem(key,localData(db));
   }catch(err){return fail(err.message)}
   history.replaceState(null,'',invoiceLink(v));
   closeForm();

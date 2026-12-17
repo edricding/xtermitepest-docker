@@ -24,3 +24,17 @@ if os.environ['XT_ENV']=='ci':
     check(staff.get('/api/auth'),401)
     check(client.post('/api/logout',json={}),204)
     check(client.get('/api/auth'),401)
+
+    sample = dict(name='Test customer',phone='0400000000',address='Test Street',notes='中文备注')
+    check(client.get('/api/customers'),401)
+    check(staff.post('/api/login',json=dict(email='staff@example.invalid',password=password+'2')),204)
+    for key in ('name','phone','address'):
+        check(staff.post('/api/customers',json={**sample,key:' '}),400)
+    check(staff.post('/api/customers',json={**sample,'avatar':'boar'}),400)
+    created = staff.post('/api/customers',json=sample)
+    check(created,201)
+    record = created.get_json()
+    path = '/api/customers/'+record['id']
+    check(staff.put(path,json={**record,'address':'New address'}),200)
+    check(staff.put(path,json=record),409)
+    assert any(c['address']=='New address' and c['notes']==sample['notes'] for c in staff.get('/api/customers').get_json())
