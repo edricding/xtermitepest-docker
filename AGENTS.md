@@ -1,6 +1,6 @@
 # X Termite 开发入口
 
-首次接手或更换 AI 时先读 [AI_HANDOFF.md](AI_HANDOFF.md)，记录起始提交和验证结果。
+首次接手或更换 AI 时先读 [AI_HANDOFF.md](AI_HANDOFF.md)，记录起始提交和验证结果。提交前按该指南的“提交前自查”逐项核对相关风险，交付时附精简的验收证据。
 
 先运行 `git status -sb`，阅读 docs/development-progress.md。按任务查阅相关文件，避免整仓扫描、整页浏览器快照和完整日志。保留正在进行的工作，用户追加要求时继续跟踪未完成项。
 
