@@ -7,7 +7,7 @@ document.documentElement.lang=lang;
 const site=tr('../index.html','../zh.html');
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=n=>'<i aria-hidden="true" class="ti ti-'+n+'"></i>';
-const store=window.availabilityStore, key=store.officeKey;
+const store=window.availabilityStore;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Adelaide'}).format(new Date());
 const iso=d=>d.toISOString().slice(0,10);
 function plus(day,n){
@@ -18,11 +18,32 @@ function month(n){
   return iso(new Date(Date.UTC(y,m-1+n,1)));
 }
 const fmt=(day,options={day:'numeric',month:'short',year:'numeric'})=>new Date(day).toLocaleDateString(lang,{timeZone:'UTC',...options});
-const defaults={
- accounts:[],
- customers:[],visits:[]
-};
-if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(defaults));
+let settings={},settingsRequest=0;
+function applySettings(cfg){
+ settings=cfg;
+ store.config=cfg;
+}
+async function fetchSettings(url='/api/settings',options={}){
+ const response=await fetch(url,{cache:'no-store',...options});
+ if(response.status===401)location.replace('../login.html');
+ if(response.status===409)throw Error(tr('Settings changed. Reload before saving.','设置已变更，请刷新后再保存。'));
+ if(response.status===403)throw Error(tr('You do not have permission.','当前账号无权操作。'));
+ if(!response.ok)throw Error(tr('Check your settings and try again.','请检查设置后重试。'));
+ return response.json();
+}
+async function loadSettings(){
+ const request=++settingsRequest;
+ const cfg=await fetchSettings();
+ if(request===settingsRequest)applySettings(cfg);
+}
+async function updateSettings(section,values){
+ const cfg=await fetchSettings('/api/settings/'+section,{
+  method:'PUT',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...values,revision:settings.revision})
+ });
+ ++settingsRequest;
+ applySettings(cfg);
+}
 let directory={accounts:[]}, customerList=[], customerRequest=0;
 async function loadCustomers(){
  const serial=++customerRequest;
@@ -116,19 +137,14 @@ async function writeLedger(url,data){
  try{await loadLedger()}catch{location.reload();throw Error(tr('Saved. Refreshing records.','已保存，正在刷新记录。'))}
 }
 function read(){
- const local=JSON.parse(localStorage.getItem(key));
+
  const {inventory,movements,bills}=ledgerData;
  const voidInvoices=bills.filter(b=>b.paymentState==='cancelled');
  const active=new Map(bills.filter(b=>b.paymentState!=='cancelled').map(b=>[b.id,b]));
  const lastVoid=new Map([...voidInvoices].reverse().map(b=>[b.id,b.invoiceNo]));
  const visits=serviceList.map(row=>({...row,...active.get(row.id),lastVoid:lastVoid.get(row.id)}));
- return {...local,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
+ return {...settings,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
 }
-function localData(db){
- const old=JSON.parse(localStorage.getItem(key));
- return JSON.stringify({...old,company:db.company,bank:db.bank,invoiceTerms:db.invoiceTerms});
-}
-
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
@@ -692,6 +708,7 @@ function settingsMenu(){
  </li>`;
 }
 function settingsView(db,state){
+ if(!isAdmin())return `<p>${tr('Only administrators can manage settings.','只有管理员可以管理设置。')}</p>`;
  const section=settingsSection();
  if(section==='home')return homepageCards(state);
  return `<div class="row"><div class="col-xl-8 col-xxl-7">${section==='bank'?bankSettings(db):companySettings(db)}</div></div>`;
@@ -722,12 +739,12 @@ function bankSettings(db){
  <p class="col-12 text-muted mb-0">${tr('New bank transfer invoices use this account. Existing invoices keep their original details.','新开具的银行转账发票使用此账户。已开具的发票保留原收款信息。')}</p>
  ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
 }
-function saveSettings(e){
+async function saveSettings(e){
  e.preventDefault();
  const form=e.currentTarget;
  const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
  const alert=form.querySelector('[role=alert]');
- const db=read();
+
  if(form.id==='company-form'){
   if(!form.elements.terms.validity.valid){alert.textContent=tr('Enter 0 to 365 whole days.','请输入 0 到 365 之间的整数天数。');return}
   values.abn=values.abn.replace(/\s/g,'');
@@ -735,16 +752,18 @@ function saveSettings(e){
    alert.textContent=tr('Check the company name, 11-digit ABN, phone and email.','请核对公司名称、11 位 ABN、电话和邮箱。');
    return;
   }
-  db.invoiceTerms=Number(values.terms);
-  delete values.terms;
-  db.company=values;
+
  }else if(!validBank(values)){
   alert.textContent=tr('Enter the account name, six-digit BSB and a 5–12 digit account number.','请填写账户名、六位 BSB 和 5 至 12 位银行账号。');
   return;
- }else db.bank=values;
- try{localStorage.setItem(key,localData(db))}
- catch{alert.textContent=tr('Unable to save the account.','无法保存收款账户。');return}
- render();notify(tr('Saved locally','已保存到本机'));
+ }
+ const button=form.querySelector('button');
+ button.disabled=true;
+ try{
+  await updateSettings(form.id==='company-form'?'company':'bank',values);
+  render();notify(tr('Settings saved','设置已保存'));
+ }catch(err){alert.textContent=err.message}
+ finally{button.disabled=false}
 }
 function paymentPreview(v,db){
  const method=billMethod(v);
@@ -1030,9 +1049,15 @@ function itemEditor(db,items,lockStock=false){
    <tbody id="invoice-items">${items.map(item=>itemRow(item,lockStock)).join('')}</tbody></table>
    <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`;
 }
-function openForm(kind,id,customer,stage='booking'){
+async function openForm(kind,id,customer,stage='booking'){
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
+ if(stage==='invoice'){
+  const hash=location.hash;
+  try{Object.assign(db,await fetchSettings('/api/services/'+encodeURIComponent(id)+'/invoice-settings'))}
+  catch(err){return notify(err.message)}
+  if(location.hash!==hash||editor.classList.contains('show'))return;
+ }
  if(kind==='visits'&&id&&['booking','inspection'].includes(stage)&&!['booked','unsigned'].includes(data.stage))
   return notify(tr('This service is locked after approval.','签署后订单已锁定。'));
  const field=(k,title,type='text',required=true,initial='')=>{
@@ -1102,6 +1127,7 @@ function openForm(kind,id,customer,stage='booking'){
   const placeholder=quoting&&!data.invoiceNo&&!data.quoteItems?.length?list.firstElementChild:null;
   list.addEventListener('input',e=>e.target.closest('[data-item]').dataset.edited='yes');
   if(!quoting){
+   form.dataset.terms=db.invoiceTerms;
    f.invoiceNo.readOnly=true;
    form.querySelector('.modal-footer .btn-secondary').innerHTML=icon('check')+' '+tr('Issue invoice','确认开票');
    form.querySelector('.modal-footer').insertAdjacentHTML('afterbegin',`<small class="me-auto text-muted">${tr('Issuing locks the invoice and deducts stock.','开票后锁定发票内容，并扣减库存。')}</small>`);
@@ -1230,13 +1256,12 @@ function openForm(kind,id,customer,stage='booking'){
    if(!record||billMethod(data)!==billMethod(record))return error(tr('Reopen the invoice to check the payment method.','付款方式有变化，请重新打开并核对。'));
    if(!canInvoice(record)||record.lastVoid!==data.lastVoid||invoiceNumber(current)!==v.invoiceNo)return error(tr('Invoice changed. Reopen the form.','发票编号或状态已更新，请重新打开表单。'));
    v.invoiceCreatedAt=new Date().toISOString();
-   v.issuer=record.invoiceNo?(record.issuer||originalIssuer):(current.company||originalIssuer);
+   v.issuer=db.company;
    v.invoicePayment=billMethod(record);
    if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。'));
    if(v.invoicePayment==='transfer'){
-    const account=record.invoiceNo&&validBank(record)?record:current.bank;
+    const account=db.bank;
     if(!validBank(account))return error(bankPrompt);
-    if(account===current.bank&&Object.keys(bankFields).some(k=>account[k]!==db.bank?.[k]))return error(tr('Bank details changed. Reopen this invoice to review them.','收款账户已变更，请重新打开并核对。'));
     for(const k of Object.keys(bankFields))v[k]=account[k];
    }
    if(v.issuedOn>today()||v.payBy<v.issuedOn)return error(tr('Check the issue and due dates.','开票日期不能晚于今天，付款截止日不能早于开票日期。'));
@@ -1328,6 +1353,7 @@ function openForm(kind,id,customer,stage='booking'){
      if(!page)throw Error(tr('PDF generation interrupted.','PDF 生成中断。'));
      const body=new FormData();
      body.set('revision',data.revision);
+     body.set('settingsRevision',db.revision);
      body.set('invoice',JSON.stringify(v));
      body.set('qrBox',JSON.stringify(page.qrBox));
      body.set('page',page.blob,'invoice.jpg');
@@ -1622,11 +1648,15 @@ jq('#content').on('change','input[data-account]',async e=>{
  }catch(err){input.checked=!input.checked;input.disabled=false;notify(err.message)}
 });
 
-jq('#content').on('change','input[data-module]',e=>{
+jq('#content').on('change','input[data-module]',async e=>{
  const input=e.currentTarget;
- try{store.setModule(input.dataset.module,input.checked)}
- catch{input.checked=!input.checked;notify(tr('Could not save the setting.','设置保存失败。'));return}
- notify(tr('Homepage updated','首页已更新'));
+ const switches=[...document.querySelectorAll('input[data-module]')];
+ switches.forEach(el=>el.disabled=true);
+ try{
+  await updateSettings('home',{module:input.dataset.module,active:input.checked?'yes':'no'});
+  notify(tr('Homepage updated','首页已更新'));
+ }catch(err){input.checked=!input.checked;notify(err.message)}
+ finally{switches.forEach(el=>el.disabled=false)}
 });
 function route(event){
  if(event&&location.hash.startsWith('#customers')){
@@ -1646,16 +1676,16 @@ function route(event){
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
-Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger()]).then(()=>{
+Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{
 
  window.onhashchange=route;
- window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
+
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  route();
 }).catch(err=>{$('#content').textContent=err.message;console.error(err)});
 function refreshDirectory(){
- if(document.hidden)return;
- Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ if(document.hidden||page==='settings')return;
+ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);
@@ -1686,7 +1716,7 @@ function attachPickers(dialog,form){
      },
      onChange:(_,day)=>{
        if(input.name==='issuedOn'&&day&&form.elements.payBy){
-        form.elements.payBy._flatpickr.setDate(plus(day,read().invoiceTerms??7),false);
+        form.elements.payBy._flatpickr.setDate(plus(day,Number(form.dataset.terms??read().invoiceTerms??7)),false);
        }
      },
    });

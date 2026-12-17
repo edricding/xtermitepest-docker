@@ -361,6 +361,7 @@ def report_snapshot(cur,service,data):
     customer,tech=cur.fetchone()
     report={k:service[k] for k in ('code','day','time','place','pest')}
     report.update({k:r[k] for k in ('diagnosis','work','payment','items','company')})
+    report['company']=site_config.read(cur)['company']
     report.update(customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
                   revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
     return report,cents
@@ -502,6 +503,7 @@ def create_invoice(service_id):
         try:
             invoice=json.loads(data.get('invoice',''))
         except ValueError: abort(400)
+        site_config.apply_invoice(cur,service,invoice,data.get('settingsRevision'))
         bill=billing.invoice_data(service,invoice)
         list(billing.deductions(cur,bill,service['inspectionReport']))
     tile,token_hash=archive.make_qr()
@@ -514,6 +516,7 @@ def create_invoice(service_id):
         conn.begin()
         actor,_=identity(cur)
         service=invoice_source(cur,uid,data)
+        site_config.apply_invoice(cur,service,invoice,data.get('settingsRevision'),True)
         billing.issue(cur,bill,actor,service['inspectionReport'],doc,key,hashlib.sha256(pdf).digest())
         cur.execute('UPDATE documents SET token_hash=%s WHERE id=%s',(token_hash,doc))
         conn.commit()
@@ -548,3 +551,43 @@ def shared_pdf(token):
         'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
         'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive',
         'X-Frame-Options':'DENY'})
+
+import site_config
+
+@app.get('/api/site')
+def public_site():
+    with db() as conn,conn.cursor() as cur:
+        cfg=site_config.read(cur)
+        return dict(company=cfg['company'],modules=cfg['modules']),{'Cache-Control':'no-store'}
+
+@app.get('/api/settings')
+def get_settings():
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        cfg=site_config.read(cur)
+        if role!='admin': cfg.pop('bank',None)
+        return cfg,{'Cache-Control':'private, no-store'}
+
+@app.put('/api/settings/<section>')
+def update_settings(section):
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        cfg=site_config.write(cur,section,payload())
+        conn.commit()
+        return cfg,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/services/<uuid:service_id>/invoice-settings')
+def invoice_settings(service_id):
+    with db() as conn,conn.cursor() as cur:
+        actor,role=identity(cur)
+        cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(str(service_id),))
+        row=cur.fetchone()
+        if not row: abort(404)
+        service=with_media(cur,service_row(row))
+        if actor!=service['staff'] and role!='admin': abort(403)
+        if not service.get('pdfUrl'): abort(409)
+        cfg=site_config.read(cur)
+        if service['inspectionReport']['payment']!='transfer': cfg.pop('bank',None)
+        return cfg,{'Cache-Control':'private, no-store'}

@@ -43,7 +43,7 @@
     link.firstChild.textContent = unavailable ? tr('Ask about other dates','咨询其他日期') : tr('Enquire about this date','咨询当天上门服务');
     const message = unavailable ? tr('Could you suggest an alternative to ','请问除了这一天，还有哪些日期可以预约？') :
       tr('Could you confirm a pest control visit on ','请帮我确认这天的上门时间：');
-    link.href='sms:0433458491?body='+encodeURIComponent(message+day);
+    link.href='sms:'+(availabilityStore.phone||'0433458491')+'?body='+encodeURIComponent(message+day);
   }
   function render(keep=false) {
     section.hidden = !settings.visible;
@@ -104,7 +104,7 @@
     }catch{availabilityStore.publicDays=null}
     finally{fetching=false;refresh()}
   }
-  window.addEventListener('storage',refresh);
+  window.addEventListener('site-settings',refresh);
   window.addEventListener('focus',update);
   window.addEventListener('pageshow',update);
   document.addEventListener('visibilitychange',update);

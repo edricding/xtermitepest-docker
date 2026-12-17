@@ -19,7 +19,7 @@ function applyModules(){
   for(const link of document.querySelectorAll('main a[href="#contact"],main a[data-contact-fallback]')){
     if(modules.contact===false){
       link.dataset.contactFallback='';
-      link.href='tel:0433458491';
+      link.href='tel:'+(availabilityStore.phone||'0433458491');
     }else{
       link.href='#contact';
       delete link.dataset.contactFallback;
@@ -28,7 +28,7 @@ function applyModules(){
   document.querySelector('header a.flex').href=modules.top===false?'#':'#top';
   updateLanguageLink();
 }
-window.addEventListener('storage',applyModules);
+window.addEventListener('site-settings',applyModules);
 window.addEventListener('pageshow',applyModules);
 applyModules();
 window.addEventListener('scroll', updateLanguageLink, { passive: true });

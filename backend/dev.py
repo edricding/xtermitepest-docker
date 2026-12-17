@@ -18,6 +18,25 @@ if os.environ['XT_ENV']=='ci':
     check(client.post('/api/accounts/create',json=dict(email='staff@example.invalid',name='Test',password=password)),204)
     staff=app.test_client()
     check(staff.post('/api/login',json=dict(email='staff@example.invalid',password=password)),204)
+    cfg=client.get('/api/settings').json
+    anon=app.test_client()
+    check(anon.get('/api/settings'),401)
+    check(staff.put('/api/settings/company',json={}),403)
+    def setting(section,**fields):
+        response=client.put('/api/settings/'+section,json=dict(revision=cfg['revision'],**fields))
+        check(response,200)
+        cfg.update(response.json)
+    stale=cfg['revision']
+    setting('company',name='Test business',phone='0400000000',abn='12345678901',email='test@example.invalid',terms='14')
+    check(client.put('/api/settings/company',json=dict(revision=stale)),409)
+    check(client.put('/api/settings/bank',json=dict(revision=cfg['revision'],bsb='0')),400)
+    setting('bank',bankName='Fixture',bsb='000000',bankNumber='00000000')
+    setting('home',module='availability',active='no')
+    public=anon.get('/api/site').json
+    assert set(public)=={'company','modules'} and public['modules']['availability'] is False
+    assert public['company']==cfg['company'] and 'bank' not in staff.get('/api/settings').json
+    assert cfg['invoiceTerms']==14 and cfg['bank']['bsb']=='000000'
+    setting('home',module='availability',active='yes')
     for op in ('reset','delete','edit','status','create'):
         check(staff.post('/api/accounts/'+op,json=dict(id='admin')),403)
     check(staff.post('/api/accounts/change',json=dict(current=password,password=password+'2')),204)
@@ -71,7 +90,7 @@ if os.environ['XT_ENV']=='ci':
         with tempfile.TemporaryDirectory() as root:
             os.environ['XT_ARCHIVE_DIR']=root
             report=dict(diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
-                        items=[dict(description='Treatment',qty='2',unit='1.20')],payment='cash')
+                        items=[dict(description='Treatment',qty='2',unit='1.20')],payment='cash' if row['id']==visit['id'] else 'transfer')
             draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),photos=picture()))
             check(draft,200)
             assert draft.json['quote']=='2.40'
@@ -122,10 +141,15 @@ if os.environ['XT_ENV']=='ci':
                 number='INV-'+today.strftime('%Y%m%d')+'-'
                 line=dict(description='Gel',stockId=x['id'],qty='2',unit='10')
                 bill=dict(invoiceNo=number+'0001',invoiceItems=[line],billTo='Test',jobLocation='Site',
-                          issuedOn=str(today),payBy=str(today),issuer={**report['company'],'abn':'12345678901'},
+                          issuedOn=str(today),payBy=str(today),issuer=cfg['company'],
                           received='0',discount='1',reason='Test')
                 def issue():
-                    return staff.post(url+'/invoice',data=dict(qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
+                    return staff.post(url+'/invoice',data=dict(settingsRevision=cfg['revision'],qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
+                assert 'bank' not in staff.get(url+'/invoice-settings').json
+                assert draft.json['inspectionReport']['company']==cfg['company']
+                bill['issuer']={**cfg['company'],'name':'Changed'}
+                check(issue(),409)
+                bill['issuer']=cfg['company']
                 line['qty']='5'
                 check(issue(),409)
                 line['qty']='2'
@@ -177,6 +201,18 @@ if os.environ['XT_ENV']=='ci':
                 assert stock()['qty']==0
                 check(update('cancelled','open','yes'),204)
                 assert stock()['qty']==2 and stock()['value']==600
+            else:
+                scoped=staff.get(url+'/invoice-settings').json
+                assert scoped['bank']==cfg['bank']
+                today=datetime.now(ZoneInfo('Australia/Adelaide')).date()
+                bill=dict(**scoped['bank'],issuer=scoped['company'],invoiceNo='INV-'+today.strftime('%Y%m%d')+'-0004',
+                          invoiceItems=report['items'],billTo='Test',jobLocation='Site',issuedOn=str(today),payBy=str(today),received='0',discount='0')
+                def transfer():
+                    return staff.post(url+'/invoice',data=dict(settingsRevision=scoped['revision'],qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
+                bill['bsb']='111111'
+                check(transfer(),409)
+                bill.update(scoped['bank'])
+                check(transfer(),201)
             revision=approved.json['revision']
             check(staff.put(url,json={**booking,'revision':revision}),409)
             summary=staff.post(url+'/archive/summary',data=dict(revision=revision,stage='followup',result='Monitor',photos=picture()))

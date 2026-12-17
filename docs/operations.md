@@ -1,5 +1,7 @@
 # 本地开发和上线
 
+公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。
+
 ## 本地
 
 Windows 重启后启动 Docker Desktop，选择 Linux 容器。项目根目录运行 `pwsh -File dev.ps1 up`，等待数据库健康检查、迁移和本地账号初始化。访问 http://localhost:8080/login.html ，使用 admin@example.invalid 和 dev.env 的 DEV_PASSWORD。使用 localhost，以便浏览器接受 Secure Cookie。初始密码只在首次创建时使用。

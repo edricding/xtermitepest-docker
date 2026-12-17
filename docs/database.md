@@ -1,5 +1,7 @@
 # 后台数据字典与迁移清单
 
+公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。
+
 当前已建 19 张业务表及 schema_migrations。已接入范围见 development-progress.md，结构以 backend/schema.sql 和增量迁移为准。下文为业务映射和后续设计参考。
 
 ## 发票逾期（后端开发前提醒用户，尚未实现）
