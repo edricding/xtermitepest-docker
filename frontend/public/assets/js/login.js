@@ -1,8 +1,7 @@
+'use strict';
 const password = document.querySelector('#password');
 const email = document.querySelector('#email');
-const toggle = document.querySelector('.password button');
-const show = toggle.getAttribute('aria-label');
-const form = document.querySelector('form');
+const form = document.querySelector('.login-box form');
 const submit = form.querySelector('[type=submit]');
 const errorBox = document.querySelector('#login-error');
 const errorText = document.querySelector('#login-error-text');
@@ -11,15 +10,26 @@ const messages = {
   auth: chinese ? '邮箱或密码错误，请重新输入。' : 'Incorrect email or password.',
   network: chinese ? '网络连接失败，请检查网络后重试。' : 'Unable to connect. Check your network and try again.',
   server: chinese ? '服务器暂时无法响应，请稍后重试。' : 'Something went wrong. Please try again later.',
-  rate: chinese ? '尝试次数过多，请稍后重试。' : 'Too many attempts. Please try again later.'
+  rate: chinese ? '尝试次数过多，请稍后重试。' : 'Too many attempts. Please try again later.',
+  policy: chinese ? '密码长度须为 12 至 128 个字符，且不能全部为空格。' : 'Password must be 12–128 characters and cannot be all spaces.',
+  mismatch: chinese ? '两次输入的密码不一致。' : 'Passwords do not match.'
 };
-toggle.onclick = () => {
-  const reveal = password.type === 'password';
-  password.type = reveal ? 'text' : 'password';
-  toggle.setAttribute('aria-label', reveal ? toggle.dataset.hide : show);
-};
+
+for (const toggle of document.querySelectorAll('.password button')) {
+  const input = document.getElementById(toggle.getAttribute('aria-controls'));
+  if (!input) continue;
+  const showLabel = toggle.getAttribute('aria-label');
+  toggle.dataset.show = showLabel;
+  toggle.onclick = () => {
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    toggle.setAttribute('aria-label', reveal ? toggle.dataset.hide : showLabel);
+  };
+}
+
 function clearError() {
   errorBox.hidden = true;
+  errorBox.classList.remove('login-success');
   errorText.textContent = '';
   email.removeAttribute('aria-invalid');
   password.removeAttribute('aria-invalid');
@@ -27,6 +37,7 @@ function clearError() {
 function showError(message, invalidCredentials = false) {
   errorText.textContent = message;
   errorBox.hidden = false;
+  errorBox.classList.remove('login-success');
   if (invalidCredentials) {
     email.setAttribute('aria-invalid', 'true');
     password.setAttribute('aria-invalid', 'true');
@@ -37,6 +48,128 @@ function showError(message, invalidCredentials = false) {
 }
 email.addEventListener('input', clearError);
 password.addEventListener('input', clearError);
+
+const dialog = document.querySelector('#password-dialog');
+const dialogForm = document.querySelector('#password-dialog-form');
+const dialogNew = document.querySelector('#new-password');
+const dialogConfirm = document.querySelector('#confirm-new-password');
+const dialogNewError = document.querySelector('#new-password-error');
+const dialogConfirmError = document.querySelector('#confirm-password-error');
+const dialogError = document.querySelector('#password-dialog-error');
+const dialogErrorText = document.querySelector('#password-dialog-error-text');
+const dialogSubmit = document.querySelector('#password-dialog-submit');
+const dialogSignout = document.querySelector('#dialog-signout');
+
+function resetPasswordToggle(input) {
+  const toggle = input.closest('.password')?.querySelector('button');
+  if (!toggle) return;
+  input.type = 'password';
+  toggle.setAttribute('aria-label', toggle.dataset.show || toggle.getAttribute('aria-label'));
+}
+function clearDialogErrors() {
+  dialogError.hidden = true;
+  dialogErrorText.textContent = '';
+  for (const [input, node] of [[dialogNew, dialogNewError], [dialogConfirm, dialogConfirmError]]) {
+    node.hidden = true;
+    node.textContent = '';
+    input.removeAttribute('aria-invalid');
+  }
+}
+function showDialogFieldError(input, node, message) {
+  node.textContent = message;
+  node.hidden = false;
+  input.setAttribute('aria-invalid', 'true');
+  input.focus();
+}
+function showDialogError(message) {
+  dialogErrorText.textContent = message;
+  dialogError.hidden = false;
+}
+function openPasswordDialog() {
+  if (!dialog || dialog.open) return;
+  dialogForm.reset();
+  clearDialogErrors();
+  resetPasswordToggle(dialogNew);
+  resetPasswordToggle(dialogConfirm);
+  password.value = '';
+  clearError();
+  dialog.showModal();
+  dialogNew.focus();
+}
+if (dialog) {
+  dialogNew.addEventListener('input', clearDialogErrors);
+  dialogConfirm.addEventListener('input', clearDialogErrors);
+  dialog.addEventListener('cancel', event => event.preventDefault());
+}
+if (dialogForm) {
+  dialogForm.onsubmit = async event => {
+    event.preventDefault();
+    if (dialogSubmit.disabled) return;
+    clearDialogErrors();
+    const next = dialogNew.value;
+    if (next.length < 12 || next.length > 128 || !next.trim()) {
+      showDialogFieldError(dialogNew, dialogNewError, messages.policy);
+      return;
+    }
+    if (next !== dialogConfirm.value) {
+      showDialogFieldError(dialogConfirm, dialogConfirmError, messages.mismatch);
+      return;
+    }
+    dialogSubmit.disabled = true;
+    try {
+      let response;
+      try {
+        response = await fetch('/api/accounts/complete-reset', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({password: next, confirm: dialogConfirm.value})
+        });
+      } catch {
+        showDialogError(messages.network);
+        return;
+      }
+      if (response.status === 204) {
+        dialog.close();
+        location.replace((chinese ? 'login-zh.html' : 'login.html') + '?passwordChanged=1');
+        return;
+      }
+      if (response.status === 401) {
+        dialog.close();
+        location.replace(chinese ? 'login-zh.html' : 'login.html');
+        return;
+      }
+      showDialogError(response.status === 400 ? messages.policy : messages.server);
+    } finally {
+      dialogSubmit.disabled = false;
+    }
+  };
+}
+if (dialogSignout) {
+  dialogSignout.onclick = async () => {
+    dialogSignout.disabled = true;
+    try {
+      await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    } catch {}
+    location.replace(chinese ? 'login-zh.html' : 'login.html');
+  };
+}
+
+async function checkPendingPasswordReset() {
+  if (!dialog) return;
+  try {
+    const response = await fetch('/api/auth', {cache:'no-store'});
+    if (response.status === 204 && response.headers.get('X-Password-Change-Required') === '1') openPasswordDialog();
+  } catch {}
+}
+
+const query = new URLSearchParams(location.search);
+if (query.get('passwordChanged') === '1') {
+  errorText.textContent = chinese ? '密码已更新，请使用新密码登录。' : 'Password updated. Sign in with your new password.';
+  errorBox.classList.add('login-success');
+  errorBox.hidden = false;
+  history.replaceState(null, '', location.pathname);
+}
+checkPendingPasswordReset();
+
 submit.disabled = false;
 form.onsubmit = async event => {
   event.preventDefault();
@@ -56,6 +189,10 @@ form.onsubmit = async event => {
       return;
     }
     if (response.status === 204) {
+      if (response.headers.get('X-Password-Change-Required') === '1') {
+        openPasswordDialog();
+        return;
+      }
       form.reset();
       location.replace('/dashboard/?lang=' + (chinese ? 'zh' : 'en'));
       return;

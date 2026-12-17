@@ -177,7 +177,8 @@ def main():
     for label in ('a', 'b', 'c'):
         email = f'notif-{label}-{run}@example.invalid'
         ok(manager.post('/api/accounts/create', json=dict(
-            name=f'Notification Staff {label.upper()}', email=email, password=password)), 204)
+            name=f'Notification Staff {label.upper()}', email=email, role='staff',
+            passwordMode='custom', password=password, confirm=password)), 204)
         staff[label] = dict(client=login(email), email=email)
         staff[label]['id'] = who(staff[label]['client'])
     a, b, c = (staff[key]['client'] for key in ('a', 'b', 'c'))

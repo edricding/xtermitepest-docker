@@ -10,6 +10,10 @@
 
 `read_at` 表示已读，`resolved_at` 表示待处理提醒解除；解除时同时补写未设置的 `read_at`。`payload` 是结构化显示内容，不存敏感凭据或文件。迁移 `0008_service_notification_versions.sql` 给 `services` 增加 `assignment_version、followup_version`（无符号非空，默认 0），由新代码在真实改派或新一轮跟进时递增以生成新事件键。迁移 `0009_product_low_stock.sql` 给 `products` 增加 `low_stock_threshold INT UNSIGNED NULL`（消耗品可空预警阈值，0 有效，NULL 关闭）和 `low_stock_version`（轮次）。这些列不参与库存价值和成本计算。事件写入与业务在同一事务；查询只返回当前会话自己的可见行。
 
+## 账号密码状态
+
+迁移 `0010_user_password_reset.sql` 给 `users` 增加 `must_change_password BOOLEAN NOT NULL DEFAULT FALSE`；只有服务端随机生成并邮件发送临时密码的新建或重置账号设为真，完成本人改密或自定义重置后清除。`password_hash` 仍只存 scrypt 哈希；临时密码、SMTP 凭据、邮件正文不写入任何表，也不记录日志。权限、邮件失败回滚、部署和回滚注意见[账号管理](accounts.md)。
+
 ## 发票逾期
 
 按阿德莱德日期超过 payBy 且状态为 open 时显示逾期。管理员手工处理，禁止自动作废、回补或退款。详见[发票与库存](invoice-inventory.md)和[站内通知](notifications.md)。

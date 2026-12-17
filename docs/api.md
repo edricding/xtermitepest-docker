@@ -2,24 +2,25 @@
 
 公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。
 
-同源 JSON，Cookie 为 __Host-xt，有效期 8 小时。写入成功 204，未登录 401，权限不足或旧密码不正确 403，字段错误 400，目标不存在 404，唯一键冲突 409。不要记录密码或 Cookie。
+同源 JSON，Cookie 为 __Host-xt，有效期 8 小时。写入成功 204，未登录 401，权限不足或旧密码不正确 403，字段错误 400，目标不存在 404，唯一键冲突 409；默认密码邮件未配置 503，发送失败 502。不要记录密码、Cookie、临时密码或邮件正文。
 
 登录失败统一返回 401 通用认证失败，不区分账号不存在、停用或密码错误；生产 Nginx 的登录限流可返回 429，代理或服务异常由前端按 5xx/网络失败显示通用提示，不把响应正文或内部异常显示给用户。
 
 | 方法和路径 | 参数或结果 |
 | --- | --- |
 | POST /api/login | email、password |
-| GET /api/auth | 校验会话和启用状态 |
+| GET /api/auth | 校验会话和启用状态；待首次改密时带 `X-Password-Change-Required: 1` |
 | POST /api/logout | 空 JSON 对象 |
 | GET /api/directory | me、accounts，员工只收到本人的邮箱及派单所需人员目录 |
-| POST /api/accounts/create | name、email、avatar、password，自动分配 XT 编号 |
+| POST /api/accounts/create | name、email、avatar、role（只能 staff）、passwordMode（default 或 custom）；自动分配 XT 编号 |
 | POST /api/accounts/edit | id、name、email、avatar |
 | POST /api/accounts/status | id、active（yes 或 no） |
 | POST /api/accounts/delete | id |
-| POST /api/accounts/change | current、password，只针对本人 |
-| POST /api/accounts/reset | id、password |
+| POST /api/accounts/change | current、password，只针对本人；保留现有主动改密流程 |
+| POST /api/accounts/reset | id、passwordMode（default 或 custom） |
+| POST /api/accounts/complete-reset | password、confirm，仅首次登录后的待改密会话 |
 
-新密码 12 至 128 个字符。权限边界见 permissions.md。
+`default` 不接受 password/confirm，服务端每次随机生成临时密码并只通过 SMTP 发出，数据库仅存 scrypt 哈希；创建后用户必须先改密。`custom` 必须提供相互一致的 password、confirm；新密码 12 至 128 个字符且不能全为空白，前后空格不裁剪。定义、错误码、强制改密、SMTP 配置、回滚和测试见[账号管理](accounts.md)。权限边界见 permissions.md。
 
 ## 客户档案
 

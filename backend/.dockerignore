@@ -11,3 +11,5 @@
 !site_config.py
 !notifications.py
 !notifications_test.py
+!mailer.py
+!accounts_test.py

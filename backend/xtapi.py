@@ -2,8 +2,19 @@ import hashlib,os,secrets,time
 import pymysql
 from flask import Flask,request,abort,make_response
 from werkzeug.security import check_password_hash
+import mailer
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
+class PasswordChangeRequired(Exception): pass
+@app.errorhandler(PasswordChangeRequired)
+def password_change_required(_):
+ return {'error':'password_change_required'},403,{'Cache-Control':'private, no-store'}
+@app.errorhandler(mailer.MailNotConfigured)
+def mail_not_configured(_):
+ return {'error':'mail_not_configured'},503,{'Cache-Control':'private, no-store'}
+@app.errorhandler(mailer.MailDeliveryError)
+def mail_delivery_failed(_):
+ return {'error':'mail_delivery_failed'},502,{'Cache-Control':'private, no-store'}
 def db():
  return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
 def digest(s):return hashlib.sha256(s.encode()).digest()
@@ -13,7 +24,7 @@ def login():
  data=payload()
  with db() as conn,conn.cursor() as c:
   conn.begin()
-  c.execute("SELECT id,password_hash FROM users WHERE email=%s AND active=1 AND role IN ('admin','staff') AND password_hash IS NOT NULL FOR UPDATE",(str(data.get('email','')),))
+  c.execute("SELECT id,password_hash,must_change_password FROM users WHERE email=%s AND active=1 AND role IN ('admin','staff') AND password_hash IS NOT NULL FOR UPDATE",(str(data.get('email','')),))
   user=c.fetchone()
   if not user or not check_password_hash(user[1],str(data.get('password',''))):abort(401)
   token=secrets.token_urlsafe(32)
@@ -22,13 +33,19 @@ def login():
   conn.commit()
  res=make_response('',204)
  res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=28800)
+ res.headers['Cache-Control']='private, no-store'
+ if user[2]:res.headers['X-Password-Change-Required']='1'
  return res
 @app.get('/api/auth')
 def auth():
  with db() as conn,conn.cursor() as c:
-  c.execute("SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=%s AND expires_at>UTC_TIMESTAMP() AND u.active=1 AND u.role IN ('admin','staff')",(digest(request.cookies.get('__Host-xt','')),))
-  if not c.fetchone():abort(401)
- return '',204
+  c.execute("SELECT u.must_change_password FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=%s AND expires_at>UTC_TIMESTAMP() AND u.active=1 AND u.role IN ('admin','staff')",(digest(request.cookies.get('__Host-xt','')),))
+  row=c.fetchone()
+  if not row:abort(401)
+ res=make_response('',204)
+ res.headers['Cache-Control']='private, no-store'
+ if row[0]:res.headers['X-Password-Change-Required']='1'
+ return res
 @app.post('/api/logout')
 def logout():
  if not request.is_json:abort(400)
@@ -46,15 +63,17 @@ def payload():
         abort(400)
     return data
 
-def identity(cur):
-    cur.execute("""SELECT u.id,u.role FROM sessions s JOIN users u ON s.user_id=u.id
+def identity(cur,allow_password_change=False):
+    cur.execute("""SELECT u.id,u.role,u.must_change_password FROM sessions s JOIN users u ON s.user_id=u.id
                    WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()
                    AND u.active=1 AND u.role IN ('admin','staff') FOR UPDATE""",
                 (digest(request.cookies.get('__Host-xt','')),))
     row = cur.fetchone()
     if not row:
         abort(401)
-    return row
+    if row[2] and not allow_password_change:
+        raise PasswordChangeRequired()
+    return row[0],row[1]
 
 @app.get('/api/directory')
 def directory():
@@ -69,39 +88,80 @@ def directory():
                     employeeNo=(no or '').removeprefix('XT'),active='yes' if active else 'no',
                     email=email or '') for i,n,r,a,no,active,email in cur.fetchall()])
 
-def new_hash(data):
-    password = data.get('password','')
-    if not 12 <= len(password) <= 128 or not password.strip():
+def password_value(value):
+    if not isinstance(value,str) or not 12 <= len(value) <= 128 or not value.strip():
         abort(400)
-    return generate_password_hash(password,method='scrypt:32768:8:1')
+    return value
+
+def hash_password(value):
+    return generate_password_hash(password_value(value),method='scrypt:32768:8:1')
+
+def password_mode(data):
+    mode=data.get('passwordMode')
+    if mode not in ('default','custom'):
+        abort(400)
+    return mode
+
+def custom_password(data):
+    password=password_value(data.get('password'))
+    if data.get('confirm') != password:
+        abort(400)
+    return password
 
 @app.post('/api/accounts/<action>')
 def manage(action):
     data = payload()
     with db() as conn, conn.cursor() as cur:
         conn.begin()
-        uid, role = identity(cur)
+        uid, role = identity(cur,allow_password_change=action=='complete-reset')
+        if action=='complete-reset':
+            cur.execute('SELECT must_change_password FROM users WHERE id=%s FOR UPDATE',(uid,))
+            row=cur.fetchone()
+            if not row or not row[0]:
+                abort(409)
+            cur.execute('UPDATE users SET password_hash=%s,must_change_password=0 WHERE id=%s',
+                        (hash_password(custom_password(data)),uid))
+            cur.execute('DELETE FROM sessions WHERE user_id=%s',(uid,))
+            conn.commit()
+            return '',204
         if action != 'change' and role != 'admin':
             abort(403)
         target = uid if action=='change' else data.get('id','')
+        target_name=target_email=None
         if action != 'create':
-            cur.execute('SELECT id,role,password_hash FROM users WHERE id=%s AND password_hash IS NOT NULL FOR UPDATE',(target,))
+            cur.execute('SELECT id,role,password_hash,name,email FROM users WHERE id=%s AND password_hash IS NOT NULL FOR UPDATE',(target,))
             row = cur.fetchone()
             if not row:
                 abort(404)
-            target, target_role, old_hash = row
+            target, target_role, old_hash, target_name, target_email = row
         revoke = False
+        pending_email = None
         if action in ('change','reset'):
-            if action=='change' and not check_password_hash(old_hash,data.get('current','')):
-                abort(403)
-            cur.execute('UPDATE users SET password_hash=%s WHERE id=%s',(new_hash(data),target))
+            if action=='change':
+                if not check_password_hash(old_hash,data.get('current','')):
+                    abort(403)
+                hash_value=hash_password(data.get('password'))
+                must_change=False
+            else:
+                mode=password_mode(data)
+                if mode=='custom':
+                    hash_value=hash_password(custom_password(data))
+                    must_change=False
+                else:
+                    if data.get('password') or data.get('confirm'):
+                        abort(400)
+                    temporary=mailer.temporary_password()
+                    hash_value=hash_password(temporary)
+                    must_change=True
+                    pending_email=(target_name,target_email,temporary,True)
+            cur.execute('UPDATE users SET password_hash=%s,must_change_password=%s WHERE id=%s',(hash_value,must_change,target))
             revoke = True
         elif action=='delete':
             if target_role!='staff' or target==uid:
                 abort(403)
             # Keep foreign keys and the original employee number for service history.
             cur.execute("""UPDATE users SET active=0,password_hash=NULL,
-                        email=CONCAT(UUID(),'@deleted.invalid') WHERE id=%s""",(target,))
+                        email=CONCAT(UUID(),'@deleted.invalid'),must_change_password=0 WHERE id=%s""",(target,))
             revoke = True
         elif action=='status':
             if target_role!='staff' or data.get('active') not in ('yes','no'):
@@ -116,18 +176,32 @@ def manage(action):
                 abort(400)
             if not re.fullmatch('default|(male|female)-(young|middle|senior)',avatar) and not (action=='edit' and target=='admin' and avatar=='boar'):
                 abort(400)
-            if 'role' in data or 'active' in data:
+            if action=='create' and data.get('role','staff')!='staff':
+                abort(400)
+            if action=='edit' and ('role' in data or 'active' in data):
                 abort(400)
             try:
                 if action=='create':
+                    mode=password_mode(data)
+                    if mode=='custom':
+                        hash_value=hash_password(custom_password(data))
+                        must_change=False
+                    else:
+                        if data.get('password') or data.get('confirm'):
+                            abort(400)
+                        temporary=mailer.temporary_password()
+                        hash_value=hash_password(temporary)
+                        must_change=True
                     cur.execute("""INSERT INTO sequences(name,last_number)
                                 SELECT 'employee',COALESCE(MAX(CAST(SUBSTRING(employee_no,3) AS UNSIGNED)),0)+1
                                 FROM users ON DUPLICATE KEY UPDATE last_number=sequences.last_number+1""")
                     cur.execute("SELECT last_number FROM sequences WHERE name='employee'")
                     code = 'XT%03d' % cur.fetchone()[0]
-                    cur.execute("""INSERT INTO users(id,name,email,avatar,role,employee_no,password_hash)
-                                VALUES(%s,%s,%s,%s,'staff',%s,%s)""",
-                                (str(uuid.uuid4()),name,email,avatar,code,new_hash(data)))
+                    cur.execute("""INSERT INTO users(id,name,email,avatar,role,employee_no,password_hash,must_change_password)
+                                VALUES(%s,%s,%s,%s,'staff',%s,%s,%s)""",
+                                (str(uuid.uuid4()),name,email,avatar,code,hash_value,must_change))
+                    if mode=='default':
+                        pending_email=(name,email,temporary,False)
                 else:
                     cur.execute('UPDATE users SET name=%s,email=%s,avatar=%s WHERE id=%s',(name,email,avatar,target))
             except pymysql.err.IntegrityError:
@@ -136,6 +210,8 @@ def manage(action):
             abort(400)
         if revoke:
             cur.execute('DELETE FROM sessions WHERE user_id=%s',(target,))
+        if pending_email:
+            mailer.send_temporary_password(*pending_email)
         conn.commit()
     return '',204
 

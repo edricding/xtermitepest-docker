@@ -19,6 +19,13 @@ services:
       XT_PUBLIC_ORIGIN: ${XT_PUBLIC_ORIGIN:-https://34.151.115.207}
       XT_ARCHIVE_BUCKET: xtermitepest-private-550513272543
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      XT_SMTP_HOST: ${XT_SMTP_HOST:-}
+      XT_SMTP_PORT: ${XT_SMTP_PORT:-587}
+      XT_SMTP_SECURITY: ${XT_SMTP_SECURITY:-starttls}
+      XT_SMTP_USERNAME: ${XT_SMTP_USERNAME:-}
+      XT_SMTP_PASSWORD: ${XT_SMTP_PASSWORD:-}
+      XT_SMTP_FROM: ${XT_SMTP_FROM:-}
+      XT_SMTP_TIMEOUT: ${XT_SMTP_TIMEOUT:-10}
     depends_on: [db]
   web:
     image: xt-web:${XT_VERSION:?}

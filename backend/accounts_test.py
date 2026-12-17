@@ -1,0 +1,310 @@
+"""Isolated CI tests for account creation, password reset, email and forced change."""
+import email
+import email.policy
+import os
+import re
+import socket
+import socketserver
+import threading
+import uuid
+
+from xtapi import app, db
+
+if os.environ.get('XT_ENV') != 'ci':
+    raise SystemExit('Account integration tests only run with XT_ENV=ci')
+
+password = os.environ['DEV_PASSWORD']
+run = uuid.uuid4().hex[:8]
+
+
+class SmtpSink(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    messages = []
+    lock = threading.Lock()
+
+
+class SmtpHandler(socketserver.StreamRequestHandler):
+    def reply(self, *lines):
+        for line in lines:
+            self.wfile.write(line + b'\r\n')
+        self.wfile.flush()
+
+    def handle(self):
+        self.reply(b'220 test.localhost ESMTP')
+        while True:
+            line = self.rfile.readline()
+            if not line:
+                return
+            command = line.decode('utf-8', 'replace').strip().upper()
+            if command.startswith(('EHLO', 'HELO')):
+                if command.startswith('EHLO'):
+                    self.reply(b'250-test.localhost', b'250 SIZE 16777216')
+                else:
+                    self.reply(b'250 test.localhost')
+            elif command.startswith(('MAIL FROM:', 'RCPT TO:', 'RSET', 'NOOP')):
+                self.reply(b'250 OK')
+            elif command == 'DATA':
+                self.reply(b'354 End data with <CR><LF>.<CR><LF>')
+                chunks = []
+                while True:
+                    data_line = self.rfile.readline()
+                    if data_line in (b'.\r\n', b'.\n'):
+                        break
+                    if data_line.startswith(b'..'):
+                        data_line = data_line[1:]
+                    chunks.append(data_line)
+                raw = b''.join(chunks).rstrip(b'\r\n')
+                message = email.message_from_bytes(raw, policy=email.policy.default)
+                with SmtpSink.lock:
+                    SmtpSink.messages.append(message)
+                self.reply(b'250 OK queued')
+            elif command == 'QUIT':
+                self.reply(b'221 Bye')
+                return
+            else:
+                self.reply(b'502 Command not implemented')
+
+
+def ok(response, expected):
+    if response.status_code != expected:
+        raise AssertionError(f'{response.request.method} {response.request.path}: '
+                             f'expected {expected}, got {response.status_code}: '
+                             f'{response.get_data(as_text=True)[:300]}')
+    return response
+
+
+def login(address, current_password):
+    client = app.test_client()
+    response = ok(client.post('/api/login', json=dict(email=address, password=current_password)), 204)
+    return client, response
+
+
+def account_row(address):
+    with db() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT id,name,email,role,employee_no,password_hash,must_change_password,
+                              active FROM users WHERE email=%s""", (address,))
+        return cur.fetchone()
+
+
+def messages_for(address):
+    with SmtpSink.lock:
+        return [message for message in SmtpSink.messages if str(message['To']) == address]
+
+
+def temporary_from(message):
+    body = message.get_body(preferencelist=('plain',)).get_content()
+    match = re.search(r'Temporary password:\s*(\S+)', body)
+    assert match, 'temporary password missing from email'
+    assert re.search(r'Temporary password:\s*'+re.escape(match.group(1))+r'\s*\n', body)
+    return match.group(1).strip()
+
+
+def main():
+    sink = SmtpSink(('127.0.0.1', 0), SmtpHandler)
+    thread = threading.Thread(target=sink.serve_forever, daemon=True)
+    thread.start()
+    previous = dict(os.environ)
+    os.environ.update({
+        'XT_SMTP_HOST': '127.0.0.1', 'XT_SMTP_PORT': str(sink.server_address[1]),
+        'XT_SMTP_SECURITY': 'none', 'XT_SMTP_USERNAME': '', 'XT_SMTP_PASSWORD': '',
+        'XT_SMTP_FROM': 'no-reply@example.invalid', 'XT_PUBLIC_ORIGIN': 'http://localhost:8080'
+    })
+    try:
+        manager, _ = login('admin@example.invalid', password)
+
+        # Missing mail configuration is explicit and rolls back the account insert.
+        os.environ.pop('XT_SMTP_HOST')
+        missing_address = f'account-missing-{run}@example.invalid'
+        response = ok(manager.post('/api/accounts/create', json=dict(
+            name='Missing Config', email=missing_address, role='staff', passwordMode='default')), 503)
+        assert response.json == {'error': 'mail_not_configured'}
+        assert account_row(missing_address) is None and not messages_for(missing_address)
+        os.environ['XT_SMTP_HOST'] = '127.0.0.1'
+
+        # An unreachable SMTP server reports delivery failure and rolls back the insert.
+        probe = socket.socket()
+        probe.bind(('127.0.0.1', 0))
+        closed_port = probe.getsockname()[1]
+        probe.close()
+        os.environ['XT_SMTP_PORT'] = str(closed_port)
+        delivery_address = f'account-delivery-{run}@example.invalid'
+        response = ok(manager.post('/api/accounts/create', json=dict(
+            name='Delivery Failure', email=delivery_address, role='staff', passwordMode='default')), 502)
+        assert response.json == {'error': 'mail_delivery_failed'}
+        assert account_row(delivery_address) is None and not messages_for(delivery_address)
+        os.environ['XT_SMTP_PORT'] = str(sink.server_address[1])
+
+        # Role escalation and malformed custom password requests never create accounts.
+        forged_email = f'account-admin-{run}@example.invalid'
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Forged Admin', email=forged_email, role='admin', passwordMode='default')), 400)
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Forged Admin', email=forged_email, role='OWNER', passwordMode='custom',
+            password=password, confirm=password)), 400)
+        assert account_row(forged_email) is None and not messages_for(forged_email)
+
+        custom_email = f'account-custom-{run}@example.invalid'
+        custom_password = '  Custom Secure Pass 123  '
+        before_messages = len(SmtpSink.messages)
+        for password_value, confirm in [('short', 'short'), (' ' * 12, ' ' * 12), ('x' * 129, 'x' * 129),
+                                        (custom_password, custom_password + '!')]:
+            ok(manager.post('/api/accounts/create', json=dict(
+                name='Custom Person', email=custom_email, role='staff', passwordMode='custom',
+                password=password_value, confirm=confirm)), 400)
+        assert account_row(custom_email) is None
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Custom Person', email=custom_email, role='staff', passwordMode='custom',
+            password=custom_password, confirm=custom_password)), 204)
+        assert len(SmtpSink.messages) == before_messages, 'custom password must not send a temporary password'
+        custom = account_row(custom_email)
+        assert custom and custom[3] == 'staff' and not custom[6] and custom[7] == 1
+        assert custom[5] != custom_password and custom_password not in custom[5] and custom[5].startswith('scrypt:')
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Custom Person', email=custom_email, role='staff', passwordMode='custom',
+            password=custom_password, confirm=custom_password)), 409)
+        custom_client, custom_login = login(custom_email, custom_password)
+        assert custom_login.headers.get('X-Password-Change-Required') is None
+        ok(custom_client.get('/api/directory'), 200)
+        ok(app.test_client().post('/api/login', json=dict(email=custom_email, password=custom_password.strip())), 401)
+
+        # Default creation emails a random temporary password; only its scrypt hash is stored.
+        default_email = f'account-default-{run}@example.invalid'
+        sink_before = len(SmtpSink.messages)
+        created = ok(manager.post('/api/accounts/create', json=dict(
+            name='Default Person', email=default_email, role='staff', passwordMode='default')), 204)
+        assert created.data == b''
+        assert len(SmtpSink.messages) == sink_before + 1
+        temporary = temporary_from(messages_for(default_email)[0])
+        assert 12 <= len(temporary) <= 128 and temporary.strip() and not any(ch.isspace() for ch in temporary)
+        default = account_row(default_email)
+        assert default and default[3] == 'staff' and bool(default[6]) and default[7] == 1
+        assert default[5] != temporary and temporary not in default[5] and default[5].startswith('scrypt:')
+        assert default[4].startswith('XT')
+        forced, forced_login = login(default_email, temporary)
+        assert forced_login.headers.get('X-Password-Change-Required') == '1'
+        for path in ('/api/directory', '/api/customers', '/api/services', '/api/ledger', '/api/notifications/summary'):
+            blocked = ok(forced.get(path), 403)
+            assert blocked.json == {'error': 'password_change_required'}, (path, blocked.data)
+        blocked = ok(forced.post('/api/accounts/change', json=dict(current=temporary, password='Another Valid Pass 123')), 403)
+        assert blocked.json == {'error': 'password_change_required'}
+        ok(forced.post('/api/accounts/complete-reset', json=dict(password='short', confirm='short')), 400)
+        ok(forced.post('/api/accounts/complete-reset', json=dict(password=' ' * 12, confirm=' ' * 12)), 400)
+        ok(forced.post('/api/accounts/complete-reset', json=dict(
+            password='Different Valid Pass 123', confirm='Another Valid Pass 123')), 400)
+        ok(forced.get('/api/directory'), 403)
+        final_password = '  Final Forced Password 123  '
+        ok(forced.post('/api/accounts/complete-reset', json=dict(
+            password=final_password, confirm=final_password)), 204)
+        ok(forced.get('/api/directory'), 401)
+        ok(app.test_client().post('/api/login', json=dict(email=default_email, password=temporary)), 401)
+        normal, normal_login = login(default_email, final_password)
+        assert normal_login.headers.get('X-Password-Change-Required') is None
+        ok(normal.get('/api/directory'), 200)
+        ok(normal.post('/api/accounts/complete-reset', json=dict(
+            password=final_password, confirm=final_password)), 409)
+        final_row = account_row(default_email)
+        assert not final_row[6] and final_row[5] != final_password and final_password not in final_row[5]
+
+        # Default reset: failed mail leaves old credential/session intact, success revokes them.
+        old_session, _ = login(custom_email, custom_password)
+        target_id = custom[0]
+        os.environ.pop('XT_SMTP_HOST')
+        ok(manager.post('/api/accounts/reset', json=dict(id=target_id, passwordMode='default')), 503)
+        os.environ['XT_SMTP_HOST'] = '127.0.0.1'
+        ok(old_session.get('/api/directory'), 200)
+        ok(app.test_client().post('/api/login', json=dict(email=custom_email, password=custom_password)), 204)
+        reset_messages = len(messages_for(custom_email))
+        ok(manager.post('/api/accounts/reset', json=dict(id=target_id, passwordMode='default')), 204)
+        assert len(messages_for(custom_email)) == reset_messages + 1
+        reset_message = messages_for(custom_email)[-1]
+        assert 'password was reset' in str(reset_message['Subject']).lower()
+        reset_temporary = temporary_from(reset_message)
+        assert reset_temporary != temporary
+        ok(old_session.get('/api/directory'), 401)
+        ok(app.test_client().post('/api/login', json=dict(email=custom_email, password=custom_password)), 401)
+        reset_forced, reset_login = login(custom_email, reset_temporary)
+        assert reset_login.headers.get('X-Password-Change-Required') == '1'
+        ok(reset_forced.get('/api/ledger'), 403)
+        ok(reset_forced.post('/api/accounts/complete-reset', json=dict(
+            password='Final Reset Password 456', confirm='Final Reset Password 456')), 204)
+        ok(app.test_client().post('/api/login', json=dict(email=custom_email, password=reset_temporary)), 401)
+        after_reset, _ = login(custom_email, 'Final Reset Password 456')
+        ok(after_reset.get('/api/directory'), 200)
+
+        # Custom reset validates confirmation on the server, skips email and revokes sessions.
+        session_after_reset, _ = login(custom_email, 'Final Reset Password 456')
+        before_messages = len(messages_for(custom_email))
+        ok(manager.post('/api/accounts/reset', json=dict(
+            id=target_id, passwordMode='custom', password='Server Side Valid 789', confirm='Mismatch Valid 789')), 400)
+        ok(session_after_reset.get('/api/directory'), 200)
+        ok(manager.post('/api/accounts/reset', json=dict(
+            id=target_id, passwordMode='custom', password='short', confirm='short')), 400)
+        ok(session_after_reset.get('/api/directory'), 200)
+        ok(manager.post('/api/accounts/reset', json=dict(
+            id=target_id, passwordMode='custom', password='Server Reset Password 789', confirm='Server Reset Password 789')), 204)
+        assert len(messages_for(custom_email)) == before_messages
+        ok(session_after_reset.get('/api/directory'), 401)
+        ok(app.test_client().post('/api/login', json=dict(email=custom_email, password='Final Reset Password 456')), 401)
+        changed, changed_login = login(custom_email, 'Server Reset Password 789')
+        assert changed_login.headers.get('X-Password-Change-Required') is None
+        assert not account_row(custom_email)[6]
+
+        # Existing self-change flow still requires the current password and revokes the session.
+        ok(changed.post('/api/accounts/change', json=dict(current='wrong current', password='Self Changed Pass 321')), 403)
+        ok(changed.post('/api/accounts/change', json=dict(current='Server Reset Password 789', password='short')), 400)
+        ok(changed.post('/api/accounts/change', json=dict(
+            current='Server Reset Password 789', password='Self Changed Password 321')), 204)
+        ok(changed.get('/api/directory'), 401)
+        ok(app.test_client().post('/api/login', json=dict(email=custom_email, password='Server Reset Password 789')), 401)
+        ok(login(custom_email, 'Self Changed Password 321')[0].get('/api/directory'), 200)
+
+        # Staff cannot create or reset another account; the target keeps its credential and session.
+        staff_email = f'account-staff-{run}@example.invalid'
+        staff_password = 'Staff Helper Password 111'
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Staff Helper', email=staff_email, role='staff', passwordMode='custom',
+            password=staff_password, confirm=staff_password)), 204)
+        staff_client, _ = login(staff_email, staff_password)
+        protected_session, _ = login(custom_email, 'Self Changed Password 321')
+        ok(staff_client.post('/api/accounts/reset', json=dict(id=target_id, passwordMode='default')), 403)
+        ok(staff_client.post('/api/accounts/create', json=dict(
+            name='Sneaky', email=f'account-sneaky-{run}@example.invalid', role='staff',
+            passwordMode='custom', password=staff_password, confirm=staff_password)), 403)
+        ok(protected_session.get('/api/directory'), 200)
+        ok(login(custom_email, 'Self Changed Password 321')[0].get('/api/directory'), 200)
+
+        # Replaying a successful create cannot create or email a second account.
+        duplicate_email = f'account-duplicate-{run}@example.invalid'
+        before_messages = len(SmtpSink.messages)
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Duplicate Person', email=duplicate_email, role='staff', passwordMode='default')), 204)
+        first_temp = temporary_from(messages_for(duplicate_email)[0])
+        ok(manager.post('/api/accounts/create', json=dict(
+            name='Duplicate Person', email=duplicate_email, role='staff', passwordMode='default')), 409)
+        assert len(messages_for(duplicate_email)) == 1 and len(SmtpSink.messages) == before_messages + 1
+        with db() as conn, conn.cursor() as cur:
+            cur.execute('SELECT COUNT(*) FROM users WHERE email=%s', (duplicate_email,))
+            assert cur.fetchone()[0] == 1
+        assert first_temp not in (reset_temporary, temporary)
+
+        # No plaintext temporary or custom password is stored in any users column.
+        with db() as conn, conn.cursor() as cur:
+            cur.execute('SELECT * FROM users WHERE email IN (%s,%s)', (default_email, custom_email))
+            rows = cur.fetchall()
+        for row in rows:
+            for value in row:
+                if isinstance(value, str):
+                    assert final_password not in value and 'Server Reset Password 789' not in value
+                    assert temporary not in value and reset_temporary not in value
+        print(f'PASS account management integration tests ({run}): default/custom create, role guard, '
+              'SMTP delivery and rollback, forced change, default/custom reset, sessions, staff permissions and dedupe')
+    finally:
+        sink.shutdown()
+        sink.server_close()
+        os.environ.clear()
+        os.environ.update(previous)
+
+
+if __name__ == '__main__':
+    main()

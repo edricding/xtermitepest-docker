@@ -15,7 +15,7 @@ if os.environ['XT_ENV']=='ci':
     check(client.get('/api/auth'),401)
     check(client.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)
     check(client.get('/api/auth'),204)
-    check(client.post('/api/accounts/create',json=dict(email='staff@example.invalid',name='Test',password=password)),204)
+    check(client.post('/api/accounts/create',json=dict(email='staff@example.invalid',name='Test',role='staff',passwordMode='custom',password=password,confirm=password)),204)
     staff=app.test_client()
     check(staff.post('/api/login',json=dict(email='staff@example.invalid',password=password)),204)
     cfg=client.get('/api/settings').json
@@ -41,7 +41,7 @@ if os.environ['XT_ENV']=='ci':
         check(staff.post('/api/accounts/'+op,json=dict(id='admin')),403)
     check(staff.post('/api/accounts/change',json=dict(current=password,password=password+'2')),204)
     check(staff.get('/api/auth'),401)
-    check(client.post('/api/accounts/create',json=dict(email='other@example.invalid',name='Other',password=password)),204)
+    check(client.post('/api/accounts/create',json=dict(email='other@example.invalid',name='Other',role='staff',passwordMode='custom',password=password,confirm=password)),204)
     other=app.test_client()
     check(other.post('/api/login',json=dict(email='other@example.invalid',password=password)),204)
     check(client.post('/api/logout',json={}),204)

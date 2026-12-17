@@ -21,14 +21,15 @@
 .login-page input { width:100%; height:54px; background:#fff; border:1px solid #c7cdd4; border-radius:11px; padding:0 16px; font-size:16px }
 .login-page input:focus { outline:2px solid #f0a23c; outline-offset:1px }
 .password { position:relative }
-#password { padding-right:54px }
+.password input { padding-right:54px }
 .password button { position:absolute; inset:0 0 0 auto; width:54px; display:grid; place-items:center; background:none; color:#536073; cursor:pointer }
 .login-page input[type=password]::-ms-reveal,.login-page input[type=password]::-ms-clear { display:none }
-#password[type=password]+button .slash { display:none }
+.password input[type=password]+button .slash { display:none }
 .login-error-slot { min-height:62px; margin-top:10px }
 .login-error { display:flex; align-items:flex-start; gap:9px; padding:10px 12px; border:1px solid #e8b4b4; border-radius:10px; background:#fff1f1; color:#8a1f1f; font-size:14px; line-height:1.45 }
 .login-error[hidden] { display:none }
 .login-error svg { flex:0 0 auto; margin-top:1px }
+.login-error.login-success { border-color:#acd2b6;color:#1d6640;background:#f0faf3 }
 .login-page input[aria-invalid=true] { border-color:#c65b5b }
 .login-page button[type=submit] { width:100%; background:#f0a23c; color:#18202e; border-radius:11px; font-weight:700; margin:0 0 12px; min-height:54px; cursor:pointer }
 .login-page button[type=submit]:disabled { cursor:wait; opacity:.72 }
@@ -37,6 +38,24 @@
 .login-page [role=status] { font-size:14px; text-align:center }
 .support { border-top:1px solid #dcdfe2; margin-top:30px; padding-top:22px; font-size:15px }
 .support a { color:#18202e; font-weight:700; text-decoration:underline; text-underline-offset:4px }
+.password-dialog { width:min(100% - 32px,460px); max-height:calc(100vh - 32px); margin:auto; padding:0; overflow:auto; border:0; border-radius:18px; color:#18202e; background:#fcfbf8; box-shadow:0 28px 80px #0b1220aa,6px 6px 0 #18202e }
+.password-dialog::backdrop { background:#0d1522cc; backdrop-filter:blur(3px) }
+.password-dialog-card { display:block; padding:26px 30px 24px }
+.dialog-brand { display:flex; align-items:center; gap:10px; padding:13px 15px; margin-bottom:22px; border-radius:11px; color:#fff; background:#18202e; font:italic 800 18px/1 Arial,sans-serif }
+.dialog-brand img { width:34px; height:34px }
+.dialog-brand small { display:block; margin-top:4px; color:#d8dee8; font:700 9px/1 Arial,sans-serif; letter-spacing:.15em }
+.password-dialog .section-label { color:#8b4d00 }
+.password-dialog h2 { margin:8px 0 8px; font-size:30px; line-height:1.2; letter-spacing:-.035em }
+.password-dialog .dialog-lead { margin:0 0 4px; color:#536073; font-size:15px; line-height:1.55 }
+.password-dialog label { margin-top:17px }
+.password-dialog .dialog-field-error { margin-top:6px; color:#8a1f1f; font-size:13px; line-height:1.4 }
+.password-dialog .dialog-field-error[hidden] { display:none }
+.password-dialog .login-error { margin-top:14px }
+.password-dialog input[aria-invalid=true] { border-color:#c65b5b }
+.password-dialog button[type=submit] { margin-top:22px }
+.password-dialog .dialog-signout { display:block; min-height:40px; margin:0 auto; padding:8px 12px; border:0; color:#536073; background:none; font-family:inherit; font-size:14px; font-weight:600; line-height:1.2; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+.password-dialog .dialog-signout:hover { color:#18202e }
+.password-dialog .dialog-signout:disabled { cursor:wait; opacity:.65 }
 @media(max-width:760px){
  .login-page { display:block }
  .login-page header { background:#18202e; padding:16px 6%; color:white }
@@ -44,4 +63,9 @@
  .login-page main { padding:32px 6% }
  .return { margin-bottom:34px }
  .login-error-slot { min-height:74px }
+ .password-dialog-card { padding:22px 22px 20px }
+ .password-dialog h2 { font-size:27px }
+}
+@media(prefers-reduced-motion:reduce){
+ .password-dialog::backdrop { backdrop-filter:none }
 }

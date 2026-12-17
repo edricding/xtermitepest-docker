@@ -460,6 +460,26 @@ body:has(.photo-viewer[open]){overflow:hidden}
 }
 [data-invoice-state="cancelled"]:is(:hover,:focus-visible) .ti {color:inherit}
 
+/* Account dialog: target summary, password mode and Boron input groups. */
+.account-target-card{padding:12px 14px;border:1px solid var(--bs-border-color);border-left:4px solid #f0a23c;border-radius:9px;background:#f8f6f1}
+.account-password-mode{padding-top:4px}
+.account-password-mode .form-check{display:flex;align-items:center;gap:8px;min-height:28px}
+.account-password-mode .form-check-input{margin:0}
+.account-password-mode .form-text{font-size:13px;line-height:1.5;margin-bottom:0!important}
+#editor .account-password-panel{display:grid;grid-template-rows:0fr;margin-top:0!important;opacity:0;pointer-events:none;transition:grid-template-rows .2s ease,opacity .16s ease,margin-top .2s ease}
+#editor .account-password-panel.open{grid-template-rows:1fr;margin-top:1rem!important;opacity:1;pointer-events:auto}
+.account-password-panel-inner{min-height:0;overflow:hidden}
+.account-password-panel-inner>.row{margin-bottom:-1px}
+#editor .account-password-input .form-control{height:42px;min-height:42px;margin-top:0}
+.account-password-toggle{display:inline-grid;place-items:center;min-width:46px;min-height:42px;padding:0 12px;border-radius:0 var(--bs-border-radius) var(--bs-border-radius) 0}
+.account-password-toggle i{font-size:18px}
+.account-password-input .form-control[aria-invalid=true]{border-color:#c65b5b;box-shadow:0 0 0 .2rem #c65b5b22}
+.account-field-error[hidden]{display:none}
+.account-field-error{font-size:13px;line-height:1.4}
+@media(prefers-reduced-motion:reduce){
+ #editor .account-password-panel{transition:none}
+}
+
 /* Notifications: Boron dropdown plus the server-paginated inbox. */
 .notification-bell{position:relative}
 .noti-icon-badge{position:absolute;top:-5px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--bs-danger);color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--bs-body-bg);pointer-events:none}

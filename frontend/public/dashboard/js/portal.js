@@ -1636,15 +1636,26 @@ const isAdmin=()=>myAccount()?.role==='admin';
 const changeLabel=tr('Change password','修改密码');
 const resetLabel=tr('Reset password','重置密码');
 const deleteLabel=tr('Delete account','删除账号');
+let passwordChangeRedirecting=false;
 async function accountRequest(action,data){
  const response=await fetch(action?'/api/accounts/'+action:'/api/directory',{
   cache:'no-store',...(action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  });
  if(response.status===401)location.replace('../login.html');
+ let code='';
+ if(!response.ok){try{code=(await response.clone().json()).error||''}catch{}}
+ if(code==='password_change_required'){
+  passwordChangeRedirecting=true;
+  location.replace((zh?'../login-zh.html':'../login.html')+'?change=required');
+  throw Error(tr('You must set a new password before continuing.','请先设置新密码后再继续。'));
+ }
  if(!response.ok)throw Error(({
   403:action==='change'?tr('Incorrect current password.','当前密码不正确。'):tr('Permission denied.','没有操作权限。'),
   409:tr('Email already in use.','该邮箱已使用。'),
-  400:tr('Check the email and required fields.','请检查邮箱和必填项。')
+  400:tr('Check the email and required fields.','请检查邮箱和必填项。'),
+  502:tr('The temporary password email could not be sent. Please try again.','临时密码邮件发送失败，请稍后重试。'),
+  503:code==='mail_not_configured'?tr('The email service is not configured. Ask an administrator to set up mail before using the default password.','邮件服务尚未配置，请管理员先完成邮件设置再使用默认密码。'):
+   tr('Could not complete the request.','操作失败，请重试。')
  })[response.status]||tr('Could not complete the request.','操作失败，请重试。'));
  if(!action)directory=await response.json();
 }
@@ -1657,39 +1668,135 @@ function accountDialog(op,id){
  if(op!=='change'&&!isAdmin())return;
  const a=directory.accounts.find(row=>row.id===id)||{};
  const profile=['create','edit'].includes(op);
- const password=['change','reset','create'].includes(op);
+ const passwordMode=['create','reset'].includes(op);
  const title={create:add.accounts,edit:edit+' · '+labels.accounts,change:changeLabel,reset:resetLabel,delete:deleteLabel}[op];
- const input=(k,label,type='text',v='')=>`<div class="col-12"><label class="form-label" for="acc-${k}">${label} *</label><input required id="acc-${k}" class="form-control" name="${k}" type="${type}" value="${esc(v)}" autocomplete="${k==='current'?'current-password':type==='password'?'new-password':'off'}" ${type==='password'&&k!=='current'?'minlength="12" maxlength="128"':''}></div>`;
- editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content">
+ const textInput=(k,label,type='text',v='')=>`<div class="col-sm-6"><label class="form-label" for="acc-${k}">${label} <span class="text-danger">*</span></label><input required id="acc-${k}" class="form-control" name="${k}" type="${type}" value="${esc(v)}" autocomplete="off"></div>`;
+ const passwordInput=(k,label,autocomplete)=>`<div class="col-12"><label class="form-label" for="acc-${k}">${label} <span class="text-danger">*</span></label>
+  <div class="input-group account-password-input"><input required id="acc-${k}" class="form-control" name="${k}" type="password" autocomplete="${autocomplete}" ${k==='current'?'':'minlength="12" maxlength="128"'}>
+   <button type="button" class="btn btn-outline-primary account-password-toggle" data-toggle-password="acc-${k}" aria-label="${tr('Show password','显示密码')}" data-show-label="${tr('Show password','显示密码')}" data-hide-label="${tr('Hide password','隐藏密码')}">${icon('eye')}</button></div>
+  <div class="text-danger small mt-1 account-field-error" id="acc-${k}-error" role="alert" hidden></div></div>`;
+ const targetCard=`<div class="col-12 account-target-card"><small class="text-muted d-block">${op==='reset'?tr('Account to reset','待重置密码的账号'):op==='change'?tr('Signed-in account','当前登录账号'):tr('Account','账号')}</small>
+  <strong class="d-block text-break">${esc(a.name)}</strong><span class="d-block text-break text-muted">${esc(a.email)}</span></div>`;
+ let body='';
+ if(profile){
+  body=avatarPicker(a.avatar,a.id==='admin')+textInput('name',nameLabel,'text',a.name)+textInput('email',email,'email',a.email);
+  body+=op==='create'?`<div class="col-12"><label class="form-label" for="acc-role">${tr('Role','账号角色')} <span class="text-danger">*</span></label>
+   <select required id="acc-role" class="form-select" name="role"><option value="staff" selected>${roles.staff}</option></select></div>`:
+   `<div class="col-12"><div class="text-muted">${role} · ${roles[a.role||'staff']}</div></div>`;
+ }else body=targetCard;
+ if(op==='delete') body+=`<div class="col-12">${tr('This employee will lose access. Service history will be kept.','删除后该员工将无法登录，历史服务记录会保留。')}</div>`;
+ if(op==='change') body+=passwordInput('current',tr('Current password','当前密码'),'current-password')+
+  passwordInput('password',tr('New password (12–128 characters)','新密码（12 至 128 个字符）'),'new-password')+
+  passwordInput('confirm',tr('Confirm password','确认密码'),'new-password');
+ if(passwordMode) body+=`<div class="col-12 account-password-mode"><div class="form-check">
+   <input class="form-check-input" type="checkbox" id="acc-use-custom">
+   <label class="form-check-label fw-semibold" for="acc-use-custom">${tr('Use a custom password','使用自定义密码')}</label></div>
+   <div class="form-text mt-1" id="acc-password-hint">${tr('A temporary password will be emailed to this address. The user must change it after signing in.','系统会将临时密码发送到该邮箱，用户登录后必须先设置新密码。')}</div></div>
+  <div class="col-12 account-password-panel" id="acc-password-panel" aria-hidden="true"><div class="account-password-panel-inner"><div class="row g-3">
+   ${passwordInput('password',tr('New password','新密码'),'new-password')}${passwordInput('confirm',tr('Confirm password','确认密码'),'new-password')}
+  </div></div></div>`;
+ if(op==='reset'||op==='change') body+=`<div class="col-12 text-muted">${tr('This account will be signed out on all devices.','该账号将在所有设备上退出登录。')}</div>`;
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
  <div class="modal-header bg-light"><h2 id="editor-title" class="modal-title">${title}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body"><div class="row g-3">
- ${profile?avatarPicker(a.avatar,a.id==='admin')+input('name',nameLabel,'text',a.name)+input('email',email,'email',a.email)+'<div>'+role+' · '+roles[a.role||'staff']+'</div>':'<div>'+esc(a.name)+' · '+esc(a.email)+'</div>'}
- ${op==='delete'?'<div>'+tr('This employee will lose access. Service history will be kept.','删除后该员工将无法登录，历史服务记录会保留。')+'</div>':''}
- ${op==='change'?input('current',tr('Current password','当前密码'),'password'):''}
- ${password?input('password',tr('New password (12–128 characters)','新密码（12 至 128 个字符）'),'password')+input('confirm',tr('Confirm password','确认密码'),'password'):''}
- ${password&&op!=='create'?'<div class="text-muted">'+tr('This account will be signed out on all devices.','该账号将在所有设备上退出登录。')+'</div>':''}
- </div><div role="alert" class="text-danger mt-2"></div></div>
+ ${body}
+ </div><div role="alert" class="text-danger mt-2" data-account-error></div></div>
  <div class="modal-footer gap-2"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button><button type="submit" class="btn ${op==='delete'?'btn-danger':'btn-secondary'}">${op==='delete'?deleteLabel:save}</button></div></form></div>`;
- const form=editor.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]');
+ const form=editor.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[data-account-error]');
+ const modeToggle=form.querySelector('#acc-use-custom'),passwordPanel=form.querySelector('#acc-password-panel'),passwordHint=form.querySelector('#acc-password-hint');
+ const newPassword=form.querySelector('#acc-password'),confirmPassword=form.querySelector('#acc-confirm');
+ const fieldError=(key,message)=>{
+  const node=form.querySelector(`#acc-${key}-error`),input=form.querySelector(`#acc-${key}`);
+  if(!node||!input)return;
+  node.textContent=message;node.hidden=!message;
+  if(message)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
+ };
+ const clearFieldErrors=()=>{
+  error.textContent='';
+  for(const node of form.querySelectorAll('.account-field-error')){node.hidden=true;node.textContent='';}
+  for(const input of form.querySelectorAll('[aria-invalid]'))input.removeAttribute('aria-invalid');
+ };
+ const setCustomMode=(enabled,clear=true)=>{
+  if(!modeToggle||!passwordPanel)return;
+  modeToggle.checked=enabled;
+  passwordPanel.classList.toggle('open',enabled);
+  passwordPanel.setAttribute('aria-hidden',enabled?'false':'true');
+  for(const input of passwordPanel.querySelectorAll('input')){input.disabled=!enabled;if(!enabled&&clear)input.value='';}
+  passwordHint.textContent=enabled?tr('Enter a password from 12 to 128 characters and confirm it.','请输入 12 至 128 个字符的密码并再次确认。'):
+   tr('A temporary password will be emailed to this address. The user must change it after signing in.','系统会将临时密码发送到该邮箱，用户登录后必须先设置新密码。');
+  if(!enabled){
+   for(const button of passwordPanel.querySelectorAll('[data-toggle-password]')){
+    const input=passwordPanel.querySelector('#'+button.dataset.togglePassword);
+    if(input)input.type='password';
+    button.innerHTML=icon('eye');
+    button.setAttribute('aria-label',button.dataset.showLabel);
+    button.disabled=true;
+   }
+   fieldError('password','');fieldError('confirm','');
+  }else{
+   for(const button of passwordPanel.querySelectorAll('[data-toggle-password]'))button.disabled=false;
+  }
+ };
+ if(modeToggle){
+  modeToggle.addEventListener('change',()=>setCustomMode(modeToggle.checked));
+  setCustomMode(false);
+ }
+ for(const input of form.querySelectorAll('.account-password-input input')){
+  input.addEventListener('input',()=>{fieldError(input.name,'');if(input===newPassword)fieldError('confirm','');});
+ }
+ for(const button of form.querySelectorAll('[data-toggle-password]')){
+  const input=form.querySelector('#'+button.dataset.togglePassword);
+  button.onclick=()=>{
+   if(!input)return;
+   const reveal=input.type==='password';
+   input.type=reveal?'text':'password';
+   button.innerHTML=icon(reveal?'eye-off':'eye');
+   button.setAttribute('aria-label',reveal?button.dataset.hideLabel:button.dataset.showLabel);
+  };
+ }
  form.onsubmit=async e=>{
   e.preventDefault();
   if(submit.disabled)return;
+  clearFieldErrors();
+  const fail=text=>{error.textContent=text};
+  if([...form.querySelectorAll('[required]')].some(input=>input.type!=='password'&&!input.disabled&&!input.value.trim()))
+   return fail(tr('Check the required fields.','请检查必填项。'));
   const data=Object.fromEntries(new FormData(form));
-  if(password&&data.password!==data.confirm){error.textContent=tr('Passwords do not match.','两次密码不一致。');return}
-  delete data.confirm;
+  const invalidPassword=value=>value.length<12||value.length>128||!value.trim();
+  const policyMessage=tr('Password must be 12–128 characters and cannot be all spaces.','密码长度须为 12 至 128 个字符，且不能全部为空格。');
+  const mismatchMessage=tr('Passwords do not match.','两次输入的密码不一致。');
+  if(op==='change'){
+   if(!data.current)return fail(tr('Enter your current password.','请输入当前密码。'));
+   if(invalidPassword(data.password||'')){fieldError('password',policyMessage);newPassword.focus();return;}
+   if(data.password!==data.confirm){fieldError('confirm',mismatchMessage);confirmPassword.focus();return;}
+   delete data.confirm;
+  }else if(passwordMode){
+   if(modeToggle.checked){
+    if(invalidPassword(data.password||'')){fieldError('password',policyMessage);newPassword.focus();return;}
+    if(data.password!==data.confirm){fieldError('confirm',mismatchMessage);confirmPassword.focus();return;}
+    data.passwordMode='custom';
+   }else{
+    data.passwordMode='default';delete data.password;delete data.confirm;
+   }
+  }
   if(id)data.id=id;
+  const success=op==='create'
+   ?(data.passwordMode==='default'?tr('Account created. Temporary password emailed.','账号已创建，临时密码已发送到邮箱。'):tr('Account created.','账号已创建。'))
+   :op==='reset'?(data.passwordMode==='default'?tr('Password reset. Temporary password emailed.','密码已重置，临时密码已发送到邮箱。'):tr('Password reset.','密码已重置。'))
+   :tr('Changes saved.','已保存。');
   submit.disabled=true;
   try{
    await accountRequest(op,data);
-   if(password&&id===directory.me){location.replace(zh?'../login-zh.html':'../login.html');return}
+   if((op==='change'||op==='reset')&&id===directory.me){location.replace(zh?'../login-zh.html':'../login.html');return}
    if(form.isConnected)closeForm();
    await accountRequest();
-   render();notify(tr('Changes saved.','已保存。'));
+   render();notify(success);
   }catch(err){if(form.isConnected)error.textContent=err.message;else notify(err.message)}
   finally{submit.disabled=false}
  };
  modal=new bootstrap.Modal(editor);
  modal.show();
+ enhanceSelects(editor);
 }
 document.addEventListener('click',event=>{
  const b=event.target.closest('[data-account-op]');
@@ -1743,14 +1850,17 @@ function route(event){
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
-Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{
+accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger(),loadSettings()])).then(()=>{
 
  window.onhashchange=route;
 
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  route();
  window.xtNotifications?.init();
-}).catch(err=>{$('#content').textContent=err.message;console.error(err)});
+}).catch(err=>{
+ if(passwordChangeRedirecting)return;
+ $('#content').textContent=err.message;console.error(err);
+});
 function refreshDirectory(){
  window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
