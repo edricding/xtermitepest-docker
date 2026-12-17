@@ -1,5 +1,7 @@
 # X Termite 开发入口
 
+首次接手或更换 AI 时先读 [AI_HANDOFF.md](AI_HANDOFF.md)，记录起始提交和验证结果。
+
 先运行 `git status -sb`，阅读 docs/development-progress.md。按任务查阅相关文件，避免整仓扫描、整页浏览器快照和完整日志。保留正在进行的工作，用户追加要求时继续跟踪未完成项。
 
 - 业务规则见 docs/business-rules.md，数据字典见 docs/database.md，具体字段以 backend/schema.sql 和 backend/migrations 为准。

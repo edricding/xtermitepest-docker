@@ -1,0 +1,75 @@
+# X Termite 接手指南
+
+给 DeepSeek、Codex 和下一位开发者。基线为 feature/customers 的 2420659。它是开发进度的参照点，不代表已上线版本。后续以实际 HEAD 和 [开发进度](docs/development-progress.md) 为准。
+
+## 可直接复制给接手 AI
+
+> 你接手 X Termite 除虫公司的中英文官网和业务后台。请在 feature/customers 读取 AGENTS.md、AI_HANDOFF.md 和 docs/development-progress.md。先报告当前目录、分支、短 SHA、未提交变更、与任务有关的前后端入口和验收标准。若拿不到代码或终端，明确说明，不能编造测试结果。只做我本次指定的任务，待办清单不代表授权。先沿一条现有业务流程读代码，再小步修改和测试。不要接触生产、推送 main、合并分支或使用真实客户数据。完成后记录改动和未验证项，更新文档，按本指南提交并核对远端，给下一个 AI 留出可复查的证据。
+>
+> 本次任务由我另行指定。尚未指定时，只做只读检查。
+
+## 开始工作
+
+Windows 本机仓库在 E:/Project/GIT/xtermitepest-docker。其他环境使用当前检出的仓库根目录。网页聊天若只能看到 GitHub 默认分支，需要明确切到 [开发分支](https://github.com/edricding/xtermitepest-docker/tree/feature/customers)。普通网页聊天无法直接操作本机 Docker。
+
+~~~powershell
+git status -sb
+git branch --show-current
+git log -1 --oneline
+git rev-parse HEAD
+git ls-remote origin refs/heads/feature/customers
+~~~
+
+记下起始 SHA，复查时用它做比较。若当前在 main、远端已变化或工作区有别人的改动，先搞清差异，不要重置、清空、强推或覆盖。先读相关函数和短日志，无需通读整个仓库、上传聊天历史或粘贴压缩库。文档和代码冲突时标出差异。业务决定以用户最新确认和[权限表](docs/permissions.md)为准，数据库以实际迁移为准。
+
+## 一张订单怎样流转
+
+1. 先建客户，姓名、电话、地址必填。预约默认用客户地址，可为本单修改。新单可首次指派，已有订单只有管理员能改派，签署后的预约锁定。后续服务另建订单关联前单，验收时不预定下一次日期。
+2. 预约占用阿德莱德当地的半天，12 点起算下午。官网仅本月和下月。后台可以回看历史、向后 12 个月。其他人的占用只给员工看日期和时段。
+3. 技术员填初检、事前照片、方案、报价、收费方式。库存行锁定售价，报价不减库存。客户签署后才可开票和验收。初检和发票保存原始快照及逐行明细，单价用整数澳分，行号从 1 开始。保留所有版本。
+4. 开票即扣耗材，确认收款不再扣。已开发票不能编辑。超过 payBy 且仍 open 时显示逾期，管理员人工处理。禁止恢复旧的 24 小时自动作废方案。含耗材的作废单由管理员用下拉框明确选择是否回补。作废不自动退款，重新开票可能再次扣料。详见[开票和库存](docs/invoice-inventory.md)。
+5. 验收保存结果和事后照片。最终专业报告尚缺模板。初检和发票已有单页 PDF，文件本地开发走目录，生产目标是私有 GCS，MySQL 存对象定位信息。二维码令牌持有人可读对应 PDF，作废发票撤销扫码访问。不要记录令牌或公开桶。见[服务归档](docs/service-archive.md)。
+
+## 按任务找代码
+
+| 任务 | 先看哪里 |
+|---|---|
+| 业务页面与弹窗 | frontend/public/dashboard/js/portal.js，按路由、函数名或接口字符串搜索。沿用 Boron、原有表单和中英文 tr()。不要改 vendor。 |
+| 账号和订单 | backend/xtapi.py 的 identity、directory、services、save_service、check_write 和 check_file_access。再读 [API](docs/api.md)。 |
+| 签名和文件 | 同目录 inspection.js、documents.js 对应 backend/archive.py 和 xtapi.py 的 save_archive。 |
+| 金额和库存 | dashboard/js/billing.js、inventory.js 对应 backend/billing.py 和 /api/ledger。后端核价、锁行、复核版本，不能信任前端金额。 |
+| 官网和设置 | backend/site_config.py、frontend/public/assets/js 下 site.js、schedule.js、calendar.js。详见[设置](docs/settings.md)。 |
+| 表结构和发布 | backend/schema.sql、backend/migrations、backend/migrate.py、compose.dev.yml、.github/workflows/release.yml。见[数据库](docs/database.md)和[运维](docs/operations.md)。 |
+
+员工可查建客户和新建订单。员工只看本人负责的服务、发票及附件，可开实收为零的待付款发票。确认收款、作废、改派、管理库存、查看采购成本、管理系统设置仅管理员可操作。本人改密可用。对所有接口按当前会话做权限检查，包括用已知 ID 直接打开详情和文件。导航隐藏只管显示。公开接口只返回允许公开的字段。
+
+## 本地验证
+
+- Docker Desktop 使用 Linux 容器。在仓库根目录运行 pwsh -File dev.ps1 up，修改源码后重新构建。浏览器访问 http://localhost:8080/login.html 。测试身份及配置位置见运维文档。不要输出 dev.env 或上传到其他 AI。E:/_temp_for_codex/xtermitepest 是持久开发数据，不能清空。
+- 按改动运行 node --check frontend/public/dashboard/js/portal.js 等检查。浏览器实测中英文、空数据、错误提示、刷新后持久化。使用管理员和两名员工验证本人、他人、未登录场景。区分真实接口与模拟响应。
+- 完整测试以 release.yml 的 test 作业为准。只在全新隔离 MySQL 和临时文件目录运行 CI 模式的 backend/dev.py，它会写入测试数据。不能指向日常开发库或生产库。PR 会触发测试，普通开发分支推送不等于 CI 已通过。不要为跑测试擅自发布。
+- 新迁移查最大编号后递增。每个 SQL 文件仅一条可重试语句，不能改已执行文件。空库和升级库都要验证，迁移跑两次，检查旧数据无重复、失败事务无残留。应用回滚不会撤销表结构。
+
+## 建议的第一项练习（获得用户指示后再做）
+
+系统通知可以先做站内订单指派提醒。已有 notifications 表，先查 schema.sql，别重复建表。portal.js 的铃铛现在展示派生的待跟进列表，保留现有入口。第一步不涉及邮件、财务、定时任务或生产部署。
+
+验收场景：管理员指派给甲，甲收到一条通知，乙看不到也不能代读。重复请求不重复通知。改派给乙后甲的旧通知不再泄露客户资料或打开该单，乙收到新通知。再次派回甲时不能误判为第一次指派的重试。已读状态刷新后保留。事件写入和订单变更在同一事务，失败时都回滚。用会话确定收件人，唯一键 user_id 和 event_key 用于去重。先确认自己给自己建单是否提醒，以及旧通知的保留规则。
+
+其余工作见 [待办](docs/TODO.md)。涉及退款、部分收款、库存冲销、签名原件、云权限、生产数据迁移时，先列出影响和测试方案，交由用户确认。不要把未验证的云端行为写成已上线。
+
+## 交给下一位复查
+
+每项工作单独提交。更新 docs/development-progress.md、docs/TODO.md 及相关规则、API、权限、迁移和恢复说明。先 git diff --check，再逐个 git add 本次文件，git diff --cached --stat 和 git diff --cached --check。公开仓库不得提交密码、账号资料、真实票据、签名、二维码令牌、日志和本机导出物。确认仍在开发分支后推送 git push origin feature/customers。核对 git rev-parse HEAD 与 git ls-remote origin refs/heads/feature/customers 一致。无权限时保留本地提交并如实说明。
+
+交付时用下列格式，方便 Codex 在新对话中直接复查。
+
+~~~text
+任务和已确认规则
+分支、起始 SHA、结束 SHA、远端是否一致
+修改的文件、API 和表，是否需要迁移
+已运行的命令、实际结果、测试角色及是否用了模拟数据
+未测试项、已知风险、回滚方法、待用户决定的问题
+~~~
+
+复查者先看 git diff --stat 起始SHA..结束SHA，再按权限、事务、重复提交、历史兼容、双语页面逐项复验。不要直接相信上一个 AI 的通过声明，也不要因交接而自动上线。
