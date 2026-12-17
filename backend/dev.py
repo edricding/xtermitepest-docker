@@ -38,3 +38,40 @@ if os.environ['XT_ENV']=='ci':
     check(staff.put(path,json={**record,'address':'New address'}),200)
     check(staff.put(path,json=record),409)
     assert any(c['address']=='New address' and c['notes']==sample['notes'] for c in staff.get('/api/customers').get_json())
+
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    day = (datetime.now(ZoneInfo('Australia/Adelaide')).date()+timedelta(days=1)).isoformat()
+    tech = staff.get('/api/directory').get_json()['me']
+    booking = dict(customer=record['id'],staff=tech,day=day,time='11:59',place='Site',pest='Ants')
+    check(client.get('/api/services'),401)
+    check(staff.post('/api/services',json={**booking,'staff':'missing'}),400)
+    created = staff.post('/api/services',json=booking)
+    check(created,201)
+    visit = created.get_json()
+    path = '/api/services/'+visit['id']
+    def slots():
+        return client.get('/api/availability').get_json()[day]
+    assert slots()==dict(am=False,pm=True)
+    change = {**booking,'revision':visit['revision'],'time':'12:00'}
+    moved = staff.put(path,json=change)
+    check(moved,200)
+    assert moved.get_json()['code']==visit['code'] and slots()==dict(am=True,pm=False)
+    check(staff.put(path,json=change),409)
+    def review(row):
+        url = '/api/services/'+row['id']
+        approved = staff.put(url,json=dict(action='approve',revision=row['revision']))
+        check(approved,200)
+        revision = approved.get_json()['revision']
+        check(staff.put(url,json={**booking,'revision':revision}),409)
+        check(staff.put(url,json=dict(action='summary',stage='followup',revision=revision,result='Monitor')),200)
+    review(moved.get_json())
+    follow = {**booking,'parentVisitId':visit['id']}
+    check(staff.post('/api/services',json=follow),409)
+    follow['time']='13:00'
+    second = staff.post('/api/services',json=follow)
+    check(second,201)
+    check(staff.post('/api/services',json=follow),409)
+    review(second.get_json())
+    check(staff.post('/api/services',json={**follow,'parentVisitId':second.get_json()['id'],'time':'14:00'}),201)
+    assert len(staff.get('/api/services').get_json())==3

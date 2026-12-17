@@ -93,9 +93,22 @@
     if(JSON.stringify(latest)!==JSON.stringify(settings)){settings=latest;render(true)}
     if(now!==today){today=now;offset=0;render()}
   }
+  let fetching=false;
+  async function update(){
+    if(document.hidden||fetching)return;
+    fetching=true;
+    try{
+      const response=await fetch('/api/availability',{cache:'no-store'});
+      if(!response.ok)throw Error();
+      availabilityStore.publicDays=await response.json();
+    }catch{availabilityStore.publicDays=null}
+    finally{fetching=false;refresh()}
+  }
   window.addEventListener('storage',refresh);
-  window.addEventListener('pageshow',refresh);
-  document.addEventListener('visibilitychange',refresh);
-  setInterval(refresh,30000);
+  window.addEventListener('focus',update);
+  window.addEventListener('pageshow',update);
+  document.addEventListener('visibilitychange',update);
+  setInterval(update,30000);
+  update();
   render();
 })();

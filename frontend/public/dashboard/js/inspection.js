@@ -96,8 +96,10 @@ function signReport(visit){
  canvas.onlostpointercapture=e=>{if(pointer===e.pointerId)pointer=null};
  $('#undo-stroke').onclick=()=>{strokes.pop();draw()};
  $('#erase').onclick=()=>{strokes.length=0;draw()};
- form.onsubmit=e=>{
+ form.onsubmit=async e=>{
   e.preventDefault();
+  const button=form.querySelector('.modal-footer button');
+  if(button.disabled)return;
   const fail=text=>form.querySelector('[role=alert]').textContent=text;
   const name=$('#signer').value.trim();
   if(!name||!form.checkValidity())return fail(tr('Enter your name and confirm your agreement.','请填写姓名并勾选同意。'));
@@ -107,6 +109,14 @@ function signReport(visit){
   current.approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
   try{localStorage.setItem(key,localData(db))}
   catch{return fail(tr('Could not save the signature. Check browser storage.','签名未保存，请检查浏览器存储空间。'))}
+  button.disabled=true;
+  try{await persistService('approve',visit,visit)}
+  catch(err){
+   delete current.approval;
+   localStorage.setItem(key,localData(db));
+   button.disabled=false;
+   return fail(err.message);
+  }
   editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Report signed','报告已签署'))},{once:true});
   closeForm();
  };
