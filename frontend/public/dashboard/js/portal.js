@@ -82,7 +82,6 @@ async function persistService(action,v,original){
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
  Object.assign(v,saved);
 }
-const mediaKeys=['inspectionReport','photoSet','photoUrls','pdfUrl','diagnosis','work','payment','quote','quoteItems'];
 async function saveArchive(action,service,body){
  body.set('revision',service.revision);
  const response=await fetch('/api/services/'+service.id+'/archive/'+action,{method:'POST',body});
@@ -95,26 +94,39 @@ async function saveArchive(action,service,body){
  ++serviceRequest;
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
 }
+let ledgerData={inventory:[],movements:[],bills:[]}, ledgerSerial=0;
+async function loadLedger(){
+ const serial=++ledgerSerial;
+ const response=await fetch('/api/ledger',{cache:'no-store'});
+ if(response.status===401)location.replace('../login.html');
+ if(!response.ok)throw Error(tr('Unable to load invoices and inventory.','无法读取发票与库存。'));
+ const rows=await response.json();
+ if(serial===ledgerSerial)ledgerData=rows;
+}
+async function writeLedger(url,data){
+ const options=data instanceof FormData?{body:data}:{body:JSON.stringify(data),headers:{'Content-Type':'application/json'}};
+ const response=await fetch(url,{method:'POST',...options});
+ if(response.status===401)location.replace('../login.html');
+ if(response.status===403)throw Error(tr('You do not have permission for this action.','当前账号无权执行此操作。'));
+ if(response.status===409){
+  await loadLedger();
+  throw Error(tr('Check stock levels, prices and the latest record. Reopen the form.','请核对库存、价格及最新记录，重新打开表单。'));
+ }
+ if(!response.ok)throw Error(tr('Unable to save. Check the details and try again.','保存失败，请检查填写内容后重试。'));
+ try{await loadLedger()}catch{location.reload();throw Error(tr('Saved. Refreshing records.','已保存，正在刷新记录。'))}
+}
 function read(){
  const local=JSON.parse(localStorage.getItem(key));
- const visits=serviceList.map(row=>{
-  const extra={...local.serviceExtras?.[row.id]};
-  for(const k of mediaKeys)delete extra[k];
-  return {...extra,...row};
- });
- return {inventory:[],movements:[],...local,accounts:directory.accounts,customers:customerList,visits};
+ const {inventory,movements,bills}=ledgerData;
+ const voidInvoices=bills.filter(b=>b.paymentState==='cancelled');
+ const active=new Map(bills.filter(b=>b.paymentState!=='cancelled').map(b=>[b.id,b]));
+ const lastVoid=new Map([...voidInvoices].reverse().map(b=>[b.id,b.invoiceNo]));
+ const visits=serviceList.map(row=>({...row,...active.get(row.id),lastVoid:lastVoid.get(row.id)}));
+ return {...local,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
 }
 function localData(db){
  const old=JSON.parse(localStorage.getItem(key));
- const serviceExtras={...old.serviceExtras};
- for(const v of db.visits){
-  const extra={...v};
-  for(const k of [...mediaKeys,...bookingKeys,'id','code','stage','result','plan','revision'])delete extra[k];
-  if(!Object.keys(extra).length){delete serviceExtras[v.id];continue}
-  extra.bookingRevision=v.revision;
-  serviceExtras[v.id]=extra;
- }
- return JSON.stringify({...db,accounts:[],customers:old.customers||[],visits:old.visits||[],serviceExtras});
+ return JSON.stringify({...old,company:db.company,bank:db.bank,invoiceTerms:db.invoiceTerms});
 }
 
 const labels={inventory:tr('Inventory','库存'),
@@ -373,15 +385,6 @@ function assignNumbers(db){
   if(!a.employeeNo&&a.role!=='customer')a.employeeNo=String(++last).padStart(3,'0');
  }
 }
-function upgradeRecords(){
- const db=read();
- assignNumbers(db);
- const cancelled=db.visits.filter(v=>v.invoiceNo&&v.paymentState==='cancelled');
- if(!cancelled.length)return;
- for(const v of cancelled)archiveInvoice(db,v);
- localStorage.setItem(key,localData(db));
-}
-
 // Private media URLs are scoped to the service and require an active session.
 const photoLabels={before:tr('Before treatment','处理前'),after:tr('After treatment','处理后')};
 async function photoData(id,only){
@@ -819,11 +822,12 @@ function invoiceRow(db,v,headers){
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}${tableStatus(state,billingStates)}
  <td class="text-start justify-content-start"><div class="row-actions text-muted">
  <a class="${tableLink}" href="${invoiceLink(v)}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
+ ${state==='overdue'?`<a class="btn btn-sm btn-outline-danger" href="${invoiceLink(v)}">${tr('Resolve','处理')}</a>`:''}
  </div></td></tr>`;
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
 const approved=v=>Boolean(v?.stage!=='booked'&&v?.inspectionReport?.approval);
-const canInvoice=v=>Boolean(v&&!v.invoiceNo&&(approved(v)||(!v.inspectionReport&&v.lastVoid)));
+const canInvoice=v=>Boolean(v&&!v.invoiceNo&&approved(v)&&v.pdfUrl);
 function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
@@ -992,9 +996,9 @@ const itemLabels=[tr('Description','收费项目'),tr('Qty','数量'),tr('Unit p
 function itemRow(item={},lockStock=false){
  return `<tr data-item data-stock-id="${esc(item.stockId||'')}">
   <th scope="row" class="text-muted fw-normal text-center" data-line></th>
-  <td><textarea ${lockStock&&item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
+  <td><textarea ${item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[0]}" rows="1" required>${esc(item.description??'')}</textarea></td>
   <td><label><span>${itemLabels[1]} *</span><input class="form-control" aria-label="${itemLabels[1]}" type="number" min="1" max="9999" step="1" required value="${esc(item.qty??1)}"></label></td>
-  <td><label><span>${itemLabels[2]} *</span><input ${lockStock&&item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
+  <td><label><span>${itemLabels[2]} *</span><input ${item.stockId?'readonly':''} class="form-control" aria-label="${itemLabels[2]}" type="number" min="0" max="99999999" step="0.01" required value="${esc(item.unit??'')}"></label></td>
   <td class="text-end fw-semibold"><output></output></td>
   <td><button type="button" class="border-0 bg-transparent text-muted fs-20 p-0" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></td>
  </tr>`;
@@ -1314,12 +1318,22 @@ function openForm(kind,id,customer,stage='booking'){
    if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the inspection.','该订单已开票，请重新打开初检报告。'));
    if(stage==='invoice'){
     if(original.lastVoid!==data.lastVoid||invoiceNumber(latest)!==v.invoiceNo||original.inspectionReport?.revision!==data.inspectionReport?.revision)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
-    try{reconcileStock(latest,original,merged)}catch(err){return error(err.message)}
+    submit.disabled=true;
+    const finish=portalBusy.begin(form,tr('Issuing invoice','正在开票'),0);
+    try{
+     const page=await openServicePdf(merged,'invoice',true);
+     if(!page)throw Error(tr('PDF generation interrupted.','PDF 生成中断。'));
+     const body=new FormData();
+     body.set('revision',data.revision);
+     body.set('invoice',JSON.stringify(v));
+     body.set('page',page,'invoice.jpg');
+     await writeLedger('/api/services/'+id+'/invoice',body);
+    }catch(err){error(err.message);return}
+    finally{finish();submit.disabled=false}
+    closeForm();location.hash=invoiceLink(merged);return;
    }
-   if(stage==='invoice')for(const k of ['description','qty','unit'])delete merged[k];
-   if(stage==='invoice'&&v.invoicePayment!=='transfer')for(const k of Object.keys(bankFields))delete merged[k];
    Object.assign(v,merged);
-   if(stage!=='invoice'){
+   {
     submit.disabled=true;
     const finish=portalBusy.begin(form,tr('Saving service','正在保存订单'));
     try{
@@ -1339,16 +1353,6 @@ function openForm(kind,id,customer,stage='booking'){
     notify(tr('Saved','已保存'));return;
    }
   }
-  if(id)latest[kind]=latest[kind].map(a=>a.id===id?v:a);
-  else latest[kind].unshift(v);
-  assignNumbers(latest);
-  try{localStorage.setItem(key,localData(latest))}
-  catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
-  closeForm();
-  if(stage==='inspection')location.hash=reportLink(v);
-  else if(stage==='invoice')location.hash=invoiceLink(v);
-  else render();
-  notify(['booking','summary'].includes(stage)?tr('Saved','已保存'):tr('Saved locally','已保存到本机'));
  };
  modal=new bootstrap.Modal(editor);
  modal.show();
@@ -1461,7 +1465,7 @@ function drawPortal(db){
    }else view=calendar(state,db);
  }else if(page==='inventory'){
    view=inventoryView(db);
-   if(stockSection()==='manage')action=`<button class="btn btn-outline-primary" data-stock="new">${icon('plus')} ${tr('New product','新增商品')}</button>`;
+   if(isAdmin()&&stockSection()==='manage')action=`<button class="btn btn-outline-primary" data-stock="new">${icon('plus')} ${tr('New product','新增商品')}</button>`;
  }else if(page==='settings'){
    view=settingsView(db,state);
  }else{
@@ -1638,8 +1642,8 @@ function route(event){
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
-Promise.all([accountRequest(),loadCustomers(),loadServices()]).then(()=>{
- upgradeRecords();
+Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger()]).then(()=>{
+
  window.onhashchange=route;
  window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
@@ -1647,7 +1651,7 @@ Promise.all([accountRequest(),loadCustomers(),loadServices()]).then(()=>{
 }).catch(err=>{$('#content').textContent=err.message;console.error(err)});
 function refreshDirectory(){
  if(document.hidden)return;
- Promise.all([accountRequest(),loadCustomers(),loadServices()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);

@@ -44,6 +44,7 @@ function serviceDocuments(db,v){
 
 // Signed reports open the immutable archive. Capture a long sheet once at signing.
 async function openServicePdf(v,type,capturing=false){
+ if(!capturing&&type==='invoice'&&v?.invoicePdf){location.replace(v.invoicePdf);return}
  if(!capturing&&type==='inspection'&&v?.pdfUrl){location.replace(v.pdfUrl);return}
  const content=$('#content'),hash=location.hash;
  const end=portalBusy.begin($('.page-content'),tr('Preparing PDF','正在生成 PDF'),0);

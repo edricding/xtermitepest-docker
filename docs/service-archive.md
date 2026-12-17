@@ -22,7 +22,7 @@ services/2026/12/17/XT00120261217001/
 1. inspection 接收 report JSON 和 photos。服务器从预约读取客户、技术员和地点，按分计算报价，保存 inspections 快照及事前照片，状态变为 unsigned。重新保存预约会撤下未签署草稿，须重新初检。
 2. approve 接收 name、consent、signature PNG 和 page JPEG。浏览器渲染含照片、报价和签名的长图，Pillow 转成单页 PDF。签名和 PDF 都上传成功后，在同一事务登记 approvals、documents 并锁单为 inspected。旧 PUT approve 已禁用。PDF 文字不可搜索。画面采用设备时间，数据库记录服务器 UTC 入库时间。
 3. summary 接收 result、stage、plan 和事后 photos。须有已签署的 PDF。创建后续预约后禁止修改前单验收。
-4. 迁移 0002_service_media.sql 新增 service_media，按 service_id 指向当前 inspection_id、document_id 和版本。photos.phase 为 before 或 after，历史版本加 old-。documents.checksum 保存 PDF 二进制 SHA-256。GET /api/services 返回报告和私有链接。GET /api/services/{uuid}/files/{文件ID或signature} 需登录，按订单和数据库记录读取。Documents 和打印按钮打开同一份签署 PDF。二维码仍为占位，发票未接入。
+4. 迁移 0002_service_media.sql 新增 service_media，按 service_id 指向当前 inspection_id、document_id 和版本。photos.phase 为 before 或 after，历史版本加 old-。documents.checksum 保存 PDF 二进制 SHA-256。GET /api/services 返回报告和私有链接。GET /api/services/{uuid}/files/{文件ID或signature} 需登录，按订单和数据库记录读取。Documents 和打印按钮打开同一份签署 PDF。二维码仍为占位，发票已接入，见 [发票与库存](invoice-inventory.md)。
 
 ## 上线前必做
 

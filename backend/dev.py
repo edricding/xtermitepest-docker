@@ -93,6 +93,72 @@ if os.environ['XT_ENV']=='ci':
             assert staff.get(approved.json['pdfUrl']).data.startswith(b'%PDF')
             check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
             check(staff.get(approved.json['photoUrls']['before'][0]),200)
+            if row['id']==visit['id']:
+                admin=app.test_client()
+                check(admin.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)
+                def ledger():
+                    return admin.get('/api/ledger').json
+                def stock():
+                    return ledger()['inventory'][0]
+                product=dict(op='new',type='consumable',name='Gel',unit='can',price='10',cost='2',qty='2')
+                check(staff.post('/api/products',json=product),403)
+                check(admin.post('/api/products',json=product),200)
+                x=stock()
+                receipt=dict(op='receive',id=x['id'],revision=x['revision'],qty='2',cost='4')
+                check(admin.post('/api/products',json=receipt),200)
+                check(admin.post('/api/products',json=receipt),409)
+                assert stock()['value']==1200
+                today=datetime.now(ZoneInfo('Australia/Adelaide')).date()
+                number='INV-'+today.strftime('%Y%m%d')+'-'
+                line=dict(description='Gel',stockId=x['id'],qty='2',unit='10')
+                bill=dict(invoiceNo=number+'0001',invoiceItems=[line],billTo='Test',jobLocation='Site',
+                          issuedOn=str(today),payBy=str(today),issuer={**report['company'],'abn':'12345678901'},
+                          received='0',discount='1',reason='Test')
+                def issue():
+                    return staff.post(url+'/invoice',data=dict(invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
+                line['qty']='5'
+                check(issue(),409)
+                line['qty']='2'
+                line['unit']='1'
+                check(issue(),409)
+                line['unit']='10'
+                with patch('archive.put',side_effect=OSError('simulated invoice upload failure')):
+                    with patch.dict(app.config,TESTING=True):
+                        try:
+                            issue()
+                        except OSError:
+                            pass
+                        else:
+                            raise AssertionError('Expected invoice upload failure')
+                assert stock()['qty']==4 and not ledger()['bills']
+                result=issue()
+                check(result,201)
+                check(issue(),409)
+                assert stock()['qty']==2 and stock()['value']==600
+                assert result.json['cents']==1900 and ledger()['movements'][0]['revenue']==1900
+                assert staff.get(result.json['invoicePdf']).data.startswith(b'%PDF')
+                check(client.get(result.json['invoicePdf']),401)
+                def update(state,expected,restock="yes"):
+                    return staff.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=state,expected=expected,restock=restock))
+                check(update('paid','open'),204)
+                check(update('paid','open'),409)
+                assert stock()['qty']==2
+                check(update('cancelled','paid',''),400)
+                check(update('cancelled','paid'),204)
+                check(update('cancelled','paid'),409)
+                assert stock()['qty']==4 and stock()['value']==1200
+                bill.update(invoiceNo=number+'0002',received='19')
+                check(issue(),201)
+                assert stock()['qty']==2 and len(ledger()['bills'])==2
+                check(staff.get(result.json['invoicePdf']),200)
+                check(update('cancelled','paid','no'),204)
+                assert stock()['qty']==2 and stock()['value']==600
+                assert ledger()['movements'][0]['type']=='consumed'
+                bill.update(invoiceNo=number+'0003',received='5')
+                check(issue(),201)
+                assert stock()['qty']==0
+                check(update('cancelled','open','yes'),204)
+                assert stock()['qty']==2 and stock()['value']==600
             revision=approved.json['revision']
             check(staff.put(url,json={**booking,'revision':revision}),409)
             summary=staff.post(url+'/archive/summary',data=dict(revision=revision,stage='followup',result='Monitor',photos=picture()))

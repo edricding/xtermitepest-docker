@@ -8,20 +8,7 @@ function stockTypes(){
  return {consumable:tr('Consumable','消耗品'),equipment:tr('Equipment','设备'),asset:tr('Fixed asset','固定资产')};
 }
 function movementTypes(){
- return {reprice:tr('Price adjustment','售价调整'),receive:tr('Received','采购入库'),adjust:tr('Adjustment','库存调整'),issue:tr('Invoice','开票出库'),reverse:tr('Returned','发票退回'),archive:tr('Removed','删除商品')};
-}
-function stockMove(db,item,delta,type,visit=null,cost=null){
- const before=item.qty;
- if(!Number.isSafeInteger(delta)||before+delta<0)throw Error(tr('Insufficient stock for ','库存不足：')+item.name);
- const amount=cost??(before?Math.round(item.value*Math.abs(delta)/before):item.cost*Math.abs(delta));
- const value=item.value+Math.sign(delta)*amount;
- if(!Number.isSafeInteger(value)||value<0)throw Error(tr('Check the stock value.','请检查库存金额。'));
- item.qty+=delta;
- item.value=value;
- const actor=db.accounts.find(a=>a.active==='yes'&&a.role==='admin');
- const tech=db.accounts.find(a=>a.id===visit?.staff);
- db.movements.unshift({at:new Date().toISOString(),type,itemId:item.id,brand:item.brand,name:item.name,unit:item.unit,delta,balance:item.qty,
-  amount,actorId:actor.id,actor:actor.name,staff:tech?.name,staffId:tech?.id,visitId:visit?.id,code:visit?.code,invoice:visit?.invoiceNo});
+ return {consumed:tr('Voided without return','作废未退库'),reprice:tr('Price adjustment','售价调整'),receive:tr('Received','采购入库'),adjust:tr('Adjustment','库存调整'),issue:tr('Invoice','开票出库'),reverse:tr('Returned','发票退回'),archive:tr('Removed','删除商品')};
 }
 // Allocate the invoice net amount in cents. Cumulative rounding preserves the invoice total.
 function soldItems(v){
@@ -65,7 +52,7 @@ function stockOverview(db,items){
   }
  }
  const metrics=[
-  [tr('Purchases','累计采购'),purchases],[tr('Stock value','库存价值'),items.reduce((n,x)=>n+x.value,0)],[tr('Cost of goods sold','已售商品成本'),cost],
+  [tr('Purchases','累计采购'),purchases],[tr('Stock value','库存价值'),items.reduce((n,x)=>n+x.value,0)],[tr('Net stock issued at cost','净出库成本'),cost],
   [tr('Net product sales','商品净销售额'),net],[tr('Product gross profit','商品毛利'),net-cost],[tr('Product margin','商品毛利率'),net?(net-cost)/net:null,true]
  ];
  const cards=metrics.map(([title,n,percent])=>`<div class="col-sm-6 col-xl-4"><div class="card"><div class="card-body">${title}<h3 class="mt-2 mb-0 text-break ${n<0?'text-danger':''}">${percent?(n===null?'—':(100*n).toFixed(1)+'%'):money(n)}</h3></div></div></div>`).join('');
@@ -75,30 +62,6 @@ function stockOverview(db,items){
  const heads=[tr('Product','商品'),tr('Unit','单位'),tr('Purchased','采购量'),tr('Purchase total','采购额'),tr('Sold','净销量'),tr('Net sales','净销售额'),tr('Cost of sales','销售成本'),tr('Gross profit','毛利'),tr('Margin','毛利率')];
  const note=tr('All time · AUD. Product gross profit equals net product sales less the weighted average cost of goods sold. Service fees and operating expenses are excluded.','累计金额以澳元计。商品毛利为商品净销售额减去已售商品成本，不含服务费、工资和运营费用。');
  return `<div class="row">${cards}</div>`+card(tr('Product performance','商品销售统计'),`<p class="text-muted">${note}</p>${stockTable(heads,rows,'product-empty')}`);
-}
-function reconcileStock(db,old,v){
- const priorSales=soldItems(old),newSales=soldItems(v);
- const previous=old.paymentState==='cancelled'?[]:old.invoiceItems||[];
- const current=v.paymentState==='cancelled'?[]:v.invoiceItems;
- const ids=new Set([...previous,...current].map(x=>x.stockId).filter(Boolean));
- for(const id of ids){
-  const item=db.inventory.find(x=>x.id===id);
-  const count=lines=>lines.filter(x=>x.stockId===id).reduce((n,x)=>n+Number(x.qty),0);
-  const used=count(previous),change=count(current)-used;
-  const prior=priorSales.get(id),sale=newSales.get(id);
-  const revenue=(sale?.net||0)-(prior?.net||0);
-  if(!change&&!revenue&&prior?.gross===sale?.gross)continue;
-  if(!item||change>0&&item.archived)throw Error(tr('Remove the discontinued item before issuing.','商品已删除，请先移除该明细。'));
-  if(!change)stockMove(db,item,0,'reprice',v,0);
-  else if(change>0)stockMove(db,item,-change,'issue',v);
-  else{
-   const net=db.movements.filter(m=>m.visitId===v.id&&m.itemId===id).reduce((n,m)=>n+(m.type==='issue'?m.amount:-m.amount),0);
-   item.archived=false;
-   stockMove(db,item,-change,'reverse',v,Math.round(net*(-change)/used));
-  }
-  const price=change<0?prior:sale;
-  Object.assign(db.movements[0],{saleUnit:Math.round(price.gross/price.qty),revenue});
- }
 }
 function stockTable(headers,rows,emptyId='stock-empty'){
  return `<div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead class="bg-light-subtle"><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
@@ -114,18 +77,13 @@ function inventoryView(db){
  const rows=stats?db.movements.map(m=>[
  new Date(m.at).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'short',timeStyle:'short'}),esc(productLabel(m)),events[m.type],
  `<span class="${m.delta<0?'text-danger':'text-success'}">${m.delta>0?'+':''}${m.delta} ${esc(m.unit)}</span>`,m.balance,m.delta?money(Math.round(m.amount/Math.abs(m.delta))):'—',money(m.amount),m.saleUnit==null?'—':money(m.saleUnit),m.revenue==null?'—':money(m.revenue),esc(m.actor),esc(m.staff||'—'),
- m.visitId?`<a class="link-primary" href="#visits/detail/${encodeURIComponent(m.visitId)}">${esc(m.code)}</a><br><a href="#invoices/detail/${encodeURIComponent(m.visitId)}">${esc(m.invoice)}</a>`:'—'
+ m.visitId?`<a class="link-primary" href="#visits/detail/${encodeURIComponent(m.visitId)}">${esc(m.code)}</a><br><a href="#invoices/detail/${encodeURIComponent(m.visitId)}/${encodeURIComponent(m.invoice)}">${esc(m.invoice)}</a>`:'—'
  ]):items.map(x=>[`<strong>${esc(x.name)}</strong>${x.notes?`<span class="visually-hidden"> ${esc(x.notes)}</span>`:''}`,esc(x.brand||'—'),types[x.type],x.qty,
  esc(x.unit),x.qty?money(Math.round(x.value/x.qty)):'—',money(x.price),money(x.value),
- `<div class="row-actions text-muted">${action(x,'receive','plus',tr('Receive stock','入库'))}${action(x,'edit','pencil',edit)}${action(x,'archive','trash',tr('Delete','删除'))}</div>`]);
+ `<div class="row-actions text-muted">${isAdmin()?action(x,'receive','plus',tr('Receive stock','入库')):''}${isAdmin()?action(x,'edit','pencil',edit)+action(x,'archive','trash',tr('Delete','删除')):''}</div>`]);
  const search=`<input id="stock-search" type="search" class="form-control w-auto mw-100" placeholder="${tr('Search records','搜索记录')}" aria-label="${tr('Search records','搜索记录')}">`;
  return (stats?stockOverview(db,items):'')+
  card(stats?tr('Stock movements','库存流水'):tr('Products','库存商品'),(stats?`<p class="text-muted">${tr('Receipts show purchase prices. Issues show cost and selling price before discounts. Net sales show the change after discounts. A dash means no price was recorded.','入库单价为当批采购价，出库单价为加权平均成本。销售单价为折前价格，净销售额为折后变动金额。横线表示该项无记录。')}</p>`:'')+stockTable(headers,rows),search);
-}
-function saveStock(db){
- try{localStorage.setItem(key,localData(db))}
- catch{notify(tr('Browser storage is full.','浏览器存储空间已满。'));return false}
- render();notify(tr('Saved locally','已保存到本机'));return true;
 }
 function bindStock(){
  $('#stock-search').oninput=e=>{
@@ -155,23 +113,18 @@ function stockDialog(op,id){
  <div class="modal-footer gap-2"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button><button class="btn ${remove?'btn-danger':'btn-secondary'}">${remove?tr('Delete','删除'):save}</button></div></form></div>`;
  const form=editor.querySelector('form');
  modal=new bootstrap.Modal(editor);modal.show();enhanceSelects(editor);
- form.onsubmit=e=>{
+ form.onsubmit=async e=>{
   e.preventDefault();form.classList.add('was-validated');
   const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
   const fail=text=>form.querySelector('[role=alert]').textContent=text;
   if(!form.checkValidity()||[...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return fail(tr('Check the required fields.','请检查必填项。'));
-  const latest=read();
-  const item=id?latest.inventory.find(i=>i.id===id):{id:Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-'),qty:0,value:0,type:v.type,unit:v.unit};
-  if(id&&(!item||JSON.stringify(x)!==JSON.stringify(item)))return fail(tr('Stock changed. Reopen this form.','库存已变化，请重新打开表单。'));
-  if(product){
-   if(latest.inventory.some(i=>!i.archived&&i.id!==id&&i.name.toLowerCase()===v.name.toLowerCase()&&(i.brand||'').toLowerCase()===v.brand.toLowerCase()))return fail(tr('Product already exists. Use Receive stock.','商品已存在，请使用入库功能。'));
-   item.name=v.name;item.brand=v.brand;item.notes=v.notes;item.price=Math.round(v.price*100);
-  }
-  if(!id)latest.inventory.push(item);
+  const button=form.querySelector('.modal-footer .btn-secondary,.modal-footer .btn-danger');
+  if(button?.disabled)return;
+  if(button)button.disabled=true;
   try{
-   if(remove){stockMove(latest,item,-item.qty,'archive');item.archived=true}
-   if(v.qty){item.cost=Math.round(v.cost*100);stockMove(latest,item,+v.qty,'receive',null,item.cost*v.qty)}
-   if(saveStock(latest))closeForm();
+   await writeLedger('/api/products',{...v,op,id,revision:x?.revision});
+   closeForm();render();notify(tr('Saved','已保存'));
   }catch(err){fail(err.message)}
+  finally{if(button)button.disabled=false}
  };
 }

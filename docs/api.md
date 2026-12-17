@@ -30,3 +30,5 @@ GET /api/services 返回订单列表。POST /api/services 提交 customer、staf
 PUT /api/services/{uuid} 必须带 revision。只接受 booking 和完整预约信息。签署和验收改用 [服务归档接口](service-archive.md)。版本冲突、重复跟进、无效前单或已锁定返回 409。已有后续预约的验收记录锁定。
 
 GET /api/availability 公开返回阿德莱德今天到下月底有订单的日期及 am、pm 布尔值。缺失日期空闲，12:00 起算下午。请求失败时显示待确认。
+
+[发票与库存](invoice-inventory.md) 记录开票事务、权限、作废选择、迁移和归档。

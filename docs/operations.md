@@ -23,3 +23,5 @@ backend/schema.sql 只初始化空库。新变更在 backend/migrations 新增�
 server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL 到私有桶 backups/。恢复演练须在独立临时 MySQL 8.4 环境中解压导入，核对表数、迁移记录、关键关联和抽样行数。不要覆盖生产。证书每天检查两次。
 
 订单归档见 [服务归档说明](service-archive.md)，包含 0002 迁移、存储配置和部署验收。
+
+[发票与库存](invoice-inventory.md) 记录开票事务、权限、作废选择、迁移和归档。

@@ -328,7 +328,7 @@ def service_file(service_id,file_id):
                 ON m.inspection_id=a.inspection_id WHERE m.service_id=%s""",(uid,))
         else:
             cur.execute("""SELECT object_key FROM photos WHERE service_id=%s AND id=%s AND phase IN ('before','after')
-                UNION ALL SELECT object_key FROM documents WHERE service_id=%s AND id=%s AND kind='inspection'""",
+                UNION ALL SELECT object_key FROM documents WHERE service_id=%s AND id=%s AND kind IN ('inspection','invoice')""",
                 (uid,file_id,uid,file_id))
         row=cur.fetchone()
         if not row: abort(404)
@@ -349,6 +349,10 @@ def report_snapshot(cur,service,data):
         for item in r['items']:
             if not isinstance(item['description'],str) or not item['description'].strip(): abort(400)
             if not re.fullmatch(r'[1-9][0-9]{0,5}',str(item['qty'])) or not re.fullmatch(r'[0-9]{1,8}(\.[0-9]{1,2})?',str(item['unit'])): abort(400)
+            if 'stockId' in item:
+                x=billing.locked(cur,billing.text(item['stockId'],64))
+                label=' · '.join(filter(None,[x['brand'],x['name']]))
+                if x['archived'] or x['type']!='consumable' or item['description']!=label or billing.money(item['unit'])!=x['price']: abort(409)
             cents+=int(item['qty'])*round(float(item['unit'])*100)
     except (ValueError,KeyError,TypeError): abort(400)
     cur.execute('SELECT c.name,u.name FROM customers c JOIN users u ON u.id=%s WHERE c.id=%s',
@@ -434,3 +438,78 @@ def save_archive(service_id,action):
         saved=with_media(cur,service_row(cur.fetchone()))
         conn.commit()
         return saved
+
+import billing
+
+@app.get('/api/ledger')
+def ledger():
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        identity(cur)
+        cur.execute(billing.PRODUCTS+' ORDER BY name,id')
+        products=[billing.product(row) for row in cur.fetchall()]
+        cur.execute('SELECT snapshot FROM stock_movements ORDER BY created_at DESC')
+        events=[json.loads(row[0]) for row in cur.fetchall()]
+        events.sort(key=lambda m:m['at'],reverse=True)
+        cur.execute('SELECT i.status,i.snapshot,i.paid_cents,i.paid_at,i.voided_at,v.restock FROM invoices i LEFT JOIN invoice_voids v ON v.invoice_id=i.id ORDER BY i.number DESC')
+        bills=[]
+        for state,snapshot,paid,paid_at,voided_at,restock in cur.fetchall():
+            bill=json.loads(snapshot)
+            bill.update(paymentState=state,paidCents=paid,received=f'{paid/100:.2f}')
+            if restock is not None: bill['restocked']=bool(restock)
+            if paid_at: bill['paidAt']=paid_at.isoformat()+'Z'
+            if voided_at: bill['voidedAt']=voided_at.isoformat()+'Z'
+            bills.append(bill)
+        conn.commit()
+        return dict(inventory=products,movements=events,bills=bills)
+
+@app.post('/api/products')
+def write_product():
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result=billing.change_product(cur,actor,payload())
+        conn.commit()
+        return result
+
+@app.post('/api/invoices/status')
+def invoice_status():
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        billing.change_status(cur,actor,role,payload())
+        conn.commit()
+        return '',204
+
+def invoice_source(cur,uid,data):
+    service=check_write(cur,uid,data)
+    if not service.get('pdfUrl'): abort(409)
+    cur.execute('SELECT id FROM invoices WHERE active_service=%s',(uid,))
+    if cur.fetchone(): abort(409)
+    return service
+
+@app.post('/api/services/<uuid:service_id>/invoice')
+def create_invoice(service_id):
+    uid=str(service_id)
+    request.max_content_length=24*1024*1024
+    with db() as conn,conn.cursor() as cur:
+        identity(cur)
+        data=request.form
+        service=invoice_source(cur,uid,data)
+        try:
+            invoice=json.loads(data.get('invoice',''))
+        except ValueError: abort(400)
+        bill=billing.invoice_data(service,invoice)
+        list(billing.deductions(cur,bill,service['inspectionReport']))
+    pdf,_,mime=archive.image(request.files.get('page'),'page')
+    doc=uuid.uuid4().hex
+    key=f"{archive.prefix(service)}/invoices/{bill['invoiceNo']}/{doc}.pdf"
+    archive.put(key,pdf,mime)
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,_=identity(cur)
+        service=invoice_source(cur,uid,data)
+        billing.issue(cur,bill,actor,service['inspectionReport'],doc,key,hashlib.sha256(pdf).digest())
+        conn.commit()
+        return bill,201
