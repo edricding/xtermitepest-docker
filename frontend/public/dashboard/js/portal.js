@@ -1461,6 +1461,7 @@ function drawPortal(db){
  rangePicker=null;
  document.querySelector('.photo-viewer')?.close();
  clearImages($('#content'));
+ window.xtNotifications?.leavePage();
  releaseSelects($('#content'));
  const state=store.read();
  shell(db);
@@ -1695,7 +1696,7 @@ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSe
  window.xtNotifications?.init();
 }).catch(err=>{$('#content').textContent=err.message;console.error(err)});
 function refreshDirectory(){
- window.xtNotifications?.refresh();
+ window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings')return;
  Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }

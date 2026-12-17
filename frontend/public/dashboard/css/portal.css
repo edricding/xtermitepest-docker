@@ -501,7 +501,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .notification-tools-title{font-size:17px}
 #notification-search{grid-column:2;width:100%;max-width:none;margin:0}
 .notification-filter-group{display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
-.notification-filter-group .form-select{width:auto;max-width:100%;height:42px;margin:0}
+.notification-filter-group>.select2-container{flex:0 1 175px;min-width:0;max-width:100%;margin:0}
 .notification-filter-toggle{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;min-width:154px;max-width:100%}
 .notification-filter-toggle i{font-size:17px}
 #notification-type-filter .dropdown-menu{min-width:250px;max-width:calc(100vw - 24px)}
@@ -547,7 +547,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .notification-filter-group{display:flex;grid-column:1/-1;width:100%}
  .notification-filter-group #notification-type-filter{flex:1 1 100%}
  .notification-filter-toggle{width:100%}
- .notification-filter-group .form-select{flex:1 1 calc(50% - 4px);width:auto;min-width:0}
+ .notification-filter-group>.select2-container{flex:1 1 calc(50% - 4px);width:auto;min-width:0}
  .notification-date{flex:1 1 calc(100% - 50px);min-width:0}
  #notification-reset-filters{flex:0 0 42px}
 }

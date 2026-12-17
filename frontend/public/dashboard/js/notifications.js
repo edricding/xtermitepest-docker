@@ -14,7 +14,7 @@
   page:{items:[],page:1,pages:1,limit:10,total:0,unread:0,loading:false,loaded:false,error:false},
   filters:{q:'',types:new Set(TYPES),read:'all',state:'all',from:'',to:''}
  };
- let started=false,summarySequence=0,listSequence=0,summaryBusy=false,searchTimer=null;
+ let started=false,summarySequence=0,listSequence=0,summaryBusy=false,summaryQueued=false,searchTimer=null;
  let datePicker=null,silentDate=false,actionBusy=false;
  const pendingReads=new Set();
 
@@ -169,7 +169,8 @@
   return changed;
  }
  async function refreshSummary(){
-  if(document.hidden||summaryBusy)return;
+  if(document.hidden)return;
+  if(summaryBusy){summaryQueued=true;return;}
   summaryBusy=true;
   const serial=++summarySequence;
   try{
@@ -187,7 +188,10 @@
    if(serial!==summarySequence)return;
    state.summaryLoading=false;state.summaryError=true;
    updateBellDom();
-  }finally{summaryBusy=false;}
+  }finally{
+   summaryBusy=false;
+   if(summaryQueued){summaryQueued=false;refreshSummary();}
+  }
  }
  function hasFilters(){
   return Boolean(state.filters.q||state.filters.read!=='all'||state.filters.state!=='all'||
@@ -337,11 +341,11 @@
  }
  async function loadList({quiet=false,page:nextPage}={}){
   if(!document.getElementById('notification-results'))return;
+  const serial=++listSequence;
   if(!state.filters.types.size){
    state.page={...state.page,items:[],total:0,page:1,pages:1,loading:false,loaded:true,error:false};
    renderResults();return;
   }
-  const serial=++listSequence;
   if(!quiet){
    state.page.loading=true;state.page.error=false;
    renderResults();
@@ -363,6 +367,7 @@
   }
  }
  function resetFilters(){
+  clearTimeout(searchTimer);
   state.filters.q='';state.filters.types=new Set(TYPES);state.filters.read='all';state.filters.state='all';
   state.filters.from='';state.filters.to='';state.page.page=1;
   const search=document.getElementById('notification-search');if(search)search.value='';
@@ -376,6 +381,11 @@
  function openPage(){
   const content=document.getElementById('content');
   content.innerHTML=pageShell();
+  enhanceSelects(content);
+  jq(content).find('#notification-read-filter,#notification-state-filter').on('change.portal',e=>{
+   state.filters[e.target.id==='notification-read-filter'?'read':'state']=e.target.value;
+   state.page.page=1;loadList();
+  });
   bindDatePicker();
   updateReadAllButtons();
   loadList();
@@ -393,9 +403,10 @@
    if(!response.ok)throw Error('Read failed');
    const changed=syncLocalRead(id,new Date().toISOString());
    if(changed){
+    ++listSequence;++summarySequence;
     updateBellDom();
     if(page==='notifications'){
-     if(state.filters.read==='unread')loadList({quiet:true});else renderResults();
+     loadList({quiet:true});
     }
    }
    refreshSummary();
@@ -413,6 +424,7 @@
    const response=await fetch('/api/notifications/read-all',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    if(response.status===401){location.replace('../login.html');return;}
    if(!response.ok)throw Error('Read all failed');
+   ++listSequence;++summarySequence;
    const mark=item=>item.readAt?item:{...item,readAt:now,unread:false};
    state.summary.recent=state.summary.recent.map(mark);state.summary.unread=0;
    state.page.items=state.page.items.map(mark);state.page.unread=0;
@@ -448,9 +460,18 @@
    const item=findLocal(id);
    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey){return;}
    event.preventDefault();
-   if(item&&!item.readAt){const success=await markRead(id);if(!success)return;}
+   // Recheck ownership even for read notices, then refresh the SPA data
+   // so a just-assigned order can open before the next directory poll.
+   const origin=location.hash;
+   if(!item||!await markRead(id))return;
+   try{
+    if(item.type==='stock.low')await loadLedger();
+    else await Promise.all([loadServices(),loadCustomers(),loadLedger()]);
+   }catch(error){showActionError(error.message);return;}
+   if(origin!==location.hash)return;
    const target=notificationLink(item)||open.getAttribute('href');
-   if(target&&target!=='#notifications')location.hash=target;
+   if(target===location.hash)render();
+   else if(target&&target!=='#notifications')location.hash=target;
    return;
   }
   const read=event.target.closest('[data-notification-read]');
@@ -472,10 +493,7 @@
   if(target.matches('[data-notification-type]')){
    if(target.checked)state.filters.types.add(target.value);else state.filters.types.delete(target.value);
    state.page.page=1;updateFilterControls();loadList();
-  }else if(target.id==='notification-read-filter'){
-   state.filters.read=target.value;state.page.page=1;loadList();
-  }else if(target.id==='notification-state-filter'){
-   state.filters.state=target.value;state.page.page=1;loadList();
+
   }
  });
  document.addEventListener('input',event=>{
@@ -485,5 +503,9 @@
   searchTimer=setTimeout(()=>{state.filters.q=value.trim();state.page.page=1;loadList();},280);
  });
 
- window.xtNotifications={bell,init,refresh,openPage,updateReadAllButtons};
+ function leavePage(){
+  ++listSequence;clearTimeout(searchTimer);
+  if(datePicker){datePicker.destroy();datePicker=null;}
+ }
+ window.xtNotifications={bell,init,refresh,openPage,leavePage,updateReadAllButtons};
 })();

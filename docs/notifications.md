@@ -110,7 +110,7 @@ JSON 对象 `{}`。将当前账号当前可见且未读/未解除的通知全部
 
 1. 先按 [运维](operations.md) 备份数据库；本次无新容器、端口、依赖或存储桶。用正常发布流程构建镜像并执行迁移，确认 `schema_migrations` 已登记 `0007`、`0008`、`0009`。随后发布匹配的 API 和前端；旧缓存页面刷新后才会使用新铃铛脚本。
 2. 自动部署只重建镜像，不会改宿主机 cron。将仓库的 `server/xt-cron` 变更按现有 IAP/人工配置流程同步到 VM 的 cron 位置，核对每 5 分钟命令、路径、日志权限。不要直接在生产试写测试数据。先用只读方式或授权测试账号验证。
-3. 在授权检查中运行 `docker-compose exec -T api python notifications.py check`，输出计数或锁占用跳过；确认没有修改发票状态或库存。开发环境可 `docker exec xtdev-api-1 python notifications.py check`；CI/本地隔离栈通过 `docker compose exec -T api python notifications.py check`。
+3. 在授权检查中运行 `cd /opt/xt/server && XT_VERSION="$(cat .current)" docker-compose -p server -f images.yml exec -T api python notifications.py check`，输出计数或锁占用跳过；确认没有修改发票状态或库存。开发环境可 `docker exec xtdev-api-1 python notifications.py check`；CI/本地隔离栈通过 `docker compose exec -T api python notifications.py check`。
 4. 回滚应用时沿用现有 `deploy.sh rollback`，不删除新增列和通知行；旧版代码不读写这些列，数据库保持向后兼容。若回滚到不含 `notifications.py` 的旧镜像，先停用宿主机新增的 cron 行，否则日志会出现找不到模块；恢复新镜像后再启用。回滚期间不会产生新的指派/签署通知，逾期、低库存和待跟进的补偿由新版本恢复后的幂等检查补齐。
 5. 排查无提醒时查看本文类型条件、确认 cron/开发 scheduler 在运行、手跑 `check` 是否 skipped。日志在开发 `docker compose logs scheduler`、生产 `/var/log/xt-notifications.log`；不记录 payload、密码或 Cookie。若迁移报错，遵守迁移器规则检查 DDL 和 `schema_migrations`，不要改已执行迁移文件。
 
@@ -123,3 +123,11 @@ JSON 对象 `{}`。将当前账号当前可见且未读/未解除的通知全部
 - 使用本地 Headless Edge（Playwright core）在隔离栈验证真实界面：键盘开关铃铛、最多 5 条、点击已读并跳转、通知页服务端翻页、组合筛选与日期范围、已读刷新后保留、全部已读、中英文、390px 移动端不横向溢出、库存新增/编辑阈值字段、消耗品专属显示、低库存通知定位商品、空收件箱/空筛选状态；控制台无新增错误。
 
 未在真实生产 VM、真实 GCS、实体手机或已安装的生产 cron 上验证；本轮只改仓库部署配置和文档，没有操作生产服务器。正式应用回滚、生产旧库升级和真实定时器跨日运行仍按上线清单核对。
+
+## 从 acf86ab 至 319c623 的复查与后续修复
+
+- 定时扫描先查候选，再锁定业务行。MySQL 默认可重复读会保留旧快照，等待锁期间已收款的发票可能被误报。仅检查任务逐事务使用 READ COMMITTED，锁定后再读最新状态。库存和跟进的未解除记录也使用锁定读。业务事务、金额及出入库规则不变。
+- 生产 cron 显式选择 server 项目、images.yml 和 .current 指定的版本，同 deploy.sh 保持一致。手工检查会写通知，须在授权环境执行。不要使用旧版默认 Compose 文件。
+- 列表可见时随铃铛每 60 秒刷新当前筛选页。阅读和处理状态用后台共用 Select2。重置时取消延迟搜索，切走时销毁日期控件。已读通知再次打开也先调用幂等 read 核对归属，失效时停止跳转。打开业务页面前刷新所需数据，避免刚派发的订单打不开。若用户中途切页，不强制跳回。
+- 测试覆盖空库、带旧通知的 0006 升级到 0009、重复迁移、dev.py、notifications_test.py。新增两连接交错测试，在候选扫描后、行锁前通过独立会话收款，核对没有新逾期通知。超出可转换范围的日期返回 400。
+- 本地 Edge 在英文 1420px 和中文 390px 下用模拟通知响应检查 99+、5 条摘要、10 条分页、筛选、重置、翻页刷新和失效通知。数据库测试使用独立 MySQL 8.4。生产定时器和真机仍待验证。

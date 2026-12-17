@@ -30,7 +30,7 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 
 仓库 `server/xt-cron` 新增一行每 5 分钟在现有 `api` 容器执行 `python notifications.py check` 的生产配置，输出追加到 `/var/log/xt-notifications.log`。自动发布只更新镜像，不安装宿主机 cron；上线时按现有 IAP/人工配置流程单独核对并同步该文件，检查路径、时区、日志轮转和权限。API 镜像已包含通知模块，不需要修改 `server/images.yml`、开放新端口或增加生产容器。未获上线授权前不要部署，也不要直接操作生产服务器。
 
-发布顺序为备份后运行新增迁移 `0007` 至 `0009`，再配套切换 API 和前端。迁移器在同一发布流程中记录 SHA256，重复执行跳过；不要改已执行迁移。上线后用授权管理员与员工检查铃铛、通知页、中英文和手机宽度，再用 `docker-compose exec -T api python notifications.py check` 核对可重复执行、无自动发票/库存变化。定时任务用 MySQL 咨询锁和唯一事件键处理重启、多个执行者与重复通知；它不依赖浏览器打开。详细验收、故障排查和回滚见[站内通知](notifications.md)。
+发布顺序为备份后运行新增迁移 `0007` 至 `0009`，再配套切换 API 和前端。迁移器在同一发布流程中记录 SHA256，重复执行跳过；不要改已执行迁移。上线后用授权管理员与员工检查铃铛、通知页、中英文和手机宽度，再用 `cd /opt/xt/server && XT_VERSION="$(cat .current)" docker-compose -p server -f images.yml exec -T api python notifications.py check` 核对可重复执行、无自动发票/库存变化。定时任务用 MySQL 咨询锁和唯一事件键处理重启、多个执行者与重复通知；它不依赖浏览器打开。详细验收、故障排查和回滚见[站内通知](notifications.md)。
 
 订单归档见 [服务归档说明](service-archive.md)，包含 0002 迁移、存储配置和部署验收。
 

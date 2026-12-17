@@ -667,6 +667,30 @@ def main():
     ok(c.get('/api/notifications'), 401)
     ok(c.post('/api/notifications/read-all', json={}), 401)
 
+    # A second connection collects payment between candidate scan and lock.
+    # Repeating a stale snapshot here used to produce a false overdue alert.
+    race_service = create_signed(manager, a, customer_id, a_id, future, '17:45')
+    race_bill = issue_invoice(manager, race_service, issued_on=today - timedelta(days=6),
+                              pay_by=today - timedelta(days=2))
+    scan = notifications.sync_overdue
+    paid_during_scan = []
+    def interleave(cur):
+        execute = cur.execute
+        def before_lock(sql, args=None):
+            if sql.startswith('SELECT id FROM invoices WHERE id=') and args[0] == race_bill['invoiceId']:
+                ok(manager.post('/api/invoices/status', json=dict(
+                    number=race_bill['invoiceNo'], state='paid', expected='open')), 204)
+                paid_during_scan.append(True)
+            return execute(sql, args)
+        with patch.object(cur, 'execute', before_lock):
+            return scan(cur)
+    with patch.object(notifications, 'sync_overdue', interleave):
+        notifications.run_checks()
+    assert paid_during_scan == [True]
+    assert not for_subject(manager, 'invoice.overdue', 'invoiceId', race_bill['invoiceId'])
+    ok(manager.get('/api/notifications?to=9999-12-31'), 400)
+    ok(manager.get('/api/notifications?from=0001-01-01'), 400)
+
     # Existing product/stock permissions remain unchanged: staff cannot list movement details.
     staff_ledger = ok(a.get('/api/ledger'), 200).json
     assert staff_ledger['movements'] == []

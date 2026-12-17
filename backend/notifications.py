@@ -153,7 +153,7 @@ def sync_service_followup(cur, service_id):
         resolve_subject(cur, 'followup.required', service_id)
         return 0
     cur.execute("""SELECT id FROM notifications WHERE kind='followup.required'
-                   AND subject_id=%s AND resolved_at IS NULL""", (service_id,))
+                   AND subject_id=%s AND resolved_at IS NULL FOR UPDATE""", (service_id,))
     pending = bool(cur.fetchall())
     if version < 1:
         version = 1
@@ -187,7 +187,7 @@ def sync_product(cur, product_id):
     quantity = int(quantity or 0)
     version = int(version or 0)
     cur.execute("""SELECT id FROM notifications WHERE kind='stock.low'
-                   AND subject_id=%s AND resolved_at IS NULL""", (product_id,))
+                   AND subject_id=%s AND resolved_at IS NULL FOR UPDATE""", (product_id,))
     pending = bool(cur.fetchall())
     low = category == 'consumable' and not archived and threshold is not None and quantity <= int(threshold)
     if not low:
@@ -385,6 +385,8 @@ def list_notifications(cur, uid, role, args):
         abort(400)
     for key, operator in (('from', '>='), ('to', '<')):
         if key in limits:
+            if limits[key].year < 1000 or (key == 'to' and limits[key] == date.max):
+                abort(400)
             day = limits[key] + timedelta(days=1) if key == 'to' else limits[key]
             local = datetime.combine(day, clock_time.min, tzinfo=ADELAIDE).astimezone(timezone.utc)
             where += f' AND UNIX_TIMESTAMP(n.created_at){operator}%s'
@@ -441,6 +443,9 @@ def run_checks(conn=None):
                 result = {}
                 for name, check in (('overdue', sync_overdue), ('low_stock', sync_low_stock),
                                     ('followup', sync_followups)):
+                    # A payment, restock or child booking may commit after the
+                    # candidate scan but before we acquire the business row lock.
+                    cur.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')
                     conn.begin()
                     try:
                         result[name] = check(cur)
