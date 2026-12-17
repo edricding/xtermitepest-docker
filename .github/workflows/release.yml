@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     env:
       VERSION: ${{ github.sha }}
-      XT_DATA: ${{ runner.temp }}/xt
+      XT_DATA: /tmp/xt-ci
       COMPOSE_FILE: compose.dev.yml
     steps:
       - uses: actions/checkout@v4
@@ -61,3 +61,4 @@ jobs:
         run: |
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
           gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$GITHUB_SHA" --notes "Tested Linux images"
+
