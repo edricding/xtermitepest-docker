@@ -23,8 +23,15 @@
 .password { position:relative }
 #password { padding-right:54px }
 .password button { position:absolute; inset:0 0 0 auto; width:54px; display:grid; place-items:center; background:none; color:#536073; cursor:pointer }
+.login-page input[type=password]::-ms-reveal,.login-page input[type=password]::-ms-clear { display:none }
 #password[type=password]+button .slash { display:none }
-.login-page button[type=submit] { width:100%; background:#f0a23c; color:#18202e; border-radius:11px; font-weight:700; margin:28px 0 12px; min-height:54px; cursor:pointer }
+.login-error-slot { min-height:62px; margin-top:10px }
+.login-error { display:flex; align-items:flex-start; gap:9px; padding:10px 12px; border:1px solid #e8b4b4; border-radius:10px; background:#fff1f1; color:#8a1f1f; font-size:14px; line-height:1.45 }
+.login-error[hidden] { display:none }
+.login-error svg { flex:0 0 auto; margin-top:1px }
+.login-page input[aria-invalid=true] { border-color:#c65b5b }
+.login-page button[type=submit] { width:100%; background:#f0a23c; color:#18202e; border-radius:11px; font-weight:700; margin:0 0 12px; min-height:54px; cursor:pointer }
+.login-page button[type=submit]:disabled { cursor:wait; opacity:.72 }
 .login-page button[type=submit]:hover { background:#ffb753 }
 .login-page button span { margin-left:10px }
 .login-page [role=status] { font-size:14px; text-align:center }
@@ -36,4 +43,5 @@
  .login-page aside { display:none }
  .login-page main { padding:32px 6% }
  .return { margin-bottom:34px }
+ .login-error-slot { min-height:74px }
 }
