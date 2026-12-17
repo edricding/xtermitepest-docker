@@ -32,3 +32,5 @@ PUT /api/services/{uuid} 必须带 revision。只接受 booking 和完整预约�
 GET /api/availability 公开返回阿德莱德今天到下月底有订单的日期及 am、pm 布尔值。缺失日期空闲，12:00 起算下午。请求失败时显示待确认。
 
 [发票与库存](invoice-inventory.md) 记录开票事务、权限、作废选择、迁移和归档。
+
+GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。详见 [扫码权限和撤销](service-archive.md)。

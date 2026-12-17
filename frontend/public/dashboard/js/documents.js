@@ -46,6 +46,7 @@ function serviceDocuments(db,v){
 async function openServicePdf(v,type,capturing=false){
  if(!capturing&&type==='invoice'&&v?.invoicePdf){location.replace(v.invoicePdf);return}
  if(!capturing&&type==='inspection'&&v?.pdfUrl){location.replace(v.pdfUrl);return}
+ if(capturing)v={...v,capturing:true};
  const content=$('#content'),hash=location.hash;
  const end=portalBusy.begin($('.page-content'),tr('Preparing PDF','正在生成 PDF'),0);
  const sheet=document.createElement('div');
@@ -79,7 +80,7 @@ async function openServicePdf(v,type,capturing=false){
    holder.append(sheet);document.body.append(holder);
   }else content.replaceChildren(sheet);
   await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
-  // Give viewBox-only logos and QR placeholders an explicit raster size.
+  // Give viewBox-only logos an explicit raster size.
   for(const img of sheet.querySelectorAll('img[src$=".svg"]')){
    const canvas=document.createElement('canvas');
    canvas.width=canvas.height=420;
@@ -104,10 +105,24 @@ async function openServicePdf(v,type,capturing=false){
   const container=await worker.get('container');
   const height=Math.max(container.scrollHeight,1);
   const scale=Math.min(2,30000/height,Math.sqrt(12000000/(height*container.offsetWidth)));
-  const capture=worker.set({html2canvas:{scale,windowWidth:1200,logging:false}}).toCanvas();
+  let qrBox;
+  // html2canvas lays out the cloned sheet at desktop width, even on phones.
+  const onclone=(doc,root)=>{
+   if(!capturing)return;
+   const bounds=root.getBoundingClientRect();
+   const box=root.querySelector('[data-qr-box]').getBoundingClientRect();
+   const size=Math.min(box.width,box.height);
+   qrBox=[box.left-bounds.left+(box.width-size)/2,box.top-bounds.top+(box.height-size)/2,size]
+    .map(n=>Math.round(n*scale));
+  };
+  const capture=worker.set({html2canvas:{scale,windowWidth:1200,logging:false,onclone}}).toCanvas();
   const canvas=await capture.get('canvas');
   if(!canvas.width||!canvas.height)throw Error('Empty document');
-  if(capturing)return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Empty capture')),'image/jpeg',.97));
+  if(capturing){
+   if(!qrBox?.[2])throw Error(tr('Could not place the QR code.','无法定位二维码。'));
+   const blob=await new Promise((resolve,reject)=>canvas.toBlob(file=>file?resolve(file):reject(Error('Empty capture')),'image/jpeg',.97));
+   return {blob,qrBox};
+  }
   // Allow one pixel for rounding when html2pdf calculates the page boundary.
   const ratio=(canvas.height+1)/canvas.width;
   const width=Math.min(innerWidthMm,5000/ratio);

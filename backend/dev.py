@@ -75,7 +75,7 @@ if os.environ['XT_ENV']=='ci':
             draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),photos=picture()))
             check(draft,200)
             assert draft.json['quote']=='2.40'
-            sign=dict(revision=draft.json['revision'],name='Test',consent='Test')
+            sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',consent='Test')
             check(staff.post(url+'/archive/approve',data=sign),400)
             from unittest.mock import patch
             with patch('archive.put',side_effect=[None, OSError('test upload error')]):
@@ -86,10 +86,20 @@ if os.environ['XT_ENV']=='ci':
                         pass
                     else:
                         raise AssertionError('Expected upload failure')
-            approved=staff.post(url+'/archive/approve',data=dict(**sign,signature=picture(),page=picture('JPEG')))
+            import secrets
+            report_token=secrets.token_urlsafe(24)
+            with patch('archive.secrets.token_urlsafe',return_value=report_token):
+                approved=staff.post(url+'/archive/approve',data=dict(**sign,signature=picture(),page=picture('JPEG')))
             check(approved,200)
             check(staff.post(url+'/archive/approve',data=sign),409)
             check(client.get(approved.json['pdfUrl']),401)
+            check(client.get(approved.json['inspectionQr']),401)
+            check(staff.get(approved.json['inspectionQr']),200)
+            link='/api/pdf/'+report_token
+            original=staff.get(approved.json['pdfUrl']).data
+            assert client.get(link).data==original
+            assert client.get(link+'?download=1').headers['Content-Disposition'].startswith('attachment')
+            check(client.get('/api/pdf/'+secrets.token_urlsafe(24)),404)
             assert staff.get(approved.json['pdfUrl']).data.startswith(b'%PDF')
             check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
             check(staff.get(approved.json['photoUrls']['before'][0]),200)
@@ -115,7 +125,7 @@ if os.environ['XT_ENV']=='ci':
                           issuedOn=str(today),payBy=str(today),issuer={**report['company'],'abn':'12345678901'},
                           received='0',discount='1',reason='Test')
                 def issue():
-                    return staff.post(url+'/invoice',data=dict(invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
+                    return staff.post(url+'/invoice',data=dict(qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
                 line['qty']='5'
                 check(issue(),409)
                 line['qty']='2'
@@ -131,20 +141,28 @@ if os.environ['XT_ENV']=='ci':
                         else:
                             raise AssertionError('Expected invoice upload failure')
                 assert stock()['qty']==4 and not ledger()['bills']
-                result=issue()
+                invoice_token=secrets.token_urlsafe(24)
+                with patch('archive.secrets.token_urlsafe',return_value=invoice_token):
+                    result=issue()
                 check(result,201)
                 check(issue(),409)
                 assert stock()['qty']==2 and stock()['value']==600
                 assert result.json['cents']==1900 and ledger()['movements'][0]['revenue']==1900
                 assert staff.get(result.json['invoicePdf']).data.startswith(b'%PDF')
                 check(client.get(result.json['invoicePdf']),401)
+                invoice_link='/api/pdf/'+invoice_token
+                check(staff.get(result.json['invoiceQr']),200)
+                assert client.get(invoice_link).data==staff.get(result.json['invoicePdf']).data!=original
                 def update(state,expected,restock="yes"):
                     return staff.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=state,expected=expected,restock=restock))
                 check(update('paid','open'),204)
                 check(update('paid','open'),409)
                 assert stock()['qty']==2
                 check(update('cancelled','paid',''),400)
+                check(client.get(invoice_link),200)
                 check(update('cancelled','paid'),204)
+                check(client.get(invoice_link),404)
+                check(client.get(link),200)
                 check(update('cancelled','paid'),409)
                 assert stock()['qty']==4 and stock()['value']==1200
                 bill.update(invoiceNo=number+'0002',received='19')

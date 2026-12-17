@@ -22,7 +22,7 @@ services/2026/12/17/XT00120261217001/
 1. inspection 接收 report JSON 和 photos。服务器从预约读取客户、技术员和地点，按分计算报价，保存 inspections 快照及事前照片，状态变为 unsigned。重新保存预约会撤下未签署草稿，须重新初检。
 2. approve 接收 name、consent、signature PNG 和 page JPEG。浏览器渲染含照片、报价和签名的长图，Pillow 转成单页 PDF。签名和 PDF 都上传成功后，在同一事务登记 approvals、documents 并锁单为 inspected。旧 PUT approve 已禁用。PDF 文字不可搜索。画面采用设备时间，数据库记录服务器 UTC 入库时间。
 3. summary 接收 result、stage、plan 和事后 photos。须有已签署的 PDF。创建后续预约后禁止修改前单验收。
-4. 迁移 0002_service_media.sql 新增 service_media，按 service_id 指向当前 inspection_id、document_id 和版本。photos.phase 为 before 或 after，历史版本加 old-。documents.checksum 保存 PDF 二进制 SHA-256。GET /api/services 返回报告和私有链接。GET /api/services/{uuid}/files/{文件ID或signature} 需登录，按订单和数据库记录读取。Documents 和打印按钮打开同一份签署 PDF。二维码仍为占位，发票已接入，见 [发票与库存](invoice-inventory.md)。
+4. 迁移 0002_service_media.sql 新增 service_media，按 service_id 指向当前 inspection_id、document_id 和版本。photos.phase 为 before 或 after，历史版本加 old-。documents.checksum 保存 PDF 二进制 SHA-256。GET /api/services 返回报告和私有链接。GET /api/services/{uuid}/files/{文件ID或signature} 需登录，按订单和数据库记录读取。Documents 和打印按钮打开同一份签署 PDF。新归档文件支持扫码，发票已接入，见 [发票与库存](invoice-inventory.md)。
 
 ## 上线前必做
 
@@ -35,3 +35,13 @@ services/2026/12/17/XT00120261217001/
 ## 测试
 
 dev.ps1 up 重建本地环境。backend/dev.py 的 CI 模式只用于隔离空库。测试覆盖初检报价、上传故障重试、重复签署、匿名访问、签名和 PDF 调阅、验收及多次跟进。手机宽度 Edge 使用模拟响应检查 22 行长报告画面。尚未在生产桶或真机验收。
+
+## 扫码查看和下载
+
+- 适用于本版本新签署的初检报告和新开具的发票。未签草稿无公开链接。旧 PDF 保持原件，不追溯开放，也不替换其中的旧占位图。
+- 浏览器按实际打印布局计算 qrBox，提交像素坐标和边长。服务器用 secrets.token_urlsafe(24) 生成独立随机令牌，将二维码嵌入长图再转成单页 PDF，写入私有归档。另存同名 .pdf.qr.png，供员工登录后的文件详情显示。二维码图片也含访问凭证，必须与 PDF 一同保护、备份和对账。
+- documents.token_hash 使用现有唯一索引保存 SHA-256，无新增迁移。只有提交归档事务后链接才生效。GET /api/pdf/{token} 返回原始 PDF，追加 ?download=1 强制下载。服务器检查文件摘要、类型和状态。未签、作废、无效或已撤销链接返回 404。发票付款不影响原件。作废后重开使用独立令牌。内部文件路径及二维码 PNG 仍需登录。
+- 拿到二维码或链接即可读取该文件，无需登录、默认不设截止日期。不要在日志、工单、Git 或第三方分析系统记录链接。泄露时按文档 ID 将 token_hash 置空可停用该码，不要删除原件。下载到用户设备上的副本无法收回。
+- 上线前在 VM 同步 server/images.yml、server/xt.conf（旧入口另核对 docker-compose.yml），确认 API 容器设置 XT_PUBLIC_ORIGIN 为外部可访问的 HTTPS 站点根地址，默认 https://34.151.115.207。不要拼接请求 Host。关闭 /api/pdf/ 访问日志，检查反向代理和监控是否脱敏。重建 API、重载 Nginx，并刷新后台静态资源，旧客户端不发送 qrBox 会无法归档。
+- 本机 compose.dev.yml 默认 http://localhost:8080，仅供同机测试，手机不能通过自身 localhost 访问电脑。将来启用域名时，先保留旧 IP 的 HTTPS 证书和访问路由，再切换新文件的 XT_PUBLIC_ORIGIN。修改配置不会改变已经打印的二维码。
+- 生产验收时用授权测试订单，手机退出登录后分别扫描两份文件，检查内联查看、下载和原件一致性，再核对发票作废后原码不可用。测试令牌不要写进交接文档。

@@ -16,6 +16,7 @@ services:
     build: ../backend
     restart: unless-stopped
     environment:
+      XT_PUBLIC_ORIGIN: ${XT_PUBLIC_ORIGIN:-https://34.151.115.207}
       XT_ARCHIVE_BUCKET: xtermitepest-private-550513272543
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
     depends_on: [db]

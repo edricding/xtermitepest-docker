@@ -17,6 +17,7 @@ services:
     image: xt-api:${VERSION:-dev}
     build: ./backend
     environment:
+      XT_PUBLIC_ORIGIN: ${XT_PUBLIC_ORIGIN:-http://localhost:8080}
       XT_ARCHIVE_DIR: /data/uploads
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
     depends_on:

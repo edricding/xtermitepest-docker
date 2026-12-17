@@ -32,7 +32,7 @@ function inspectionView(v){
  ${a?`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
  <article class="inspection-paper">
  <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">
- <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div>${documentQR()}</header>
+ <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div>${documentQR(v.inspectionQr,v.capturing)}</header>
  <div class="report-heading"><div><h1>${inspectionTitle()}</h1>
  <strong>${esc(r.code)}</strong>
  <time datetime="${esc(r.created)}">${stamp(r.created)}</time></div>
@@ -115,7 +115,8 @@ function signReport(visit){
    const body=new FormData();
    body.set('name',name);body.set('consent',approval.consent);
    body.set('signature',await (await fetch(approval.image)).blob(),'signature.png');
-   body.set('page',page,'report.jpg');
+   body.set('qrBox',JSON.stringify(page.qrBox));
+   body.set('page',page.blob,'report.jpg');
    await saveArchive('approve',visit,body);
   }catch(err){
    button.disabled=false;

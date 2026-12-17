@@ -4,6 +4,10 @@ import hashlib
 import io
 import os
 import uuid
+import secrets
+import json
+from urllib.parse import urlsplit
+import qrcode
 from functools import lru_cache
 from pathlib import Path
 
@@ -43,7 +47,39 @@ def prefix(service):
     day = service['day'].replace('-', '/')
     return f"services/{day}/{service['code']}"
 
-def image(file, kind):
+def make_qr():
+    origin=os.environ['XT_PUBLIC_ORIGIN'].rstrip('/')
+    parts=urlsplit(origin)
+    if not parts.hostname or parts.username or parts.path or parts.query or parts.fragment:
+        raise ValueError('Invalid public origin')
+    if parts.scheme!='https' and not (parts.scheme=='http' and parts.hostname in ('localhost','127.0.0.1')):
+        raise ValueError('Public PDF links require HTTPS')
+    token=secrets.token_urlsafe(24)
+    url=origin+'/api/pdf/'+token
+    code=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=1,border=4)
+    code.add_data(url)
+    code.make(fit=True)
+    tile=code.make_image(fill_color='black',back_color='white').get_image().convert('RGB')
+    return tile,hashlib.sha256(token.encode()).digest()
+
+def stamp(img,tile,box):
+    try:
+        x,y,size=json.loads(box)
+        if not all(type(n) is int for n in (x,y,size)): abort(400)
+    except (ValueError,TypeError):
+        abort(400)
+    if min(x,y)<0 or x+size>img.width or y+size>img.height or size<tile.width*2:
+        abort(400)
+    width=size//tile.width*tile.width
+    inset=(size-width)//2
+    img.paste(tile.resize((width,width),Image.Resampling.NEAREST),(x+inset,y+inset))
+
+def save_qr(key,tile):
+    data=io.BytesIO()
+    tile.resize((tile.width*8,tile.height*8),Image.Resampling.NEAREST).save(data,'PNG')
+    put(key+'.qr.png',data.getvalue(),'image/png')
+
+def image(file, kind, tile=None, box=None):
     if not file:
         abort(400)
     data = file.read(20*1024*1024+1)
@@ -55,6 +91,7 @@ def image(file, kind):
             abort(413)
         if kind=='page':
             if img.format!='JPEG' or img.mode!='RGB': abort(400)
+            stamp(img,tile,box)
             out=io.BytesIO()
             img.save(out, 'PDF', resolution=max(img.width/8.27,img.height/195), quality=95)
             return out.getvalue(), 'pdf', 'application/pdf'
@@ -75,11 +112,13 @@ def photos(service, phase, files):
         rows.append((uid,service['id'],phase,put(name,data,mime)))
     return rows
 
-def signed(service, form):
+def signed(service, form, box):
+    tile,token_hash=make_qr()
     png,_,_=image(form.get('signature'),'signature')
-    pdf,_,_=image(form.get('page'),'page')
+    pdf,_,_=image(form.get('page'),'page',tile,box)
     uid=uuid.uuid4().hex
     base=f"{prefix(service)}/initial-inspection/{batch_id()}"
     signature=put(base+'/signature.png',png,'image/png')
     report=put(base+'/'+service['code']+'-signed.pdf',pdf,'application/pdf')
-    return uid,signature,report,hashlib.sha256(pdf).digest()
+    save_qr(report,tile)
+    return uid,signature,report,hashlib.sha256(pdf).digest(),token_hash

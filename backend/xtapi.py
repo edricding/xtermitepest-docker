@@ -298,18 +298,19 @@ from flask import Response
 
 def with_media(cur, service):
     uid=service['id']
-    cur.execute("""SELECT i.snapshot,a.signer,a.consent,a.signed_at,d.id,m.version
+    cur.execute("""SELECT i.snapshot,a.signer,a.consent,a.signed_at,d.id,m.version,d.token_hash IS NOT NULL
         FROM service_media m JOIN inspections i ON i.id=m.inspection_id
         LEFT JOIN approvals a ON a.inspection_id=i.id LEFT JOIN documents d ON d.id=m.document_id
         WHERE m.service_id=%s""",(uid,))
     row=cur.fetchone()
     if not row: return service
-    snapshot,name,consent,at,doc,version=row
+    snapshot,name,consent,at,doc,version,has_qr=row
     r=json.loads(snapshot)
     url=f'/api/services/{uid}/files/'
     if doc:
         r['approval']=dict(name=name,consent=consent,at=at.isoformat()+'Z',image=url+'signature')
         service['pdfUrl']=url+doc
+        if has_qr: service['inspectionQr']=url+doc+'/qr'
     cur.execute("SELECT id,phase FROM photos WHERE service_id=%s AND phase IN ('before','after') ORDER BY object_key",(uid,))
     groups={'before':[],'after':[]}
     for photo,phase in cur.fetchall(): groups[phase].append(url+photo)
@@ -401,7 +402,7 @@ def save_archive(service_id,action):
         else: abort(404)
     # Do not hold MySQL locks or a connection during object uploads.
     if action=='approve':
-        doc,signature,pdf,checksum=archive.signed(service,request.files)
+        doc,signature,pdf,checksum,token_hash=archive.signed(service,request.files,data.get('qrBox'))
     else:
         phase='before' if action=='inspection' else 'after'
         photos=archive.photos(service,phase,request.files.getlist('photos'))
@@ -422,6 +423,7 @@ def save_archive(service_id,action):
                 VALUES(%s,%s,%s,%s,UTC_TIMESTAMP())""",(service['inspectionReport']['revision'],name,consent,signature))
             cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
                 VALUES(%s,%s,'inspection',1,%s,%s,'signed')""",(doc,uid,pdf,checksum))
+            cur.execute('UPDATE documents SET token_hash=%s WHERE id=%s',(token_hash,doc))
             cur.execute('UPDATE service_media SET document_id=%s,version=%s WHERE service_id=%s',(doc,version,uid))
         else:
             cur.execute('SELECT id FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
@@ -502,14 +504,47 @@ def create_invoice(service_id):
         except ValueError: abort(400)
         bill=billing.invoice_data(service,invoice)
         list(billing.deductions(cur,bill,service['inspectionReport']))
-    pdf,_,mime=archive.image(request.files.get('page'),'page')
+    tile,token_hash=archive.make_qr()
+    pdf,_,mime=archive.image(request.files.get('page'),'page',tile,data.get('qrBox'))
     doc=uuid.uuid4().hex
     key=f"{archive.prefix(service)}/invoices/{bill['invoiceNo']}/{doc}.pdf"
     archive.put(key,pdf,mime)
+    archive.save_qr(key,tile)
     with db() as conn,conn.cursor() as cur:
         conn.begin()
         actor,_=identity(cur)
         service=invoice_source(cur,uid,data)
         billing.issue(cur,bill,actor,service['inspectionReport'],doc,key,hashlib.sha256(pdf).digest())
+        cur.execute('UPDATE documents SET token_hash=%s WHERE id=%s',(token_hash,doc))
         conn.commit()
         return bill,201
+
+
+@app.get('/api/services/<uuid:service_id>/files/<file_id>/qr')
+def document_qr(service_id,file_id):
+    with db() as conn,conn.cursor() as cur:
+        identity(cur)
+        cur.execute("""SELECT object_key FROM documents WHERE service_id=%s AND id=%s
+          AND token_hash IS NOT NULL AND status IN ('signed','issued')""",(str(service_id),file_id))
+        row=cur.fetchone()
+        if not row: abort(404)
+    return Response(archive.get(row[0]+'.qr.png'),mimetype='image/png',
+                    headers={'Cache-Control':'private, no-store'})
+
+@app.get('/api/pdf/<token>')
+def shared_pdf(token):
+    if not re.fullmatch('[a-zA-Z0-9_-]{32}',token): abort(404)
+    with db() as conn,conn.cursor() as cur:
+        cur.execute("""SELECT object_key,checksum,kind,id FROM documents WHERE token_hash=%s AND
+            ((kind='inspection' AND status='signed') OR (kind='invoice' AND status='issued'))""",(digest(token),))
+        row=cur.fetchone()
+        if not row: abort(404)
+    key,checksum,kind,uid=row
+    pdf=archive.get(key)
+    if not secrets.compare_digest(hashlib.sha256(pdf).digest(),checksum): abort(503)
+    mode='attachment' if request.args.get('download')=='1' else 'inline'
+    return Response(pdf,mimetype='application/pdf',headers={
+        'Content-Disposition':f'{mode}; filename="{kind}-{uid}.pdf"',
+        'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
+        'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive',
+        'X-Frame-Options':'DENY'})

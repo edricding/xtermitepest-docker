@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-RUN pip install --no-cache-dir Flask==3.1.3 PyMySQL[rsa]==1.1.2 gunicorn==23.0.0 google-cloud-storage==3.4.1 Pillow==12.2.0
+RUN pip install --no-cache-dir Flask==3.1.3 PyMySQL[rsa]==1.1.2 gunicorn==23.0.0 google-cloud-storage==3.4.1 Pillow==12.2.0 qrcode==8.2
 COPY billing.py archive.py xtapi.py dev.py migrate.py ./
 COPY migrations migrations
 USER 10001

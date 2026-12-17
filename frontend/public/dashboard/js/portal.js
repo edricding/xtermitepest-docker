@@ -763,8 +763,11 @@ function invoicePage(v,back){
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
  return {action:tools,view:invoiceSheet(v)};
 }
-function documentQR(){
- return `<img class="document-qr" src="images/document-placeholder.svg" width="100" height="100" alt="${tr('QR code placeholder','二维码占位图')}">`;
+function documentQR(src,capturing){
+ if(capturing)return '<span class="document-qr" data-qr-box aria-hidden="true"></span>';
+ if(!src)return '';
+ const label=tr('Scan to view PDF','扫码查看 PDF');
+ return `<img class="document-qr" src="${esc(src)}" width="100" height="100" alt="${label}" title="${label}">`;
 }
 function invoiceSheet(v){
  const issuer=v.issuer||originalIssuer;
@@ -799,7 +802,7 @@ function invoiceSheet(v){
  ${line('Amount due',balance)}<p>No GST has been charged.</p></div></section>
  <footer><div class="bill-note"><div><b>Thank you for your business.</b>
  ${!transfer||cancelled||paid?'':`<div>Please use <b>${esc(v.invoiceNo)}</b> as your bank transfer reference.</div>`}
- </div>${documentQR()}</div>
+ </div>${documentQR(cancelled?null:v.invoiceQr,v.capturing)}</div>
  <div class="bill-end"><span>${companyName}</span><span>${companyPhone}</span><span>${companyEmail}</span></div></footer></article>`;
 }
 function invoiceSummary(){
@@ -1326,7 +1329,8 @@ function openForm(kind,id,customer,stage='booking'){
      const body=new FormData();
      body.set('revision',data.revision);
      body.set('invoice',JSON.stringify(v));
-     body.set('page',page,'invoice.jpg');
+     body.set('qrBox',JSON.stringify(page.qrBox));
+     body.set('page',page.blob,'invoice.jpg');
      await writeLedger('/api/services/'+id+'/invoice',body);
     }catch(err){error(err.message);return}
     finally{finish();submit.disabled=false}

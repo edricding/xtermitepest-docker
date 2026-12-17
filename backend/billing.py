@@ -163,6 +163,7 @@ def issue(cur,b,actor,report,document,key,checksum):
     if b['invoiceNo']!='INV-'+day+'-'+str(cur.fetchone()[0]).zfill(4): abort(409)
     lines=list(deductions(cur,b,report))
     b['invoicePdf']='/api/services/'+b['id']+'/files/'+document
+    b['invoiceQr']=b['invoicePdf']+'/qr'
     cur.execute("""INSERT INTO invoices(id,number,service_id,status,issued_at,due_at,total_cents,paid_cents,
         discount_cents,snapshot,paid_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,IF(%s,UTC_TIMESTAMP(),NULL))""",
         (b['invoiceId'],b['invoiceNo'],b['id'],b['paymentState'],b['issuedOn'],b['payBy'],b['cents'],
