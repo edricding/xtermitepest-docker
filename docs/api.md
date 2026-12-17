@@ -27,6 +27,6 @@ GET /api/customers 返回按姓名排序的客户数组。POST /api/customers �
 
 GET /api/services 返回订单列表。POST /api/services 提交 customer、staff、day、time、place、pest，可附 issue 和 parentVisitId。编号由员工号、阿德莱德预约日期和当日全员流水组成，改期保持不变。
 
-PUT /api/services/{uuid} 必须带 revision。action 为 booking 时提交完整预约，approve 登记签署状态并锁单，summary 保存 result、stage 和 plan。版本冲突、重复跟进、无效前单或已锁定返回 409。已有后续预约的验收记录锁定。
+PUT /api/services/{uuid} 必须带 revision。只接受 booking 和完整预约信息。签署和验收改用 [服务归档接口](service-archive.md)。版本冲突、重复跟进、无效前单或已锁定返回 409。已有后续预约的验收记录锁定。
 
 GET /api/availability 公开返回阿德莱德今天到下月底有订单的日期及 am、pm 布尔值。缺失日期空闲，12:00 起算下午。请求失败时显示待确认。

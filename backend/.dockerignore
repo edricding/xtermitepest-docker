@@ -5,3 +5,5 @@
 !migrations/
 !migrations/*.sql
 !dev.py
+
+!archive.py

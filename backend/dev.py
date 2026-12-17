@@ -60,11 +60,44 @@ if os.environ['XT_ENV']=='ci':
     check(staff.put(path,json=change),409)
     def review(row):
         url = '/api/services/'+row['id']
-        approved = staff.put(url,json=dict(action='approve',revision=row['revision']))
-        check(approved,200)
-        revision = approved.get_json()['revision']
-        check(staff.put(url,json={**booking,'revision':revision}),409)
-        check(staff.put(url,json=dict(action='summary',stage='followup',revision=revision,result='Monitor')),200)
+        import io,json,tempfile
+        from PIL import Image
+        def picture(fmt='PNG'):
+            file=io.BytesIO()
+            Image.new('RGB',(200,500),'white').save(file,fmt)
+            file.seek(0)
+            return file,'sample.'+fmt
+        check(staff.put(url,json=dict(action='approve',revision=row['revision'])),400)
+        with tempfile.TemporaryDirectory() as root:
+            os.environ['XT_ARCHIVE_DIR']=root
+            report=dict(diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
+                        items=[dict(description='Treatment',qty='2',unit='1.20')],payment='cash')
+            draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),photos=picture()))
+            check(draft,200)
+            assert draft.json['quote']=='2.40'
+            sign=dict(revision=draft.json['revision'],name='Test',consent='Test')
+            check(staff.post(url+'/archive/approve',data=sign),400)
+            from unittest.mock import patch
+            with patch('archive.put',side_effect=[None, OSError('test upload error')]):
+                with patch.dict(app.config, TESTING=True):
+                    try:
+                        staff.post(url+'/archive/approve',data=dict(**sign,signature=picture(),page=picture('JPEG')))
+                    except OSError:
+                        pass
+                    else:
+                        raise AssertionError('Expected upload failure')
+            approved=staff.post(url+'/archive/approve',data=dict(**sign,signature=picture(),page=picture('JPEG')))
+            check(approved,200)
+            check(staff.post(url+'/archive/approve',data=sign),409)
+            check(client.get(approved.json['pdfUrl']),401)
+            assert staff.get(approved.json['pdfUrl']).data.startswith(b'%PDF')
+            check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
+            check(staff.get(approved.json['photoUrls']['before'][0]),200)
+            revision=approved.json['revision']
+            check(staff.put(url,json={**booking,'revision':revision}),409)
+            summary=staff.post(url+'/archive/summary',data=dict(revision=revision,stage='followup',result='Monitor',photos=picture()))
+            check(summary,200)
+            check(staff.get(summary.json['photoUrls']['after'][0]),200)
     review(moved.get_json())
     follow = {**booking,'parentVisitId':visit['id']}
     check(staff.post('/api/services',json=follow),409)

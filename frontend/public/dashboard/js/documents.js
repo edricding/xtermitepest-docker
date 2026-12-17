@@ -42,8 +42,9 @@ function serviceDocuments(db,v){
  ${rows.length?'':`<p class="text-center text-muted mt-4">${tr('No documents have been issued for this service.','这次服务尚未出具文档。')}</p>`}</div></div>`;
 }
 
-// Load the PDF bundle only in the viewer tab. Customer data stays local.
-async function openServicePdf(v,type){
+// Signed reports open the immutable archive. Capture a long sheet once at signing.
+async function openServicePdf(v,type,capturing=false){
+ if(!capturing&&type==='inspection'&&v?.pdfUrl){location.replace(v.pdfUrl);return}
  const content=$('#content'),hash=location.hash;
  const end=portalBusy.begin($('.page-content'),tr('Preparing PDF','正在生成 PDF'),0);
  const sheet=document.createElement('div');
@@ -57,7 +58,7 @@ async function openServicePdf(v,type){
    const sign=sheet.querySelector('#sign-report');
    if(sign)sign.replaceWith(tr('Awaiting signature','待客户签署'));
    if(v.photoSet){
-    const photos=await photoData('get',v.photoSet);
+    const photos=await photoData(v.photoSet,'before');
     thumbnails(sheet.querySelector('.photo-list'),photos.before,photoLabels.before);
    }
   }else throw Error('Missing document');
@@ -71,7 +72,11 @@ async function openServicePdf(v,type){
   if(location.hash!==hash)return;
   sheet.style.width='100%';
   Object.assign(sheet.firstElementChild.style,{boxShadow:'none',border:'none',padding:'30px'});
-  content.replaceChildren(sheet);
+  if(capturing){
+   const holder=document.createElement('div');
+   Object.assign(holder.style,{position:'fixed',left:'-2000px',top:'0',width:'733px'});
+   holder.append(sheet);document.body.append(holder);
+  }else content.replaceChildren(sheet);
   await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode()));
   // Give viewBox-only logos and QR placeholders an explicit raster size.
   for(const img of sheet.querySelectorAll('img[src$=".svg"]')){
@@ -101,6 +106,7 @@ async function openServicePdf(v,type){
   const capture=worker.set({html2canvas:{scale,windowWidth:1200,logging:false}}).toCanvas();
   const canvas=await capture.get('canvas');
   if(!canvas.width||!canvas.height)throw Error('Empty document');
+  if(capturing)return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Empty capture')),'image/jpeg',.97));
   // Allow one pixel for rounding when html2pdf calculates the page boundary.
   const ratio=(canvas.height+1)/canvas.width;
   const width=Math.min(innerWidthMm,5000/ratio);
@@ -110,7 +116,8 @@ async function openServicePdf(v,type){
   pdf.setProperties({title});
   if(location.hash===hash)location.replace(URL.createObjectURL(pdf.output('blob')));
  }catch(error){
+  if(capturing)throw error;
   console.error(error);
   if(location.hash===hash)content.innerHTML=`<div class="alert alert-warning">${tr('Could not prepare this PDF. Check the original document and try again.','无法生成 PDF，请检查原始文档后重试。')}</div>${go('visits',labels.visits)}`;
- }finally{clearImages(sheet);end()}
+ }finally{clearImages(sheet);if(capturing)sheet.parentElement?.remove();end()}
 }

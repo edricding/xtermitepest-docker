@@ -106,17 +106,21 @@ function signReport(visit){
   if(!strokes.some(s=>s.some(([x,y])=>Math.hypot(x-s[0][0],y-s[0][1])>14)))return fail(tr('Please sign in the box.','请在签名区手写签名。'));
   const db=read(),current=db.visits.find(x=>x.id===visit.id)?.inspectionReport;
   if(current?.revision!==r.revision||current.approval)return fail(tr('This report has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
-  current.approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
-  try{localStorage.setItem(key,localData(db))}
-  catch{return fail(tr('Could not save the signature. Check browser storage.','签名未保存，请检查浏览器存储空间。'))}
+  const approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
   button.disabled=true;
-  try{await persistService('approve',visit,visit)}
-  catch(err){
-   delete current.approval;
-   localStorage.setItem(key,localData(db));
+  const finish=portalBusy.begin(form,tr('Archiving signed report','正在归档签署报告'),0);
+  try{
+   const page=await openServicePdf({...visit,inspectionReport:{...r,approval}},'inspection',true);
+   if(!page)throw Error(tr('Capture interrupted. Please retry.','报告生成中断，请重试。'));
+   const body=new FormData();
+   body.set('name',name);body.set('consent',approval.consent);
+   body.set('signature',await (await fetch(approval.image)).blob(),'signature.png');
+   body.set('page',page,'report.jpg');
+   await saveArchive('approve',visit,body);
+  }catch(err){
    button.disabled=false;
    return fail(err.message);
-  }
+  }finally{finish()}
   editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Report signed','报告已签署'))},{once:true});
   closeForm();
  };

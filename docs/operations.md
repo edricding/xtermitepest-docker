@@ -21,3 +21,5 @@ PR 运行 .github/workflows/release.yml 的 test。检查脚本、构建镜像�
 backend/schema.sql 只初始化空库。新变更在 backend/migrations 新增按序编号、单条、可重试的 SQL。已执行文件禁止修改。migrate.py 以数据库锁防并发，记录 SHA256。迁移失败时检查部分执行的 DDL，先修复再重试。应用回滚不回滚数据库，采用先扩展后清理的兼容变更。高风险操作前独立备份。
 
 server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL 到私有桶 backups/。恢复演练须在独立临时 MySQL 8.4 环境中解压导入，核对表数、迁移记录、关键关联和抽样行数。不要覆盖生产。证书每天检查两次。
+
+订单归档见 [服务归档说明](service-archive.md)，包含 0002 迁移、存储配置和部署验收。

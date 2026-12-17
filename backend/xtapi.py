@@ -223,7 +223,8 @@ def services():
     with db() as conn, conn.cursor() as cur:
         identity(cur)
         cur.execute(SERVICE_SELECT+' ORDER BY s.appointment DESC,s.code DESC')
-        return [service_row(row) for row in cur.fetchall()]
+        rows = cur.fetchall()
+        return [with_media(cur,service_row(row)) if row[9]!='booked' else service_row(row) for row in rows]
 
 @app.post('/api/services')
 @app.put('/api/services/<uuid:service_id>')
@@ -240,12 +241,12 @@ def save_service(service_id=None):
             cur.execute(SERVICE_SELECT+' WHERE s.id=%s FOR UPDATE',(uid,))
             row = cur.fetchone()
             if not row: abort(404)
-            current = service_row(row)
+            current = with_media(cur,service_row(row))
             if data.get('revision') != current['revision']: abort(409)
             cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
             child = cur.fetchone()
         if action == 'booking':
-            if current and current['stage'] != 'booked': abort(409)
+            if current and current['stage'] not in ('booked','unsigned'): abort(409)
             if any(not data.get(k) for k in ('customer','staff','day','time','place','pest')): abort(400)
             try:
                 at = datetime.strptime(data['day']+' '+data['time'],'%Y-%m-%d %H:%M')
@@ -269,6 +270,10 @@ def save_service(service_id=None):
                 if cur.fetchone(): abort(409)
             fields = (customer,staff,at,data['place'],data['pest'],data.get('issue',''))
             if current:
+                if current['stage']=='unsigned':
+                    cur.execute("DELETE FROM service_media WHERE service_id=%s",(uid,))
+                    cur.execute("UPDATE photos SET phase='old-before' WHERE service_id=%s AND phase='before'",(uid,))
+                    cur.execute("UPDATE services SET stage='booked' WHERE id=%s",(uid,))
                 cur.execute("""UPDATE services SET customer_id=%s,technician_id=%s,appointment=%s,
                                location=%s,pest=%s,notes=%s WHERE id=%s""",(*fields,uid))
             else:
@@ -281,23 +286,151 @@ def save_service(service_id=None):
                 cur.execute("""INSERT INTO services(customer_id,technician_id,appointment,location,pest,notes,
                                id,code,parent_id,stage) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'booked')""",
                             (*fields,uid,code,parent))
-        else:
-            if not current: abort(400)
-            if role!='admin' and actor!=current['staff']: abort(403)
-            if action=='approve':
-                if current['stage']!='booked': abort(409)
-                stage='inspected'
-            elif action=='summary':
-                stage=data.get('stage')
-                if current['stage']=='booked' or child: abort(409)
-                if stage not in ('closed','followup','revisit') or not data.get('result'): abort(400)
-                cur.execute("""INSERT INTO final_reviews(service_id,result,outcome,next_steps)
-                    VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE result=VALUES(result),
-                    outcome=VALUES(outcome),next_steps=VALUES(next_steps)""",
-                    (uid,data['result'],stage,data.get('plan','')))
-            else: abort(400)
-            cur.execute('UPDATE services SET stage=%s WHERE id=%s',(stage,uid))
+        else: abort(400)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
         saved = service_row(cur.fetchone())
         conn.commit()
         return saved,200 if current else 201
+
+import json
+import archive
+from flask import Response
+
+def with_media(cur, service):
+    uid=service['id']
+    cur.execute("""SELECT i.snapshot,a.signer,a.consent,a.signed_at,d.id,m.version
+        FROM service_media m JOIN inspections i ON i.id=m.inspection_id
+        LEFT JOIN approvals a ON a.inspection_id=i.id LEFT JOIN documents d ON d.id=m.document_id
+        WHERE m.service_id=%s""",(uid,))
+    row=cur.fetchone()
+    if not row: return service
+    snapshot,name,consent,at,doc,version=row
+    r=json.loads(snapshot)
+    url=f'/api/services/{uid}/files/'
+    if doc:
+        r['approval']=dict(name=name,consent=consent,at=at.isoformat()+'Z',image=url+'signature')
+        service['pdfUrl']=url+doc
+    cur.execute("SELECT id,phase FROM photos WHERE service_id=%s AND phase IN ('before','after') ORDER BY object_key",(uid,))
+    groups={'before':[],'after':[]}
+    for photo,phase in cur.fetchall(): groups[phase].append(url+photo)
+    service.update(inspectionReport=r,photoSet=uid,photoUrls=groups,quoteItems=r['items'],
+        diagnosis=r['diagnosis'],work=r['work'],payment=r['payment'],quote=r['quote'],
+        revision=hashlib.sha256((service['revision']+version).encode()).hexdigest())
+    return service
+
+@app.get('/api/services/<uuid:service_id>/files/<file_id>')
+def service_file(service_id,file_id):
+    uid=str(service_id)
+    with db() as conn,conn.cursor() as cur:
+        identity(cur)
+        if file_id=='signature':
+            cur.execute("""SELECT signature_object FROM approvals a JOIN service_media m
+                ON m.inspection_id=a.inspection_id WHERE m.service_id=%s""",(uid,))
+        else:
+            cur.execute("""SELECT object_key FROM photos WHERE service_id=%s AND id=%s AND phase IN ('before','after')
+                UNION ALL SELECT object_key FROM documents WHERE service_id=%s AND id=%s AND kind='inspection'""",
+                (uid,file_id,uid,file_id))
+        row=cur.fetchone()
+        if not row: abort(404)
+    key=row[0]
+    ext=key.rsplit('.',1)[1]
+    mime='application/pdf' if ext=='pdf' else 'image/'+ext
+    return Response(archive.get(key),mimetype=mime,headers={'Cache-Control':'private, no-store',
+        'X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="'+key.split('/')[-1]+'"'})
+
+def report_snapshot(cur,service,data):
+    try:
+        r=json.loads(data['report'])
+        if not isinstance(r,dict) or not isinstance(r['items'],list) or not r['items']: abort(400)
+        if r['payment'] not in ('transfer','cash','card','other'): abort(400)
+        fields=[r['diagnosis'],r['work'],*(r['company'][k] for k in ('name','phone','email'))]
+        if not all(isinstance(x,str) and x.strip() for x in fields): abort(400)
+        cents=0
+        for item in r['items']:
+            if not isinstance(item['description'],str) or not item['description'].strip(): abort(400)
+            if not re.fullmatch(r'[1-9][0-9]{0,5}',str(item['qty'])) or not re.fullmatch(r'[0-9]{1,8}(\.[0-9]{1,2})?',str(item['unit'])): abort(400)
+            cents+=int(item['qty'])*round(float(item['unit'])*100)
+    except (ValueError,KeyError,TypeError): abort(400)
+    cur.execute('SELECT c.name,u.name FROM customers c JOIN users u ON u.id=%s WHERE c.id=%s',
+                (service['staff'],service['customer']))
+    customer,tech=cur.fetchone()
+    report={k:service[k] for k in ('code','day','time','place','pest')}
+    report.update({k:r[k] for k in ('diagnosis','work','payment','items','company')})
+    report.update(customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
+                  revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
+    return report,cents
+
+def check_write(cur,uid,data):
+    actor,role=identity(cur)
+    cur.execute(SERVICE_SELECT+' WHERE s.id=%s FOR UPDATE',(uid,))
+    row=cur.fetchone()
+    if not row: abort(404)
+    service=with_media(cur,service_row(row))
+    if role!='admin' and actor!=service['staff']: abort(403)
+    if data.get('revision')!=service['revision']: abort(409)
+    return service
+
+@app.post('/api/services/<uuid:service_id>/archive/<action>')
+def save_archive(service_id,action):
+    uid=str(service_id)
+    request.max_content_length=64*1024*1024
+    with db() as conn,conn.cursor() as cur:
+        identity(cur)
+        data=request.form
+        service=check_write(cur,uid,data)
+        if action=='inspection':
+            if service['stage'] not in ('booked','unsigned'): abort(409)
+            report,cents=report_snapshot(cur,service,data)
+            stage='unsigned'
+        elif action=='approve':
+            if service['stage']!='unsigned' or not service.get('inspectionReport'): abort(409)
+            name=data.get('name','').strip()
+            consent=data.get('consent','').strip()
+            if not name or len(name)>160 or not consent: abort(400)
+            stage='inspected'
+        elif action=='summary':
+            stage=data.get('stage')
+            if not service.get('pdfUrl'): abort(409)
+            cur.execute('SELECT id FROM services WHERE parent_id=%s',(uid,))
+            if cur.fetchone(): abort(409)
+            if stage not in ('closed','followup','revisit') or not data.get('result','').strip(): abort(400)
+        else: abort(404)
+    # Do not hold MySQL locks or a connection during object uploads.
+    if action=='approve':
+        doc,signature,pdf,checksum=archive.signed(service,request.files)
+    else:
+        phase='before' if action=='inspection' else 'after'
+        photos=archive.photos(service,phase,request.files.getlist('photos'))
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        check_write(cur,uid,data)
+        version=uuid.uuid4().hex
+        if action=='inspection':
+            cur.execute('SELECT COALESCE(MAX(revision),0)+1 FROM inspections WHERE service_id=%s',(uid,))
+            number=cur.fetchone()[0]
+            cur.execute("""INSERT INTO inspections(id,service_id,revision,findings,proposal,quote_cents,payment_method,snapshot)
+                           VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",(report['revision'],uid,number,report['diagnosis'],
+                           report['work'],cents,report['payment'],json.dumps(report)))
+            cur.execute("""INSERT INTO service_media(service_id,inspection_id,version) VALUES(%s,%s,%s)
+                ON DUPLICATE KEY UPDATE inspection_id=VALUES(inspection_id),version=VALUES(version)""",(uid,report['revision'],version))
+        elif action=='approve':
+            cur.execute("""INSERT INTO approvals(inspection_id,signer,consent,signature_object,signed_at)
+                VALUES(%s,%s,%s,%s,UTC_TIMESTAMP())""",(service['inspectionReport']['revision'],name,consent,signature))
+            cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
+                VALUES(%s,%s,'inspection',1,%s,%s,'signed')""",(doc,uid,pdf,checksum))
+            cur.execute('UPDATE service_media SET document_id=%s,version=%s WHERE service_id=%s',(doc,version,uid))
+        else:
+            cur.execute('SELECT id FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
+            if cur.fetchone(): abort(409)
+            cur.execute("""INSERT INTO final_reviews(service_id,result,outcome,next_steps)
+                VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE result=VALUES(result),
+                outcome=VALUES(outcome),next_steps=VALUES(next_steps)""",(uid,data['result'],stage,data.get('plan','')))
+            cur.execute('UPDATE service_media SET version=%s WHERE service_id=%s',(version,uid))
+        if action!='approve':
+            cur.execute("UPDATE photos SET phase=CONCAT('old-',phase) WHERE service_id=%s AND phase=%s",(uid,phase))
+            cur.executemany('INSERT INTO photos(id,service_id,phase,object_key) VALUES(%s,%s,%s,%s)',photos)
+        cur.execute('UPDATE services SET stage=%s WHERE id=%s',(stage,uid))
+        cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
+        saved=with_media(cur,service_row(cur.fetchone()))
+        conn.commit()
+        return saved

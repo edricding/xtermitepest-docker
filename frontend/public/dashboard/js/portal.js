@@ -82,11 +82,24 @@ async function persistService(action,v,original){
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
  Object.assign(v,saved);
 }
+const mediaKeys=['inspectionReport','photoSet','photoUrls','pdfUrl','diagnosis','work','payment','quote','quoteItems'];
+async function saveArchive(action,service,body){
+ body.set('revision',service.revision);
+ const response=await fetch('/api/services/'+service.id+'/archive/'+action,{method:'POST',body});
+ if(response.status===401)location.replace('../login.html');
+ if(response.status===409)throw Error(tr('Service changed. Reload the page.','订单已变更，请刷新页面。'));
+ if(response.status===403)throw Error(tr('Only the assigned technician or administrator can save this report.','仅指派技术员或管理员可保存报告。'));
+ if(response.status===413)throw Error(tr('Reduce the file size and try again.','文件过大，请压缩后重试。'));
+ if(!response.ok)throw Error(tr('Could not archive the report. Check the files and retry.','归档失败，请检查文件后重试。'));
+ const saved=await response.json();
+ ++serviceRequest;
+ setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
+}
 function read(){
  const local=JSON.parse(localStorage.getItem(key));
  const visits=serviceList.map(row=>{
-  const extra=local.serviceExtras?.[row.id]||{};
-  if(extra.inspectionReport&&!extra.inspectionReport.approval&&extra.bookingRevision!==row.revision)return {...row};
+  const extra={...local.serviceExtras?.[row.id]};
+  for(const k of mediaKeys)delete extra[k];
   return {...extra,...row};
  });
  return {inventory:[],movements:[],...local,accounts:directory.accounts,customers:customerList,visits};
@@ -96,7 +109,7 @@ function localData(db){
  const serviceExtras={...old.serviceExtras};
  for(const v of db.visits){
   const extra={...v};
-  for(const k of [...bookingKeys,'id','code','stage','result','plan','revision'])delete extra[k];
+  for(const k of [...mediaKeys,...bookingKeys,'id','code','stage','result','plan','revision'])delete extra[k];
   if(!Object.keys(extra).length){delete serviceExtras[v.id];continue}
   extra.bookingRevision=v.revision;
   serviceExtras[v.id]=extra;
@@ -369,27 +382,20 @@ function upgradeRecords(){
  localStorage.setItem(key,localData(db));
 }
 
-// Files stay in IndexedDB. Only the photo set ID is stored with the service.
+// Private media URLs are scoped to the service and require an active session.
 const photoLabels={before:tr('Before treatment','处理前'),after:tr('After treatment','处理后')};
-let photoDatabase;
-function photoDB(){
- if(!photoDatabase)photoDatabase=new Promise((resolve,reject)=>{
-  const req=indexedDB.open('xt.servicePhotos',1);
-  req.onupgradeneeded=()=>req.result.createObjectStore('sets');
-  req.onsuccess=()=>resolve(req.result);
-  req.onerror=()=>reject(req.error);
- });
- return photoDatabase;
-}
-async function photoData(method,id,files){
- const db=await photoDB();
- return new Promise((resolve,reject)=>{
-  const tx=db.transaction('sets',method==='get'?'readonly':'readwrite');
-  const sets=tx.objectStore('sets');
-  const req=method==='put'?sets.put(files,id):sets[method](id);
-  tx.oncomplete=()=>resolve(req.result);
-  tx.onabort=()=>reject(tx.error);
- });
+async function photoData(id,only){
+ const urls=serviceList.find(v=>v.id===id)?.photoUrls;
+ if(!urls)throw Error('Missing photo set');
+ const files={before:[],after:[]};
+ for(const phase of only?[only]:['before','after']){
+  files[phase]=await Promise.all(urls[phase].map(async url=>{
+   const response=await fetch(url);
+   if(!response.ok)throw Error('Photo unavailable');
+   return response.blob();
+  }));
+ }
+ return files;
 }
 function photoFields(side){
  return Object.entries(photoLabels).filter(([key])=>key===side).map(([group,label])=>`<div class="col-12 photo-field">
@@ -444,7 +450,7 @@ async function showPhotos(){
   if(!set||!el.isConnected)continue;
   const end=portalBusy.begin(el.closest('.photos')||el,tr('Loading photos','正在加载照片'));
   try{
-   if(!cache.has(set))cache.set(set,await photoData('get',set));
+   if(!cache.has(set))cache.set(set,await photoData(set));
    const files=cache.get(set)[group];
    if(el.isConnected&&files.length)thumbnails(el,files,photoLabels[group]);
    await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
@@ -453,7 +459,7 @@ async function showPhotos(){
 }
 function editPhotos(form,set){
  const zones=[],submit=form.querySelector('.btn-secondary');
- let changed=false,files={before:[],after:[]},pending=0;
+ let files={before:[],after:[]},pending=0;
  let finishPhotos;
  function busy(n){
   pending+=n;
@@ -467,7 +473,7 @@ function editPhotos(form,set){
    const group=area.dataset.group;
    const list=area.nextElementSibling,warning=list.nextElementSibling;
    const refresh=()=>thumbnails(list,files[group],photoLabels[group],i=>{
-    files[group].splice(i,1);changed=true;refresh();
+    files[group].splice(i,1);refresh();
    });
    refresh();
    const dz=new Dropzone(area,{
@@ -479,7 +485,7 @@ function editPhotos(form,set){
      busy(1);warning.textContent='';
      createImageBitmap(file).then(bitmap=>{
       bitmap.close();
-      if(form.isConnected){files[group].push(file);changed=true;refresh()}
+      if(form.isConnected){files[group].push(file);refresh()}
       done();
      },()=>done(tr('Cannot read this photo.','无法读取这张图片。'))).finally(()=>busy(-1));
     }
@@ -491,7 +497,7 @@ function editPhotos(form,set){
  }
  if(set){
   busy(1);
-  photoData('get',set).then(data=>{
+  photoData(set).then(data=>{
    if(!data)throw Error();
    files=data;mount();busy(-1);
   }).catch(()=>{finishPhotos?.();form.querySelector('[role=alert]').classList.add('d-block');form.querySelector('[role=alert]').textContent=tr('Could not load saved photos.','无法读取已保存的照片。')});
@@ -499,10 +505,7 @@ function editPhotos(form,set){
  editor.addEventListener('hidden.bs.modal',()=>{zones.forEach(z=>z.destroy());clearImages(form)},{once:true});
  return async ()=>{
   if(!files[form.querySelector('.photo-drop').dataset.group].length)return null;
-  if(!changed)return set;
-  const next=crypto.randomUUID();
-  await photoData('put',next,files);
-  return next;
+  return files[form.querySelector('.photo-drop').dataset.group];
  };
 }
 
@@ -1023,7 +1026,7 @@ function itemEditor(db,items,lockStock=false){
 function openForm(kind,id,customer,stage='booking'){
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
- if(kind==='visits'&&id&&['booking','inspection'].includes(stage)&&data.stage!=='booked')
+ if(kind==='visits'&&id&&['booking','inspection'].includes(stage)&&!['booked','unsigned'].includes(data.stage))
   return notify(tr('This service is locked after approval.','签署后订单已锁定。'));
  const field=(k,title,type='text',required=true,initial='')=>{
   const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
@@ -1073,7 +1076,7 @@ function openForm(kind,id,customer,stage='booking'){
   const parents=Object.fromEntries(available.map(v=>[v.id,[v.code,owner(db,v),fmt(v.day),v.pest||v.issue].join(' · ')]));
   const orderFields=field('bookingType',tr('Order type','订单类型'),{new:tr('New order','新订单'),followup:tr('Follow-up','后续订单')})+
    field('parentVisitId',tr('Previous service','前序订单'),{'':available.length?tr('Choose a service','选择前序订单'):tr('No services need follow-up','暂无待跟进订单'),...parents});
-  body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
+  body=(data.stage==='unsigned'?'<div class="col-12 text-warning">'+tr('Saving this booking will invalidate the unsigned report.','保存预约后，未签署的初检报告将失效。')+'</div>':'')+(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
   field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
@@ -1258,12 +1261,12 @@ function openForm(kind,id,customer,stage='booking'){
   if(savePhotos){
    submit.disabled=true;
    const finishSave=portalBusy.begin(form,tr('Saving photos','正在保存照片'));
-   try{v.photoSet=await savePhotos()}
+   try{v.uploads=await savePhotos()}
    catch{submit.disabled=false;return error(tr('Unable to save photos. Check your browser storage.','无法保存图片，请检查浏览器存储空间。'))}
    finally{finishSave()}
    submit.disabled=false;
    if(!form.isConnected)return;
-   if(v.photoSet===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
+   if(v.uploads===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
   }
   if(kind==='customers'){
    submit.disabled=true;
@@ -1316,14 +1319,24 @@ function openForm(kind,id,customer,stage='booking'){
    if(stage==='invoice')for(const k of ['description','qty','unit'])delete merged[k];
    if(stage==='invoice'&&v.invoicePayment!=='transfer')for(const k of Object.keys(bankFields))delete merged[k];
    Object.assign(v,merged);
-   if(stage==='booking'||stage==='summary'){
+   if(stage!=='invoice'){
     submit.disabled=true;
-    try{await persistService(stage,v,id?data:null)}
-    catch(err){error(err.message);return}
-    finally{submit.disabled=false}
-    if(stage==='booking'&&!original?.inspectionReport){
-     closeForm();render();notify(tr('Booking saved','预约已保存'));return;
-    }
+    const finish=portalBusy.begin(form,tr('Saving service','正在保存订单'));
+    try{
+     if(stage==='booking')await persistService(stage,v,id?data:null);
+     else{
+      const body=new FormData();
+      for(const file of v.uploads)body.append('photos',file);
+      if(stage==='inspection')body.set('report',JSON.stringify(v.inspectionReport));
+      else for(const k of ['stage','result','plan'])body.set(k,v[k]||'');
+      await saveArchive(stage,data,body);
+     }
+    }catch(err){error(err.message);return}
+    finally{finish();submit.disabled=false}
+    closeForm();
+    if(stage==='inspection')location.hash=reportLink(v);
+    else render();
+    notify(tr('Saved','已保存'));return;
    }
   }
   if(id)latest[kind]=latest[kind].map(a=>a.id===id?v:a);
@@ -1331,7 +1344,6 @@ function openForm(kind,id,customer,stage='booking'){
   assignNumbers(latest);
   try{localStorage.setItem(key,localData(latest))}
   catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
-  if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
   closeForm();
   if(stage==='inspection')location.hash=reportLink(v);
   else if(stage==='invoice')location.hash=invoiceLink(v);
