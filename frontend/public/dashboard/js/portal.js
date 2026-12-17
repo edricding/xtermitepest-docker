@@ -19,27 +19,16 @@ function month(n){
 }
 const fmt=(day,options={day:'numeric',month:'short',year:'numeric'})=>new Date(day).toLocaleDateString(lang,{timeZone:'UTC',...options});
 const defaults={
- accounts:[{id:'admin',avatar:'boar',name:'Alex Li',email:'admin@example.com',role:'admin',active:'yes'},
- {id:'staff',name:'Sam Lee',email:'sam@example.com',role:'staff',active:'yes'}],
+ accounts:[],
  customers:[{id:'one',name:'Jamie Taylor',phone:'0400 000 001',email:'jamie@example.com',address:'Norwood, SA',notes:''},
  {id:'two',name:'Morgan Wu',phone:'0400 000 002',email:'morgan@example.com',address:'Glenelg, SA',notes:''}],
  visits:[{id:'a',customer:'one',day:plus(today(),-2),staff:'staff',issue:tr('Ants in the kitchen','厨房有蚂蚁'),work:tr('Checked entry points and placed bait.','检查入侵路径并放置诱饵。'),plan:tr('Check activity by phone','电话回访蚁情'),done:'no'},
  {id:'b',customer:'two',day:plus(today(),-6),staff:'admin',issue:tr('Annual termite inspection','年度白蚁检查'),work:tr('Inspected accessible timber and sent the report.','检查可见木结构并发送报告。'),plan:'',done:'yes'}]
 };
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(defaults));
-const read=()=>({inventory:[],movements:[],...JSON.parse(localStorage.getItem(key))});
-const existing=read();
-const originalAdmin=existing.accounts.find(a=>a.id==='admin'&&a.name==='Alex Chen'&&a.email==='admin@example.com');
-if(originalAdmin){
-  originalAdmin.name='Alex Li';
-  localStorage.setItem(key,JSON.stringify(existing));
-}
-const adminProfile=existing.accounts.find(a=>a.id==='admin');
-if(adminProfile&&!existing.boarAvatarInitialized){
-  if(!adminProfile.avatar||adminProfile.avatar==='default')adminProfile.avatar='boar';
-  existing.boarAvatarInitialized=true;
-  localStorage.setItem(key,JSON.stringify(existing));
-}
+let directory={accounts:[]};
+const read=()=>({inventory:[],movements:[],...JSON.parse(localStorage.getItem(key)),accounts:directory.accounts});
+const localData=db=>JSON.stringify({...db,accounts:[]});
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
@@ -97,16 +86,16 @@ function quickbar(db,user){
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${drop('alerts',tr('Follow-ups','待跟进'),icon('bell'),`<h6 class="dropdown-header">${tr('Follow-ups','待跟进')} · ${todo.length}</h6>`+todo.slice(0,4).map(v=>item('#visits/detail/'+v.id,esc(owner(db,v))+' · '+esc(v.code),'clock')).join('')+item('#visits/pending',tr('View all','查看全部'),'arrow-right'))}
- ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item(site,tr('Website','官网'),'external-link'))}
+ ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link'))}
  ${drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
    item('#settings/bank',settingsPages.bank,'building-bank'))}
- ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
+ ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
 function shell(db){
- const user=db.accounts.find(x=>x.active==='yes'&&x.role==='admin');
+ const user=myAccount();
  $('#bar').innerHTML=`<button class="btn btn-secondary btn-icon" id="toggle" aria-label="${tr('Menu','菜单')}">${icon('menu-deep')}</button>${quickbar(db,user)}`;
  $('#record').onclick=()=>openForm('visits');
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
@@ -318,7 +307,7 @@ function upgradeRecords(){
   }
   if(v.invoiceNo&&v.paymentState==='cancelled')archiveInvoice(db,v);
  }
- const next=JSON.stringify(db);
+ const next=localData(db);
  if(next!==localStorage.getItem(key))localStorage.setItem(key,next);
 }
 
@@ -690,7 +679,7 @@ function saveSettings(e){
   alert.textContent=tr('Enter the account name, six-digit BSB and a 5–12 digit account number.','请填写账户名、六位 BSB 和 5 至 12 位银行账号。');
   return;
  }else db.bank=values;
- try{localStorage.setItem(key,JSON.stringify(db))}
+ try{localStorage.setItem(key,localData(db))}
  catch{alert.textContent=tr('Unable to save the account.','无法保存收款账户。');return}
  render();notify(tr('Saved locally','已保存到本机'));
 }
@@ -856,6 +845,7 @@ function roleBadge(role){
 function table(db){
  const tasks=page==='tasks',billing=page==='invoices';
  let list=billing?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?recent(db).filter(v=>v.staff).reverse():page==='visits'?recent(db):db[page];
+ if(page==='accounts'&&!isAdmin())list=[myAccount()];
  if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
  if(filter==='pending') list=pending(db);
  else if(filter) list=list.filter(v=>(tasks?v.staff:v.customer)===filter);
@@ -867,10 +857,10 @@ function table(db){
  const staffNames=Object.fromEntries(db.accounts.filter(a=>a.role!=='customer'||db.visits.some(v=>v.staff===a.id)).map(a=>[a.id,a.name]));
  const rows=list.map(v=>{
  if(billing)return invoiceRow(db,v,cols.invoices);
- const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes')]:
+ const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),isAdmin()&&v.role==='staff'?boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes'):activeLabels[v.active]]:
  page==='customers'?[person(v),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
- return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
+ return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${billing||tasks||page==='visits'?`<div class="order-filters">
@@ -973,6 +963,7 @@ function itemEditor(db,items,lockStock=false){
    <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`;
 }
 function openForm(kind,id,customer,stage='booking'){
+ if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
  const field=(k,title,type='text',required=true,initial='')=>{
   const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
@@ -1014,8 +1005,6 @@ function openForm(kind,id,customer,stage='booking'){
   body=field('result',tr('Treatment results','结果报告'),'area')+
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
- }else if(kind==='accounts'){
-  body=avatarPicker(data.avatar,data.id==='admin')+field('name',nameLabel)+field('email',email,'email')+field('role',role,roles,true,'staff')+field('active',tr('Status','状态'),activeLabels);
  }else if(kind==='customers'){
   body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
@@ -1217,13 +1206,9 @@ function openForm(kind,id,customer,stage='booking'){
    if(v.photoSet===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
   }
   const latest=read();
-  if(kind==='accounts'){
-   if(latest.accounts.some(a=>a.id!==id&&a.email.toLowerCase()===v.email.toLowerCase()))return error(tr('This email is already in use.','该邮箱已使用。'));
-   if(!hasAdmin([...latest.accounts.filter(a=>a.id!==id),v]))return error(keepAdmin);
-  }
   v.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
   const original=latest[kind].find(row=>row.id===id);
-  if(kind==='accounts'&&original?.employeeNo)v.employeeNo=original.employeeNo;
+
   if(kind==='visits'){
    if(stage==='summary'&&!approved(original)||stage==='invoice'&&!canInvoice(original))
     return error(tr('Customer approval is required.','请先取得客户签名。'));
@@ -1262,7 +1247,7 @@ function openForm(kind,id,customer,stage='booking'){
   if(id)latest[kind]=latest[kind].map(a=>a.id===id?v:a);
   else latest[kind].unshift(v);
   assignNumbers(latest);
-  try{localStorage.setItem(key,JSON.stringify(latest))}
+  try{localStorage.setItem(key,localData(latest))}
   catch{return error(tr('Browser storage is full.','浏览器存储空间已满。'))}
   if(original?.photoSet&&original.photoSet!==v.photoSet)photoData('delete',original.photoSet).catch(console.error);
   closeForm();
@@ -1366,7 +1351,7 @@ function drawPortal(db){
  }
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
- let view='',action=add[page]?create(page):'';
+ let view='',action=add[page]&&(page!=='accounts'||isAdmin())?create(page):'';
  if(page==='home'){view=dashboard(db,state);action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
    const record=location.hash.split('/')[2];
@@ -1462,26 +1447,79 @@ $('#content').onclick=e=>{
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
  if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
 };
-jq('#content').on('change','input[data-account]',e=>{
- const input=e.currentTarget;
- const db=read(),account=db.accounts.find(a=>a.id===input.dataset.account);
- if(!account){render();return}
- const previous=account.active;
- account.active=input.checked?'yes':'no';
- if(!hasAdmin(db.accounts)){
-  input.checked=previous==='yes';
-  notify(keepAdmin);
-  return;
- }
- try{localStorage.setItem(key,JSON.stringify(db))}
- catch{
-  input.checked=previous==='yes';
-  notify(tr('Could not save the account status.','账号状态保存失败。'));
-  return;
- }
- render();
- notify(input.checked?tr('Account enabled','账号已启用'):tr('Account disabled','账号已停用'));
+const myAccount=()=>directory.accounts.find(a=>a.id===directory.me);
+const isAdmin=()=>myAccount()?.role==='admin';
+const changeLabel=tr('Change password','修改密码');
+const resetLabel=tr('Reset password','重置密码');
+const deleteLabel=tr('Delete account','删除账号');
+async function accountRequest(action,data){
+ const response=await fetch(action?'/api/accounts/'+action:'/api/directory',{
+  cache:'no-store',...(action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ });
+ if(response.status===401)location.replace('../login.html');
+ if(!response.ok)throw Error(({
+  403:action==='change'?tr('Incorrect current password.','当前密码不正确。'):tr('Permission denied.','没有操作权限。'),
+  409:tr('Email already in use.','该邮箱已使用。'),
+  400:tr('Check the email and required fields.','请检查邮箱和必填项。')
+ })[response.status]||tr('Could not complete the request.','操作失败，请重试。'));
+ if(!action)directory=await response.json();
+}
+function accountActions(a){
+ const button=(op,label,symbol)=>`<button type="button" class="${tableButton}" data-account-op="${op}" data-uid="${esc(a.id)}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
+ if(!isAdmin())return button('change',changeLabel,'key');
+ return button('edit',edit,'pencil')+button('reset',resetLabel,'key')+(a.role==='staff'?button('delete',deleteLabel,'trash'):'');
+}
+function accountDialog(op,id){
+ if(op!=='change'&&!isAdmin())return;
+ const a=directory.accounts.find(row=>row.id===id)||{};
+ const profile=['create','edit'].includes(op);
+ const password=['change','reset','create'].includes(op);
+ const title={create:add.accounts,edit:edit+' · '+labels.accounts,change:changeLabel,reset:resetLabel,delete:deleteLabel}[op];
+ const input=(k,label,type='text',v='')=>`<div class="col-12"><label class="form-label" for="acc-${k}">${label} *</label><input required id="acc-${k}" class="form-control" name="${k}" type="${type}" value="${esc(v)}" autocomplete="${k==='current'?'current-password':type==='password'?'new-password':'off'}" ${type==='password'&&k!=='current'?'minlength="12" maxlength="128"':''}></div>`;
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content">
+ <div class="modal-header bg-light"><h2 id="editor-title" class="modal-title">${title}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-body"><div class="row g-3">
+ ${profile?avatarPicker(a.avatar,a.id==='admin')+input('name',nameLabel,'text',a.name)+input('email',email,'email',a.email)+'<div>'+role+' · '+roles[a.role||'staff']+'</div>':'<div>'+esc(a.name)+' · '+esc(a.email)+'</div>'}
+ ${op==='delete'?'<div>'+tr('This employee will lose access. Service history will be kept.','删除后该员工将无法登录，历史服务记录会保留。')+'</div>':''}
+ ${op==='change'?input('current',tr('Current password','当前密码'),'password'):''}
+ ${password?input('password',tr('New password (12–128 characters)','新密码（12 至 128 个字符）'),'password')+input('confirm',tr('Confirm password','确认密码'),'password'):''}
+ ${password&&op!=='create'?'<div class="text-muted">'+tr('This account will be signed out on all devices.','该账号将在所有设备上退出登录。')+'</div>':''}
+ </div><div role="alert" class="text-danger mt-2"></div></div>
+ <div class="modal-footer gap-2"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button><button type="submit" class="btn ${op==='delete'?'btn-danger':'btn-secondary'}">${op==='delete'?deleteLabel:save}</button></div></form></div>`;
+ const form=editor.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(submit.disabled)return;
+  const data=Object.fromEntries(new FormData(form));
+  if(password&&data.password!==data.confirm){error.textContent=tr('Passwords do not match.','两次密码不一致。');return}
+  delete data.confirm;
+  if(id)data.id=id;
+  submit.disabled=true;
+  try{
+   await accountRequest(op,data);
+   if(password&&id===directory.me){location.replace(zh?'../login-zh.html':'../login.html');return}
+   if(form.isConnected)closeForm();
+   await accountRequest();
+   render();notify(tr('Changes saved.','已保存。'));
+  }catch(err){if(form.isConnected)error.textContent=err.message;else notify(err.message)}
+  finally{submit.disabled=false}
+ };
+ modal=new bootstrap.Modal(editor);
+ modal.show();
+}
+document.addEventListener('click',event=>{
+ const b=event.target.closest('[data-account-op]');
+ if(b)accountDialog(b.dataset.accountOp,b.dataset.uid||directory.me);
 });
+jq('#content').on('change','input[data-account]',async e=>{
+ const input=e.currentTarget;
+ input.disabled=true;
+ try{
+  await accountRequest('status',{id:input.dataset.account,active:input.checked?'yes':'no'});
+  await accountRequest();render();
+ }catch(err){input.checked=!input.checked;input.disabled=false;notify(err.message)}
+});
+
 jq('#content').on('change','input[data-module]',e=>{
  const input=e.currentTarget;
  try{store.setModule(input.dataset.module,input.checked)}
@@ -1503,10 +1541,19 @@ function route(event){
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
-upgradeRecords();
-window.onhashchange=route;
-window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
-route();
+accountRequest().then(()=>{
+ upgradeRecords();
+ window.onhashchange=route;
+ window.addEventListener('storage',()=>{if(!editor.classList.contains('show')&&!$('#bank-form')&&!$('#company-form'))render()});
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+ route();
+}).catch(err=>{$('#content').textContent=err.message;console.error(err)});
+function refreshDirectory(){
+ if(document.hidden)return;
+ accountRequest().then(()=>{if(page==='accounts'&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+}
+document.addEventListener('visibilitychange',refreshDirectory);
+setInterval(refreshDirectory,60000);
 function attachPickers(dialog,form){
  const instances=[];
  function position(fp){
@@ -1568,3 +1615,11 @@ function attachPickers(dialog,form){
  };
 }
 let releasePickers;
+
+document.addEventListener('click', async event => {
+  const link = event.target.closest('a[href^="../login"]');
+  if (!link) return;
+  event.preventDefault();
+  const response = await fetch('/api/logout',{method:'POST', headers:{'Content-Type':'application/json'},body:'{}'});
+  if (response.status === 204) location.replace(link.href);
+});

@@ -1,0 +1,63 @@
+name: Test and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: xt-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ github.sha }}
+      XT_DATA: ${{ runner.temp }}/xt
+      COMPOSE_FILE: compose.dev.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          for name in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD DEV_PASSWORD; do
+            echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+          find frontend/public/dashboard/js frontend/public/assets/js -name '*.js' -not -path '*/vendor/*' -print0 | xargs -0 -n1 node --check
+          node --check frontend/public/dashboard/js/portal.js
+          node --check frontend/public/assets/js/login.js
+          bash -n server/deploy.sh
+      - run: |
+          docker compose up --build --wait
+          docker compose exec -T api python migrate.py
+          docker compose exec -T api python migrate.py
+          docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python dev.py
+          curl -fsS http://localhost:8080/login.html >/dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/dashboard/)" = 302
+          docker save xt-api:$VERSION xt-web:$VERSION | gzip -1 > images.tar.gz
+      - if: failure()
+        run: docker compose logs --tail=50
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: images.tar.gz
+          retention-days: 1
+          compression-level: 0
+  release:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+          gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$GITHUB_SHA" --notes "Tested Linux images"

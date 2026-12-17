@@ -8,3 +8,15 @@ __pycache__/
 *.log
 .idea/
 .vscode/
+
+server/.env
+server/.last
+seed.sql
+xtdeploy.tgz
+
+server/.current
+server/.previous
+server/.paused
+server/.*-lock
+*.tgz
+*.tar.gz

@@ -1,0 +1,2 @@
+- Connect operational records and permissions to MySQL. Replace demo data and browser storage.
+- Archive signed reports, invoices and photos privately. Add QR access, expiry notifications and restore tests.

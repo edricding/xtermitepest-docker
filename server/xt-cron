@@ -1,0 +1,3 @@
+PATH=/usr/local/bin:/usr/bin:/bin
+17 2 * * * root bash /opt/xt/server/backup.sh
+31 0,12 * * * root docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /srv/acme:/srv/acme certbot/certbot renew -q && cd /opt/xt/server && docker-compose exec -T web nginx -s reload

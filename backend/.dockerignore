@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!xtapi.py
+!migrate.py
+!migrations/
+!migrations/*.sql
+!dev.py
