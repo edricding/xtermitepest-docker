@@ -71,6 +71,10 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 
 金额、周期非重叠规则、工时 Decimal 半入、单日奖金、冲销和重录、凭证内容校验、迁移、两财务只读视图及回滚见[管理员工资](payroll.md)。
 
+## 财务概览和报表前端
+
+`/api/finance/summary` 与 `/api/finance/details` 只读、仅管理员，计算和参数契约见[财务概览和利润分析](financial-reports.md)。前端页面 `#finance-overview`、`#finance-reports` 的 URL 状态、Boron/ApexCharts 组件、字段映射、下钻、错误处理和验证见[财务概览与财务报表前端](finance-frontend.md)。
+
 ## 2026-12-18 工资管理复核
 
 工资请求的 employeeId 必须匹配目录中的原始 ID（区分大小写）。确认支付的 multipart 表单不得重复提交同名字段，歧义请求返回 400 且不记账。GET /api/payroll 的 employees 包含已从账号目录移除的历史领取人，仅用于历史筛选。
