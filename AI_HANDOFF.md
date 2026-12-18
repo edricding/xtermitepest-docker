@@ -50,6 +50,7 @@ git ls-remote origin refs/heads/feature/customers
 
 - Docker Desktop 使用 Linux 容器。在仓库根目录运行 pwsh -File dev.ps1 up，修改源码后重新构建。浏览器访问 http://localhost:8080/login.html 。测试身份及配置位置见运维文档。不要输出 dev.env 或上传到其他 AI。E:/_temp_for_codex/xtermitepest 是持久开发数据，不能清空。
 - 按改动运行 node --check frontend/public/dashboard/js/portal.js 等检查。浏览器实测中英文、空数据、错误提示、刷新后持久化。使用管理员和两名员工验证本人、他人、未登录场景。区分真实接口与模拟响应。
+- V1.0 前端冒烟在 `frontend/tests/v1-smoke.cjs`，凭据、隔离地址和 Playwright 模块路径只由环境变量提供，不含密码或真实数据依赖；六尺寸矩阵、员工 403 和手机侧栏可重复执行。范围、夹具缺失归档的显式例外和未验证项见 [V1.0 前端验收](docs/v1.0-frontend-acceptance.md)。
 - 完整测试以 release.yml 的 test 作业为准。只在全新隔离 MySQL 和临时文件目录运行 CI 模式的 backend/dev.py，它会写入测试数据。不能指向日常开发库或生产库。PR 会触发测试，普通开发分支推送不等于 CI 已通过。不要为跑测试擅自发布。工资追加 `payroll_test.py`（CI 环境、管理员会话加真实 API/数据库）并用临时 `XT_ARCHIVE_DIR`，绝不接生产归档或日常数据库。
 - 新迁移查最大编号后递增。每个 SQL 文件仅一条可重试语句，不能改已执行文件。空库和升级库都要验证，迁移跑两次，检查旧数据无重复、失败事务无残留。应用回滚不会撤销表结构。
 

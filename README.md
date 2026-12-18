@@ -38,4 +38,4 @@ Application records use MySQL, including accounts, customers, bookings, inspecti
 
 All application records use MySQL. Photos, signed reports, invoice PDFs and private payment or expense vouchers use a private archive: local development can use a directory, while production uses private object storage. Do not put customer files or environment configuration in the repository.
 
-[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md)
+[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 frontend acceptance](docs/v1.0-frontend-acceptance.md)

@@ -38,4 +38,4 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 
 全部业务记录使用 MySQL。照片、已签署报告、发票 PDF、私有收付款与支出凭证使用私有归档：本地开发可使用目录，生产使用私有对象存储。不要把客户文件或环境配置提交到仓库。
 
-[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md)
+[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 前端验收](docs/v1.0-frontend-acceptance.md)
