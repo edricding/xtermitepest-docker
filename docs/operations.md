@@ -49,3 +49,7 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 ## 账号邮件与首次改密
 
 账号默认密码已改为服务端随机临时密码，通过 SMTP 发到账号邮箱；用户首次登录必须先设置新密码，服务端会拒绝待改密会话的其他受保护 API。使用此功能前须在宿主机未提交的 `.env` 配置真实 `XT_SMTP_HOST`、`XT_SMTP_FROM` 等变量，并同步更新后的 `server/images.yml` 到生产配置位置；仓库内的 compose 文件已传入这些可选变量，未配置时默认密码模式会明确报错而不会回退到固定密码。变量、权限、迁移 `0010`、回滚限制和隔离测试见[账号管理](accounts.md)。本次自动部署只更新镜像，不安装宿主机 SMTP 配置；未授权前不要部署或发送真实邮件。
+
+## 日常经营支出
+
+支出模块的迁移是 `0011_expense_management.sql`（旧 `expenses` 表加法列/索引/外键）和 `0012_expense_finance_view.sql`（只读 `expense_finance_read` 视图）；先备份并应用迁移，再切换 API/前端镜像。新 API 镜像 pin `pypdf==7.4.1` 并复制 `expenses.py`、`expenses_test.py`，不新增服务、环境变量、端口或公开 Nginx 路由。凭证写现有私有归档的 `expenses/YYYY/MM/{支出ID}/` 前缀，生产仍使用 GCS 私有桶，不能设置 `XT_ARCHIVE_DIR`；本地开发用 uploads 目录。上线和回滚要保留对象并核对当前 `expenses.attachment_key` 引用，不能把它挂到公开 web 根或整批删除；对象删除/孤立对象清理未自动实现。详见[日常经营支出](expenses.md)，CI 在账号测试后运行 `expenses_test.py`，再保留通知回归。

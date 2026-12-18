@@ -13,3 +13,5 @@
 !notifications_test.py
 !mailer.py
 !accounts_test.py
+!expenses.py
+!expenses_test.py

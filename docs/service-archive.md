@@ -15,6 +15,14 @@ services/2026/12/17/XT00120261217001/
 
 每批单独保存。照片保留原文件及元数据，路径不含客户资料或原文件名。旧批次与重试残留可能同时存在，以 MySQL 指针为准。不要对 services 套用备份清理策略。
 
+管理员日常支出凭证复用同一私有归档服务，但不放入 `services/`，也不生成扫码令牌：
+
+```text
+expenses/2026/11/123/<32位随机十六进制>.png
+```
+
+年月取自发生日期，`123` 是支出自增 ID，扩展名为检测出的真实类型。只通过管理员会话的 `/api/expenses/{id}/attachment` 读取，不开放公开路由；对象键不写进响应。归档/替换失败、旧对象未引用等边界见[日常经营支出](expenses.md)。
+
 ## 接口与数据库
 
 前端见 dashboard/js 的 portal.js、inspection.js、documents.js，后端见 xtapi.py 和 archive.py。POST /api/services/{uuid}/archive/{action} 使用 multipart/form-data，必填 revision。仅管理员和指派技术员可写。单次请求最多 64 MiB，每批 1 至 20 张照片，每张最多 20 MiB、5000 万像素。

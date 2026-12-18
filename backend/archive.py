@@ -31,13 +31,16 @@ def put(key, data, mime):
             if_generation_match=0, timeout=30, checksum='auto')
     return key
 
-def get(key):
-    if not key.startswith('services/') or '..' in key:
+def get_private(key, prefix):
+    if not key.startswith(prefix) or '..' in key or '\\' in key:
         abort(404)
     root = os.getenv('XT_ARCHIVE_DIR')
     if root:
         return (Path(root) / key).read_bytes()
     return bucket().blob(key).download_as_bytes(timeout=30)
+
+def get(key):
+    return get_private(key,'services/')
 
 def batch_id():
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')

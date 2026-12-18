@@ -14,6 +14,10 @@
 
 迁移 `0010_user_password_reset.sql` 给 `users` 增加 `must_change_password BOOLEAN NOT NULL DEFAULT FALSE`；只有服务端随机生成并邮件发送临时密码的新建或重置账号设为真，完成本人改密或自定义重置后清除。`password_hash` 仍只存 scrypt 哈希；临时密码、SMTP 凭据、邮件正文不写入任何表，也不记录日志。权限、邮件失败回滚、部署和回滚注意见[账号管理](accounts.md)。
 
+## 日常经营支出
+
+复用既有 `expenses` 表做加法迁移 `0011_expense_management.sql`，不改旧字段、不重复记账本。新列保留 `created_by、updated_by、created_at、updated_at、version、voided_at、voided_by、void_reason、request_key、request_hash` 及私有凭证元数据 `attachment_key、attachment_name、attachment_mime、attachment_size、attachment_sha256`；`amount_cents` 是正整数澳分，`incurred` 必填 DATE，`paid` 为空表示未支付。旧行保留，版本默认 1，审计操作人/时间/附件保持空，不伪造历史。迁移 `0012_expense_finance_view.sql` 的只读 `expense_finance_read` 视图排除作废记录并派生 `payment_status`，供后续财务统计读取，不等于利润计算。字段、角色、日期口径、附件路径、只读契约和回滚见[日常经营支出](expenses.md)。
+
 ## 发票逾期
 
 按阿德莱德日期超过 payBy 且状态为 open 时显示逾期。管理员手工处理，禁止自动作废、回补或退款。详见[发票与库存](invoice-inventory.md)和[站内通知](notifications.md)。
@@ -136,7 +140,7 @@ approval 为空表示待签，签署时记录 name、at（UTC）、consent（签
 
 ## 后续财务统计规划（尚未实现）
 
-库存统计只核算商品毛利。后续财务模块单列商品及服务收入、实收款、已售商品成本和经营费用。费用记录预留类别（员工工资、差旅、燃油、广告宣传等）、发生日期、支付日期、金额、关联员工和订单、凭证与备注。按相同期间汇总收入和费用计算利润。发票中的商品收入不再叠加库存销售额，已计入销售成本的采购支出也不重复扣除。
+日常经营支出已由[日常经营支出](expenses.md)实现，提供有效支出金额、发生日期、可空支付日期及类别的 `expense_finance_read` 只读视图；库存统计仍只核算商品毛利。工资、退款、GST、折旧、利润表及跨模块汇总页面尚未实现。后续财务模块若汇总商品及服务收入、实收款、已售商品成本和经营费用，必须按相同期间排除作废支出，不把发票商品收入再叠加库存销售额，不把已计入销售成本的采购支出重复扣除，也不把采购入库、工资或退款自动补记为支出。
 
 ## 服务文档归档与扫码查看（后端待实现）
 

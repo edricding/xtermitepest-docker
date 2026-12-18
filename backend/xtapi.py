@@ -3,6 +3,7 @@ import pymysql
 from flask import Flask,request,abort,make_response
 from werkzeug.security import check_password_hash
 import mailer
+import expenses
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
 class PasswordChangeRequired(Exception): pass
@@ -15,6 +16,9 @@ def mail_not_configured(_):
 @app.errorhandler(mailer.MailDeliveryError)
 def mail_delivery_failed(_):
  return {'error':'mail_delivery_failed'},502,{'Cache-Control':'private, no-store'}
+@app.errorhandler(expenses.ReceiptStorageError)
+def expense_receipt_storage_failed(_):
+ return {'error':'receipt_upload_failed'},503,{'Cache-Control':'private, no-store'}
 def db():
  return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
 def digest(s):return hashlib.sha256(s.encode()).digest()
@@ -757,3 +761,78 @@ def notification_read(notification_id):
         notifications.mark_read(cur,uid,role,notification_id)
         conn.commit()
         return '',204
+
+@app.route('/api/expenses',methods=['GET','POST'])
+def expenses_collection():
+    if request.method=='GET':
+        with db() as conn,conn.cursor() as cur:
+            conn.begin()
+            _,role=identity(cur)
+            if role!='admin': abort(403)
+            result=expenses.list_expenses(cur,request.args)
+            conn.commit()
+            return result,200,{'Cache-Control':'private, no-store'}
+    request.max_content_length=expenses.MAX_REQUEST_BYTES
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+    receipt=expenses.read_receipt(request.files.get('receipt'))
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result,created=expenses.create_expense(cur,conn,actor,request.form,receipt)
+        conn.commit()
+    return result,201 if created else 200,{'Cache-Control':'private, no-store'}
+
+@app.route('/api/expenses/<int:expense_id>',methods=['GET','PUT'])
+def expense_item(expense_id):
+    if request.method=='GET':
+        with db() as conn,conn.cursor() as cur:
+            _,role=identity(cur)
+            if role!='admin': abort(403)
+            result=expenses.get_expense(cur,expense_id)
+            return result,200,{'Cache-Control':'private, no-store'}
+    request.max_content_length=expenses.MAX_REQUEST_BYTES
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+    receipt=expenses.read_receipt(request.files.get('receipt'))
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result=expenses.update_expense(cur,actor,expense_id,request.form,receipt)
+        conn.commit()
+    return result,200,{'Cache-Control':'private, no-store'}
+
+@app.post('/api/expenses/<int:expense_id>/void')
+def expense_void(expense_id):
+    data=payload()
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        expenses.void_expense(cur,actor,expense_id,data)
+        conn.commit()
+    return '',204,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/expenses/<int:expense_id>/attachment')
+def expense_attachment(expense_id):
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        meta=expenses.attachment(cur,expense_id)
+    try:
+        data=archive.get_private(meta['key'],'expenses/')
+    except Exception:
+        abort(503)
+    if not secrets.compare_digest(hashlib.sha256(data).digest(),bytes(meta['checksum'])):
+        abort(503)
+    mode='attachment' if request.args.get('download')=='1' else 'inline'
+    safe=re.sub(r'[^A-Za-z0-9._ -]','_',meta['name'] or '').strip()[:160] or 'receipt'
+    return Response(data,mimetype=meta['mime'],headers={
+        'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
+        'Content-Disposition':f'{mode}; filename="{safe}"',
+        'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+        'X-Robots-Tag':'noindex, nofollow, noarchive'})

@@ -151,10 +151,10 @@ function read(){
 }
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
- invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置')
+ invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
-const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单')};
+const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单'),expenses:tr('New expense','新增支出')};
 const edit=tr('Edit','编辑'), save=tr('Save','保存'),cancel=tr('Cancel','取消');
 const periods={am:tr('Morning','上午'),pm:tr('Afternoon','下午')};
 const states={true:tr('Available','可预约'),false:tr('Unavailable','不可预约'),null:tr('Unconfirmed','待确认')};
@@ -220,7 +220,7 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
- <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?inventoryMenu()+settingsMenu():''}
+ <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+settingsMenu():''}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -985,7 +985,7 @@ document.addEventListener('click',event=>{
 });
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['customer','staff','parentVisitId','stockChoice'].includes(el.name)||el.id==='filter';
+   const searchable=['customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','expense-filter-employee'].includes(el.id);
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
@@ -1458,7 +1458,7 @@ function render(){
 }
 function validDashboardRoute(name,parts){
  const rest=parts.slice(1);
- if(['home','notifications','accounts'].includes(name))return rest.length===0;
+ if(['home','notifications','accounts','expenses'].includes(name))return rest.length===0;
  if(name==='customers')return rest.length<=1;
  if(name==='tasks')return rest.length===0||(rest.length===1&&rest[0]==='pending')||
   (rest.length===2&&rest[0]==='detail'&&Boolean(rest[1]));
@@ -1499,6 +1499,7 @@ function portalErrorPage(status){
 function drawPortal(db){
  rangePicker?.destroy();
  rangePicker=null;
+ expenseTeardownPage();
  document.querySelector('.photo-viewer')?.close();
  clearImages($('#content'));
  window.xtNotifications?.leavePage();
@@ -1533,6 +1534,7 @@ function drawPortal(db){
   window.xtNotifications.openPage();
   return;
  }
+ if(page==='expenses'){expensesPage();return}
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&(page!=='accounts'||isAdmin())?create(page):'';
@@ -1827,7 +1829,7 @@ function route(event){
  const parts=location.hash.slice(1).split('/'),name=parts[0]||'home',id=parts[1];
  let target='home';
  if(!Object.hasOwn(labels,name))target='notFound';
- else if(!isAdmin()&&['inventory','settings'].includes(name))target='forbidden';
+ else if(!isAdmin()&&['inventory','settings','expenses'].includes(name))target='forbidden';
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;
  if(target==='notFound'||target==='forbidden'){
@@ -1842,6 +1844,7 @@ function route(event){
  const leavingPending=event?.oldURL&&new URL(event.oldURL).hash==='#visits/pending'&&!id;
  const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
  if(!returning){dates=[];stageFilter=null;query=''}
+ if(target==='expenses'&&page!=='expenses')resetExpenseFilters();
  page=target;
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id))&&iso(new Date(id))===id)selected=id;
  if(editor.classList.contains('show'))closeForm();
@@ -1864,7 +1867,7 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
 function refreshDirectory(){
  window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
- Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);

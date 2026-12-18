@@ -39,6 +39,7 @@ git ls-remote origin refs/heads/feature/customers
 | 签名和文件 | 同目录 inspection.js、documents.js 对应 backend/archive.py 和 xtapi.py 的 save_archive。 |
 | 金额和库存 | dashboard/js/billing.js、inventory.js 对应 backend/billing.py 和 /api/ledger。后端核价、锁行、复核版本，不能信任前端金额。 |
 | 官网和设置 | backend/site_config.py、frontend/public/assets/js 下 site.js、schedule.js、calendar.js。详见[设置](docs/settings.md)。 |
+| 日常支出 | backend/expenses.py、xtapi.py 的 `/api/expenses` 路由、dashboard/js/expenses.js；独立迁移 0011/0012、私有凭证和只读财务视图见 [日常经营支出](docs/expenses.md)。仅管理员，不把库存/工资/退款自动记为支出。 |
 | 表结构和发布 | backend/schema.sql、backend/migrations、backend/migrate.py、compose.dev.yml、.github/workflows/release.yml。见[数据库](docs/database.md)和[运维](docs/operations.md)。 |
 
 员工可查建客户和新建订单。员工只看本人负责的服务、发票及附件，可开实收为零的待付款发票。确认收款、作废、改派、管理库存、查看采购成本、管理系统设置仅管理员可操作。本人改密可用。对所有接口按当前会话做权限检查，包括用已知 ID 直接打开详情和文件。导航隐藏只管显示。公开接口只返回允许公开的字段。

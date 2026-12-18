@@ -54,3 +54,7 @@ GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。�
 - `POST /api/notifications/read-all` 使用 JSON 对象，只将自己的可见未读通知标为已读，不影响其他账号或业务状态。
 
 `POST /api/products` 额外接受可选的 `lowStockThreshold`（`0` 至 `4294967295` 的整数字符串或空字符串；空表示关闭），只允许消耗品。编辑商品时省略该字段保持原值；库存返回给字段为 `lowStockThreshold`。商品达到预警条件或解除后，库存不足通知自动生成或解除。
+
+## 日常支出
+
+所有 `/api/expenses` 接口只允许管理员；普通员工 403，未登录 401。`GET /api/expenses` 接收 `q、from、to、category、status、employee、page`，固定每页 10 条，按 `incurred DESC, id DESC` 返回，并返回按完整匹配结果排除作废的 `totals.totalCents、paidCents、unpaidCents`；日期区间按发生日期 `incurred` 包含两端。`GET /api/expenses/{id}` 查看，`POST /api/expenses` 以 multipart 新建（`requestId` 幂等键），`PUT /api/expenses/{id}` 以 `version` 乐观锁修改并可选替换/移除凭证，`POST /api/expenses/{id}/void` 传 `version、reason` 永久作废。`GET /api/expenses/{id}/attachment` 仅管理员会话可预览，`?download=1` 下载，没有公开令牌。金额转整数澳分、字段、筛选/汇总、凭证校验、迁移和只读财务数据契约详见[日常经营支出](expenses.md)。
