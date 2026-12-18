@@ -762,6 +762,12 @@ def notification_read(notification_id):
         conn.commit()
         return '',204
 
+def expense_upload():
+    files = [(key, upload) for key, upload in request.files.items(multi=True) if upload.filename]
+    if len(files) > 1 or (files and files[0][0] != 'receipt'):
+        abort(400)
+    return expenses.read_receipt(files[0][1]) if files else None
+
 @app.route('/api/expenses',methods=['GET','POST'])
 def expenses_collection():
     if request.method=='GET':
@@ -776,7 +782,7 @@ def expenses_collection():
     with db() as conn,conn.cursor() as cur:
         _,role=identity(cur)
         if role!='admin': abort(403)
-    receipt=expenses.read_receipt(request.files.get('receipt'))
+    receipt=expense_upload()
     with db() as conn,conn.cursor() as cur:
         conn.begin()
         actor,role=identity(cur)
@@ -797,7 +803,7 @@ def expense_item(expense_id):
     with db() as conn,conn.cursor() as cur:
         _,role=identity(cur)
         if role!='admin': abort(403)
-    receipt=expenses.read_receipt(request.files.get('receipt'))
+    receipt=expense_upload()
     with db() as conn,conn.cursor() as cur:
         conn.begin()
         actor,role=identity(cur)

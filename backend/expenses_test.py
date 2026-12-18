@@ -160,10 +160,16 @@ def main():
             # Amount/date/category/link validation, including decimal boundary and forbidden zero/negative/3dp.
             marker_invalid = base_marker + '-invalid'
             baseline = count_rows()
+            duplicate = payload(marker_invalid)
+            duplicate.update(requestId=str(uuid.uuid4()), receipt=[
+                (io.BytesIO(image_bytes()), 'one.png'), (io.BytesIO(image_bytes()), 'two.png')])
+            ok(admin.post('/api/expenses', data=duplicate), 400)
+            ok(create(admin, payload(marker_invalid),
+                      {'name': 'incomplete.jpg', 'data': image_bytes('JPEG')[:-12]}), 400)
             bad_amounts = ['0', '0.00', '-0.01', '-1', '1.234', '100000000.00', '99999999.999', 'abc', '', '1e2', '.50', '1.']
             for value in bad_amounts:
                 ok(create(admin, payload(marker_invalid, amount=value)), 400)
-            for value in ['', '2026-02-30', '2026-13-01', '18/12/2026', '2026-2-3', '0000-01-01']:
+            for value in ['', '2026-02-30', '2026-13-01', '18/12/2026', '2026-2-3', '0000-01-01', '0999-12-31']:
                 ok(create(admin, payload(marker_invalid, incurred=value)), 400)
             for value in ['2026-02-30', 'tomorrow', '9999-99-99']:
                 ok(create(admin, payload(marker_invalid, paid=value)), 400)

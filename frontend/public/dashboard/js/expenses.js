@@ -89,7 +89,7 @@ function expenseTable(data){
    <td data-label="${headers[0]}">${item.incurred?esc(fmt(item.incurred)):'—'}</td>
    <td data-label="${headers[1]}">${esc(expenseCategoryLabel(item.category))}</td>
    <td data-label="${headers[2]}"><strong>${money(item.amountCents)}</strong></td>
-   <td data-label="${headers[3]}"><span class="badge bg-${tone}-subtle text-${tone}">${expenseStatusLabel(item.status)}</span>${voidNote}</td>
+   <td data-label="${headers[3]}"><span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tone}" aria-hidden="true"></i> ${esc(expenseStatusLabel(item.status))}</span>${voidNote}</td>
    <td data-label="${headers[4]}">${item.paid?esc(fmt(item.paid)):'—'}</td>
    <td data-label="${headers[5]}">${association}</td>
    <td data-label="${headers[6]}">${attachment}</td>
@@ -121,6 +121,7 @@ function paintExpenseResults(){
  box.innerHTML=expenseResultsMarkup();
 }
 async function loadExpenses(){
+ if(!document.getElementById("expense-filter-search"))return;
  const serial=++expenseSerial;
  expenseLoading=true;expenseError='';expenseData=null;paintExpenseResults();
  const params=new URLSearchParams();
@@ -215,7 +216,7 @@ function expenseAmountCents(text){
  return cents>0&&cents<=9999999999?cents:null;
 }
 function expenseIsoDate(text){
- if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(text))return false;
+ if(!/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(text))return false;
  const parsed=new Date(text+'T00:00:00Z');
  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===text;
 }
@@ -333,7 +334,7 @@ function openExpenseDialog(mode,record){
    const result=await submitExpenseRequest(editing?'/api/expenses/'+current.id:'/api/expenses',{method:editing?'PUT':'POST',body},error,
     async()=>{await loadExpenses()});
    if(!result)return;
-   closeForm();
+   if(form.isConnected)closeForm();
    await loadExpenses();
    notify(editing?tr('Expense updated.','支出已修改。'):tr('Expense added.','支出已新增。'));
   }finally{if(form.isConnected)submit.disabled=false}
@@ -363,7 +364,8 @@ function openExpenseVoid(record){
    const result=await submitExpenseRequest('/api/expenses/'+record.id+'/void',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:String(record.version),reason})},error,
     async()=>{await loadExpenses()});
    if(result===null)return;
-   closeForm();await loadExpenses();notify(tr('Expense voided.','支出已作废。'));
+   if(form.isConnected)closeForm();
+   await loadExpenses();notify(tr('Expense voided.','支出已作废。'));
   }finally{if(form.isConnected)submit.disabled=false}
  };
 }

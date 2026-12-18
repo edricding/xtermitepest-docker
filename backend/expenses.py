@@ -63,7 +63,7 @@ def _date(value, required=False):
         parsed = date.fromisoformat(value)
     except ValueError:
         abort(400)
-    if parsed.isoformat() != value:
+    if parsed.year < 1000 or parsed.isoformat() != value:
         abort(400)
     return parsed
 
@@ -157,6 +157,8 @@ def _walk_pdf(value, seen, depth=0):
             return
         seen.add(key)
         value = value.get_object()
+    if isinstance(value, NameObject) and str(value) in FORBIDDEN_PDF_NAMES:
+        raise _UnsafePdf()
     if isinstance(value, DictionaryObject):
         for key, child in value.items():
             name = str(key)
@@ -224,7 +226,10 @@ def read_receipt(upload):
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 abort(413)
             image.verify()
-        except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
+            # verify() alone does not decode JPEG pixels.
+            with Image.open(io.BytesIO(data), formats=[image_format]) as decoded:
+                decoded.load()
+        except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
             abort(400)
         types = {
             'JPEG': ('image/jpeg', 'jpg', {'jpg', 'jpeg'}),
