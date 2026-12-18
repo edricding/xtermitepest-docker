@@ -4,7 +4,9 @@
 
 V1.1.0 基础版 60ce53c 已通过 [CI](https://github.com/edricding/xtermitepest-docker/actions/runs/50281692065) 并核对生产版本。Gmail 认证通过，官方模板测试邮件已获 SMTP 接受，未核对收件箱。未重置真实账号。服务器保留受限的 pre-mail 环境备份。
 
-后续版本支持管理员自助切换 SMTP，沿用 settings.site，无需迁移。保存时验证登录，发件别名需另发测试邮件确认。权限、加密、恢复和回滚见 [账号与邮件](accounts.md)。域名邮箱暂缓。
+dc9e535 已通过 [完整测试和发布](https://github.com/edricding/xtermitepest-docker/actions/runs/50300236609)，生产 version.txt 一致。匿名读取设置和发送测试邮件均返回 401，官网只返回 company 和 modules。隔离 MySQL 账号测试通过。未更改生产邮箱凭据。
+
+该版本支持管理员自助切换 SMTP，沿用 settings.site，无需迁移。保存时验证登录，发件别名需另发测试邮件确认。权限、加密、恢复和回滚见 [账号与邮件](accounts.md)。域名邮箱暂缓。
 
 ## V1.0.0 生产发布（2026-12-18 UTC）
 
