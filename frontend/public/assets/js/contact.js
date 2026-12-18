@@ -13,13 +13,49 @@
  ];
  box.innerHTML=`<button type="button" aria-label="${t('Close','关闭')}" class="dismiss">×</button>
  <span class="section-label">${t('CONTACT US','联系我们')}</span>
+ <div class="enquiry-scroll" tabindex="0"><div class="enquiry-content">
  <h2 class="section-title" id="enquiry-title">${document.getElementById('contact-heading').textContent}</h2>
  <form novalidate>${fields.map(([key,label,type,max,auto],i)=>`<label>${label} ${i<2?'<b>*</b>':'<small>'+t('optional','选填')+'</small>'}
  ${i===4?'<textarea rows="3"':'<input type="'+type+'"'} name="${key}" maxlength="${max}" autocomplete="${auto}" aria-describedby="err-${key}" ${i<2?'required':''}>${i===4?'</textarea>':''}
  <em id="err-${key}" aria-live="polite"></em></label>`).join('')}
  <div class="challenge"></div>
  <button disabled class="send">${t('Send message','发送留言')}</button></form>
- <p role="status"></p>`;
+ <p role="status"></p></div></div>
+ <div class="enquiry-rail" hidden aria-hidden="true"><div class="enquiry-thumb"></div></div>`;
+ const viewport=box.querySelector('.enquiry-scroll');
+ const rail=box.querySelector('.enquiry-rail');
+ const thumb=rail.firstElementChild;
+ let grab=0;
+ function syncScroll(){
+  const range=viewport.scrollHeight-viewport.clientHeight;
+  rail.hidden=range<=0;
+  if(rail.hidden)return;
+  const track=rail.clientHeight;
+  const size=Math.min(track,Math.max(32,track*viewport.clientHeight/viewport.scrollHeight));
+  thumb.style.height=size+'px';
+  thumb.style.transform='translateY('+((track-size)*viewport.scrollTop/range)+'px)';
+ }
+ function drag(event){
+  if(!rail.hasPointerCapture(event.pointerId))return;
+  const travel=rail.clientHeight-thumb.offsetHeight;
+  if(travel>0)viewport.scrollTop=(event.clientY-rail.getBoundingClientRect().top-grab)
+    *(viewport.scrollHeight-viewport.clientHeight)/travel;
+ }
+ rail.onpointerdown=event=>{
+  if(!event.isPrimary||event.button!==0)return;
+  grab=event.target===thumb?event.clientY-thumb.getBoundingClientRect().top:thumb.offsetHeight/2;
+  rail.setPointerCapture(event.pointerId);
+  drag(event);
+ };
+ rail.onpointermove=drag;
+ rail.onwheel=event=>{
+  event.preventDefault();
+  viewport.scrollTop+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
+ };
+ viewport.addEventListener('scroll',syncScroll,{passive:true});
+ const observer=new ResizeObserver(syncScroll);
+ observer.observe(viewport);
+ observer.observe(viewport.firstElementChild);
  const shade=document.createElement('div');
  shade.id='enquiry-shade';
  shade.hidden=true;
@@ -90,7 +126,8 @@
   shade.hidden=false;
   page.forEach(el=>el.inert=true);
   box.show();
-  box.scrollTop=0;
+  viewport.scrollTop=0;
+  syncScroll();
   if(widget!==undefined&&!busy&&!token){grecaptcha.reset(widget);note.textContent=hint}
   if(form.hidden){form.hidden=false;note.textContent=hint}
   load();
