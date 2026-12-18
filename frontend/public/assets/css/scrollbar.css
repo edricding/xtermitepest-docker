@@ -1,0 +1,20 @@
+.xt-scroll{scrollbar-width:none}
+.xt-scroll::-webkit-scrollbar{display:none}
+.xt-rail{
+  position:absolute;right:0;top:16px;bottom:16px;width:18px;
+  touch-action:none;cursor:pointer;user-select:none;
+}
+.xt-rail[hidden],body:has(dialog[open])>.xt-rail{display:none}
+body>.xt-rail{position:fixed;z-index:9999;top:10px;bottom:10px}
+.xt-rail::before,.xt-rail>div{
+  position:absolute;inset:0 7px;border-radius:8px;background:#2b3748;content:"";
+}
+.xt-rail>div{bottom:auto;background:#f2a33c;cursor:grab}
+.xt-rail:is(:hover,:active)>div{inset-inline:6px;background:#ffb756}
+.xt-rail:active>div{cursor:grabbing}
+dialog.password-dialog:has(.xt-password-pane){overflow:hidden}
+.xt-password-pane{max-height:inherit;overflow:auto;overscroll-behavior:contain}
+@media(forced-colors:active){
+  .xt-rail>div{background:Highlight}
+  .xt-rail::before{background:CanvasText}
+}

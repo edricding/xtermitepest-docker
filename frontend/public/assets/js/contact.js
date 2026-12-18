@@ -21,41 +21,15 @@
  <div class="challenge"></div>
  <button disabled class="send">${t('Send message','发送留言')}</button></form>
  <p role="status"></p></div></div>
- <div class="enquiry-rail" hidden aria-hidden="true"><div class="enquiry-thumb"></div></div>`;
+ `;
  const viewport=box.querySelector('.enquiry-scroll');
- const rail=box.querySelector('.enquiry-rail');
- const thumb=rail.firstElementChild;
- let grab=0;
- function syncScroll(){
-  const range=viewport.scrollHeight-viewport.clientHeight;
-  rail.hidden=range<=0;
-  if(rail.hidden)return;
-  const track=rail.clientHeight;
-  const size=Math.min(track,Math.max(32,track*viewport.clientHeight/viewport.scrollHeight));
-  thumb.style.height=size+'px';
-  thumb.style.transform='translateY('+((track-size)*viewport.scrollTop/range)+'px)';
- }
- function drag(event){
-  if(!rail.hasPointerCapture(event.pointerId))return;
-  const travel=rail.clientHeight-thumb.offsetHeight;
-  if(travel>0)viewport.scrollTop=(event.clientY-rail.getBoundingClientRect().top-grab)
-    *(viewport.scrollHeight-viewport.clientHeight)/travel;
- }
- rail.onpointerdown=event=>{
-  if(!event.isPrimary||event.button!==0)return;
-  grab=event.target===thumb?event.clientY-thumb.getBoundingClientRect().top:thumb.offsetHeight/2;
-  rail.setPointerCapture(event.pointerId);
-  drag(event);
- };
- rail.onpointermove=drag;
- rail.onwheel=event=>{
-  event.preventDefault();
-  viewport.scrollTop+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
- };
- viewport.addEventListener('scroll',syncScroll,{passive:true});
- const observer=new ResizeObserver(syncScroll);
- observer.observe(viewport);
- observer.observe(viewport.firstElementChild);
+ const area=box.querySelector('textarea');
+ const wrap=document.createElement('span');
+ wrap.className='xt-message-pane';
+ area.before(wrap);
+ wrap.append(area);
+ const syncScroll=window.attachSiteScroll?.(viewport,box,viewport.firstElementChild)||(()=>{});
+ const syncMessage=window.attachSiteScroll?.(area,wrap)||(()=>{});
  const shade=document.createElement('div');
  shade.id='enquiry-shade';
  shade.hidden=true;
@@ -120,14 +94,15 @@
   const message=form.elements.message;
   message.value=drafts.get(activeDate)??text;
   message.rows=activeDate?5:3;
-  message.nextElementSibling.textContent=activeDate?t('Tell us what you’ve seen, where you saw it and when it started.','可以补充一下发现了什么虫、出现在哪里，以及从什么时候开始。'):'';
-  message.nextElementSibling.className='enquiry-help';
+  wrap.nextElementSibling.textContent=activeDate?t('Tell us what you’ve seen, where you saw it and when it started.','可以补充一下发现了什么虫、出现在哪里，以及从什么时候开始。'):'';
+  wrap.nextElementSibling.className='enquiry-help';
   // Google mounts its challenge under body, outside a modal dialog's top layer.
   shade.hidden=false;
   page.forEach(el=>el.inert=true);
   box.show();
   viewport.scrollTop=0;
   syncScroll();
+  syncMessage();
   if(widget!==undefined&&!busy&&!token){grecaptcha.reset(widget);note.textContent=hint}
   if(form.hidden){form.hidden=false;note.textContent=hint}
   load();

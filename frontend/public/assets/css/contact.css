@@ -23,22 +23,10 @@ html[lang="zh-Hans"] #enquiry .section-title{letter-spacing:0;line-height:1.24}
 
 #enquiry[open]{display:flex;flex-direction:column;height:fit-content}
 #enquiry .enquiry-scroll{
-  overflow:auto;overscroll-behavior:contain;scrollbar-width:none;
+  overflow:auto;overscroll-behavior:contain;
   padding:0 var(--pad) var(--pad);scroll-padding-block:12px;
 }
-#enquiry .enquiry-scroll::-webkit-scrollbar{display:none}
-#enquiry .enquiry-rail{
-  position:absolute;right:0;top:62px;bottom:22px;width:18px;
-  touch-action:none;cursor:pointer;user-select:none;
-}
-#enquiry .enquiry-rail::before,#enquiry .enquiry-thumb{
-  position:absolute;inset:0 7px;border-radius:8px;background:#2b3748;content:"";
-}
-#enquiry .enquiry-thumb{bottom:auto;background:#f2a33c;cursor:grab}
-#enquiry .enquiry-rail:is(:hover,:active) .enquiry-thumb{inset-inline:6px;background:#ffb756}
-#enquiry .enquiry-rail:active .enquiry-thumb{cursor:grabbing}
-#enquiry textarea{scrollbar-width:thin;scrollbar-color:#f2a33c #1b2432}
-@media(forced-colors:active){
-  #enquiry .enquiry-thumb{background:Highlight}
-  #enquiry .enquiry-rail::before{background:CanvasText}
-}
+#enquiry>.xt-rail{top:62px;bottom:22px}
+.xt-message-pane{display:block;position:relative;margin-top:6px}
+#enquiry .xt-message-pane textarea{margin:0;padding-right:20px;resize:vertical}
+.xt-message-pane>.xt-rail{top:7px;bottom:14px}
