@@ -997,9 +997,11 @@ function enhanceSelects(container){
    });
    const trigger=el.nextElementSibling.querySelector('[role=combobox]');
    trigger.setAttribute('aria-label',label);
+   const inlineSearch=el.nextElementSibling.querySelector('.select2-search__field');
+   if(inlineSearch)inlineSearch.setAttribute('aria-label',tr('Search options','搜索选项')+' · '+label);
    if(searchable)jq(el).on('select2:open.portal',()=>{
      const field=document.querySelector('.select2-container--open .select2-search__field');
-     if(field){field.placeholder=tr('Search','搜索');field.focus()}
+     if(field){field.placeholder=tr('Search','搜索');field.setAttribute('aria-label',tr('Search options','搜索选项')+' · '+label);field.focus()}
    });
  }
 }
@@ -1573,7 +1575,7 @@ function drawPortal(db){
      action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
    }else view=table(db);
  }
- const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
+ const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):page==='inventory'&&location.hash.split('/')[1]==='item'?tr('Inventory item','库存商品'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
  showPhotos();

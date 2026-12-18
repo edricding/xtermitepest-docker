@@ -12,7 +12,7 @@
 
 X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual site explains pest treatments, shows morning and afternoon availability and lets visitors request a quote. The dashboard tracks customers, service visits and follow-ups.
 
-Authentication, accounts and customer profiles use MySQL. Use sample data for other modules. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root. Open [local login](http://localhost:8080/login.html).
+Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
 ## Dashboard workflow
 
@@ -25,16 +25,17 @@ Authentication, accounts and customer profiles use MySQL. Use sample data for ot
 
 - Each service can have one active invoice. New numbers such as `INV-20261215-0001` use the Adelaide issue date and a daily sequence. Issued items are locked. Use **Change status** to confirm payment or void an invoice. Reissuing creates a new number and preserves the voided invoice.
 - Issuing deducts consumables immediately, including on pending invoices. Confirming payment does not deduct stock again. Voiding restores stock but does not refund payments. Inventory statistics show purchases, weighted average unit cost, stock movements and product gross profit.
-- **Documents** opens inspection reports and invoices as single-page PDFs. Long documents use a taller page. The browser generates PDFs on demand. QR codes are placeholders. Server archives, automatic 24-hour expiry and administrator alerts are planned. The current app flags unpaid invoices after their due date without voiding them.
+- **Documents** opens the archived signed inspection report and issued invoice PDFs. Long documents use a taller page. The browser captures a PDF at signing or issuing, and the private archive stores the original. Invoice and report QR links resolve through server-issued tokens; voiding an invoice revokes its scan access. Unpaid invoices are flagged after their due date and are never voided automatically.
 
 ### Dashboard and settings
 
 - Recent services, follow-ups and invoices have independent pagination with 10 rows per page. The dashboard initially shows pending and overdue invoices. The full invoice, service and task lists start with all statuses selected.
 - **Availability** uses Adelaide time. Visits before noon occupy the morning and later visits occupy the afternoon. Staff can browse from the earliest service month through 12 months ahead. The website shows only this month and next.
 - **Settings** controls homepage sections, company details, payment terms and bank details. The default payment term is seven days. Accounts let you manage staff profiles and active status.
+- **Finance** is available to administrators: daily operating expenses, payroll, customer receipts and refunds, and the read-only Financial overview and Financial reports pages. Payroll, expenses, customer collections and stock movements remain separate ledgers with their own source records.
 
 ## Data and files
 
-Service records, settings, inventory and invoices still use browser storage. Photos use IndexedDB.
+All application records use MySQL. Photos, signed reports, invoice PDFs and private payment or expense vouchers use a private archive: local development can use a directory, while production uses private object storage. Do not put customer files or environment configuration in the repository.
 
 [architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md)
