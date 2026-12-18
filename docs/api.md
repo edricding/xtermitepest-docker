@@ -58,3 +58,7 @@ GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。�
 ## 日常支出
 
 所有 `/api/expenses` 接口只允许管理员；普通员工 403，未登录 401。`GET /api/expenses` 接收 `q、from、to、category、status、employee、page`，固定每页 10 条，按 `incurred DESC, id DESC` 返回，并返回按完整匹配结果排除作废的 `totals.totalCents、paidCents、unpaidCents`；日期区间按发生日期 `incurred` 包含两端。`GET /api/expenses/{id}` 查看，`POST /api/expenses` 以 multipart 新建（`requestId` 幂等键），`PUT /api/expenses/{id}` 以 `version` 乐观锁修改并可选替换/移除凭证，`POST /api/expenses/{id}/void` 传 `version、reason` 永久作废。`GET /api/expenses/{id}/attachment` 仅管理员会话可预览，`?download=1` 下载，没有公开令牌。金额转整数澳分、字段、筛选/汇总、凭证校验、迁移和只读财务数据契约详见[日常经营支出](expenses.md)。
+
+## 第三阶段收付款
+
+GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 page、number（精确）、q、from、to、kind、method，返回 items、page、pages、limit、total、receipts、refunds，汇总以分计，覆盖筛选全集。POST 同路径使用字符串 JSON 字段 number、kind（receipt/refund）、amount（澳元）、method（cash/transfer）、date、reference、memo、requestId（UUID）、expected、expectedPaid、expectedRefunded（后两项为分）。首次 201，完全重试 200，冲突 409。见 [收付规则](payments.md)。

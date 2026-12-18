@@ -430,7 +430,7 @@ def main():
                 if row['invoiceNo'] == invoice_one['invoiceNo'])['paymentState'] == 'open'
 
     ok(manager.post('/api/invoices/status', json=dict(
-        number=invoice_one['invoiceNo'], state='paid', expected='open', restock='yes')), 204)
+        number=invoice_one['invoiceNo'], state='paid', expected='open', expectedPaid='500', restock='yes')), 204)
     for client in (manager, second_admin):
         row = for_subject(client, 'invoice.overdue', 'invoiceId', invoice_one_id)[0]
         assert row['resolvedAt'] is not None and row['readAt'] is not None and row['state'] == 'resolved'

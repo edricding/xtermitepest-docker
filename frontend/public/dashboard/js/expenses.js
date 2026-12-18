@@ -24,13 +24,15 @@ function resetExpenseFilters(){
  expenseFilters=expenseEmptyFilters();expensePage=1;expenseData=null;expenseError='';expenseLoading=false;
 }
 function financeMenu(){
- const open=page==='expenses';
+ const current=page==='expenses',open=current||page==='payments';
  return `<li class="side-nav-item ${open?'active':''}">
   <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarFinance" role="button" aria-controls="sidebarFinance" aria-expanded="${open}">
    <span class="menu-icon">${icon('report-money')}</span><span class="menu-text">${tr('Finance','财务管理')}</span><span class="menu-arrow"></span>
   </a>
-  <div class="collapse${open?' show':''}" id="sidebarFinance"><ul class="sub-menu"><li class="side-nav-item ${open?'active':''}">
-   <a class="side-nav-link ${open?'active':''}" href="#expenses" ${open?'aria-current="page"':''}><span class="menu-text">${labels.expenses}</span></a>
+  <div class="collapse${open?' show':''}" id="sidebarFinance"><ul class="sub-menu"><li class="side-nav-item ${page==='payments'?'active':''}">
+   <a class="side-nav-link ${page==='payments'?'active':''}" href="#payments" ${page==='payments'?'aria-current="page"':''}><span class="menu-text">${labels.payments}</span></a>
+  </li><li class="side-nav-item ${current?'active':''}">
+   <a class="side-nav-link ${current?'active':''}" href="#expenses" ${current?'aria-current="page"':''}><span class="menu-text">${labels.expenses}</span></a>
   </li></ul></div>
  </li>`;
 }
@@ -51,16 +53,16 @@ function expenseServiceChoices(selected=''){
    return `<option value="${esc(service.id)}"${selected===service.id?' selected':''}>${esc(service.code)} · ${esc(customer?.name||'')}${service.day?' · '+esc(fmt(service.day)):''}</option>`;
   }).join('');
 }
-function expensePagination(data){
+function expensePagination(data,finance=false){
  if(!data.total)return '';
  const control=(number,content,label)=>`<li class="page-item${number===data.page?' active':''}">
-  <button type="button" class="page-link" data-expense-page="${number}" aria-label="${esc(label)}" ${number===data.page?'aria-current="page"':''} ${number<1||number>data.pages?'disabled':''}>${content}</button></li>`;
+  <button type="button" class="page-link" data-${finance?"payment":"expense"}-page="${number}" aria-label="${esc(label)}" ${number===data.page?'aria-current="page"':''} ${number<1||number>data.pages?'disabled':''}>${content}</button></li>`;
  const first=Math.max(1,Math.min(data.page-2,data.pages-4));
  const numbers=Array.from({length:Math.min(5,data.pages)},(_,index)=>control(first+index,first+index,tr('Page '+String(first+index),'第 '+String(first+index)+' 页'))).join('');
  const start=(data.page-1)*data.limit+1,end=Math.min(data.page*data.limit,data.total);
  return `<div class="card-footer notification-pagination expense-pagination d-flex align-items-center justify-content-between flex-wrap gap-2">
   <small class="text-muted">${start}–${end} ${tr('of '+data.total,'共 '+data.total+' 条')}</small>
-  <nav aria-label="${tr('Expense pages','支出分页')}"><ul class="pagination pagination-sm mb-0">
+  <nav aria-label="${finance?tr('Payment pages','流水分页'):tr('Expense pages','支出分页')}"><ul class="pagination pagination-sm mb-0">
    ${control(data.page-1,icon('chevron-left'),tr('Previous page','上一页'))}${numbers}${control(data.page+1,icon('chevron-right'),tr('Next page','下一页'))}
   </ul></nav></div>`;
 }

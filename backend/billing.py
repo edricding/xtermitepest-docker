@@ -167,9 +167,9 @@ def deductions(cur,b,report):
 
 def payment(cur,b,actor,amount):
     if amount:
-        cur.execute("""INSERT INTO payments(id,invoice_id,amount_cents,method,reference_no,received_at,actor)
-            VALUES(%s,%s,%s,%s,%s,UTC_TIMESTAMP(),%s)""",
-            (uuid.uuid4().hex,b['invoiceId'],amount,b['invoicePayment'],b['invoiceNo'],actor))
+        cur.execute("""INSERT INTO payments(id,invoice_id,amount_cents,method,reference_no,received_at,actor,business_date)
+            VALUES(%s,%s,%s,%s,%s,UTC_TIMESTAMP(),%s,%s)""",
+            (uuid.uuid4().hex,b['invoiceId'],amount,b['invoicePayment'],b['invoiceNo'],actor,datetime.now(ZoneInfo('Australia/Adelaide')).date()))
 
 def save_items(cur,kind,parent,items):
     table={'invoice':'invoice_items','inspection':'inspection_items'}[kind]
@@ -206,11 +206,15 @@ def change_status(cur,actor,role,d):
     b=json.loads(snapshot)
     if role!='admin': abort(403)
     if status!=d.get('expected') or status=='cancelled': abort(409)
+    cur.execute("SELECT COALESCE(SUM(amount_cents),0) FROM payments WHERE invoice_id=%s AND kind='refund'",(b['invoiceId'],))
+    refunded=int(cur.fetchone()[0])
+    if d.get('expectedPaid','0')!=str(paid) or d.get('expectedRefunded','0')!=str(refunded): abort(409)
     if d.get('state')=='paid' and status=='open':
         payment(cur,b,actor,b['cents']-paid)
         cur.execute("UPDATE invoices SET status='paid',paid_at=UTC_TIMESTAMP(),paid_cents=total_cents WHERE id=%s",(b['invoiceId'],))
     elif d.get('state')=='cancelled':
         if d.get('restock') not in ('yes','no'): abort(400)
+        if paid!=refunded: abort(409)
         restock=d['restock']=='yes'
         cur.execute('INSERT INTO invoice_voids(invoice_id,actor,restock) VALUES(%s,%s,%s)',(b['invoiceId'],actor,restock))
         cur.execute("SELECT snapshot FROM stock_movements WHERE invoice_id=%s AND kind='issue' ORDER BY product_id",(b['invoiceId'],))

@@ -4,6 +4,7 @@ from flask import Flask,request,abort,make_response
 from werkzeug.security import check_password_hash
 import mailer
 import expenses
+import finance
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
 class PasswordChangeRequired(Exception): pass
@@ -588,10 +589,16 @@ def ledger():
         cur.execute('''SELECT i.status,i.snapshot,i.paid_cents,i.paid_at,i.voided_at,v.restock
             FROM invoices i JOIN services s ON s.id=i.service_id
             LEFT JOIN invoice_voids v ON v.invoice_id=i.id'''+scope+' ORDER BY i.number DESC',args)
+        invoice_rows=cur.fetchall()
+        refunds={}
+        if role=='admin':
+            cur.execute("SELECT invoice_id,SUM(amount_cents) FROM payments WHERE kind='refund' GROUP BY invoice_id")
+            refunds=dict(cur.fetchall())
         bills=[]
-        for state,snapshot,paid,paid_at,voided_at,restock in cur.fetchall():
+        for state,snapshot,paid,paid_at,voided_at,restock in invoice_rows:
             bill=json.loads(snapshot)
             bill.update(paymentState=state,paidCents=paid,received=f'{paid/100:.2f}')
+            if role=='admin': bill['refundedCents']=int(refunds.get(bill['invoiceId'],0))
             if restock is not None: bill['restocked']=bool(restock)
             if paid_at: bill['paidAt']=paid_at.isoformat()+'Z'
             if voided_at: bill['voidedAt']=voided_at.isoformat()+'Z'
@@ -842,3 +849,19 @@ def expense_attachment(expense_id):
         'Content-Disposition':f'{mode}; filename="{safe}"',
         'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
         'X-Robots-Tag':'noindex, nofollow, noarchive'})
+
+
+@app.route('/api/payments',methods=['GET','POST'])
+def payment_journal():
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        if request.method=='POST':
+            result,created=finance.record(cur,actor,payload())
+            status=201 if created else 200
+        else:
+            result=finance.journal(cur,request.args)
+            status=200
+        conn.commit()
+        return result,status,{'Cache-Control':'private, no-store'}

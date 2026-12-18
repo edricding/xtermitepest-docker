@@ -163,3 +163,7 @@ approval 为空表示待签，签署时记录 name、at（UTC）、consent（签
 inspection_items.parent_id 对应 inspections.id（每次保存的新版本），invoice_items.parent_id 对应 invoices.id（包括已作废发票）。两者均按原始顺序从 1 编号，与父单组成主键。product_id 来自 stockId，手工服务费为空。description 保留当时描述，qty 是数量，unit_cents 是未折扣单价，按澳分保存。统计净收入需另扣折扣并排除作废票，采购成本以库存流水为准。初检报价不计入营收。
 
 保存时同一事务写父记录、明细及关联业务。0005 和 0006 从 items 和 invoiceItems 数组按缺失行回填，不改已有行，不触发出库、收款或归档。快照仍用于历史展示。
+
+## 第三阶段收付款
+
+0013 扩展 payments，沿用 invoice_id 与 actor 外键。收退款分类及历史日期处理见 [收付规则](payments.md)。

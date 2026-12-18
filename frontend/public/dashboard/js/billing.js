@@ -30,7 +30,8 @@ function invoiceMenu(v){
  ${icon('adjustments-horizontal')} ${invoiceStatus(v)==='overdue'?tr('Resolve overdue invoice','处理逾期发票'):tr('Change status','更改状态')}</button>
  <div class="dropdown-menu dropdown-menu-end p-1">
  ${v.paymentState==='paid'?'':`<button class="dropdown-item rounded" data-invoice-state="paid" data-number="${esc(v.invoiceNo)}"><i aria-hidden="true" class="ti ti-check text-success"></i> ${invoiceStates.paid}</button>`}
- <button class="dropdown-item rounded" data-invoice-state="cancelled" data-number="${esc(v.invoiceNo)}">${icon('ban')} ${invoiceStates.cancelled}</button>
+ <button class="dropdown-item rounded" data-invoice-state="cancelled" ${v.paidCents>v.refundedCents?'disabled':''} data-number="${esc(v.invoiceNo)}">${icon('ban')} ${invoiceStates.cancelled}</button>
+ ${v.paidCents>v.refundedCents?`<small class="dropdown-item-text text-muted">${tr('Refund the balance before voiding.','请先退清款项再作废。')}</small>`:''}
  </div></div>`;
 }
 function confirmInvoiceState(btn){
@@ -66,7 +67,7 @@ function confirmInvoiceState(btn){
   if(choice&&!choice.value)return fail(tr('Choose how to handle stock.','请选择库存处理方式。'));
   const button=e.currentTarget;
   button.disabled=true;
-  try{await writeLedger('/api/invoices/status',{number,state,expected:v.paymentState,restock:choice?.value||'no'})}
+  try{await writeLedger('/api/invoices/status',{number,state,expected:v.paymentState,expectedPaid:String(v.paidCents),expectedRefunded:String(v.refundedCents),restock:choice?.value||'no'})}
   catch(err){button.disabled=false;return fail(err.message)}
   history.replaceState(null,'',invoiceLink(v));
   closeForm();

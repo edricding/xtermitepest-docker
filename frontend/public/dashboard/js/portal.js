@@ -134,6 +134,7 @@ async function writeLedger(url,data){
  if(response.status===403)throw Error(tr('You do not have permission for this action.','当前账号无权执行此操作。'));
  if(response.status===409){
   await loadLedger();
+  if(url==='/api/payments'||url==='/api/invoices/status')throw Error(tr('Check the latest balance and transaction date. Close this form and refresh before retrying.','请核对最新余额和交易日期，关闭窗口并刷新后再试。'));
   throw Error(tr('Check stock levels, prices and the latest record. Reopen the form.','请核对库存、价格及最新记录，重新打开表单。'));
  }
  if(!response.ok)throw Error(tr('Unable to save. Check the details and try again.','保存失败，请检查填写内容后重试。'));
@@ -151,7 +152,7 @@ function read(){
 }
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
- invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出')
+ invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
 const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单'),expenses:tr('New expense','新增支出')};
@@ -783,7 +784,7 @@ function invoicePage(v,back){
  ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}${invoiceMenu(v)}${back}</div>`;
  if(!ready)return {action:tools,view:`<p>${tr('Incomplete invoice. Void and reissue it before printing.','发票信息不完整，请作废后重新开具。')}</p>`};
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
- return {action:tools,view:invoiceSheet(v)};
+ return {action:tools,view:paymentPanel(v)+invoiceSheet(v)};
 }
 function documentQR(src,capturing){
  if(capturing)return '<span class="document-qr" data-qr-box aria-hidden="true"></span>';
@@ -828,7 +829,7 @@ function invoiceSheet(v){
  <div class="bill-end"><span>${companyName}</span><span>${companyPhone}</span><span>${companyEmail}</span></div></footer></article>`;
 }
 function invoiceSummary(){
- const stats=[[tr('No. of invoices','发票总数'),'file-invoice'],[tr('Paid','已收款'),'circle-check'],[tr('Outstanding','待收款'),'clock'],[tr('Cancelled','已作废'),'circle-x']];
+ const stats=[[tr('No. of invoices','发票总数'),'file-invoice'],[isAdmin()?tr('Net receipts','净收款'):tr('Paid','已收款'),'circle-check'],[tr('Outstanding','待收款'),'clock'],[tr('Cancelled','已作废'),'circle-x']];
  return `<div class="row gx-3">${stats.map(([label,symbol],i)=>`<div class="col-6 col-xl-3"><div class="card metric"><div class="card-body pair"><div>${label}<strong class="invoice-total" id="total-${i}"></strong></div>${icon(symbol)}</div></div></div>`).join('')}</div>`;
 }
 function updateTotals(){
@@ -836,14 +837,15 @@ function updateTotals(){
  const active=rows.filter(row=>row.dataset.stage!=='cancelled');
  const paid=active.reduce((n,row)=>n+Number(row.dataset.paid),0);
  const total=active.reduce((n,row)=>n+Number(row.dataset.cents),0);
- const values=[rows.length,money(paid),money(total-paid),rows.length-active.length];
+ const net=rows.reduce((n,row)=>n+Number(row.dataset.paid)-Number(row.dataset.refunded||0),0);
+ const values=[rows.length,money(isAdmin()?net:paid),money(total-paid),rows.length-active.length];
  values.forEach((value,i)=>$('#total-'+i).textContent=value);
 }
 function invoiceRow(db,v,headers){
  const state=invoiceStatus(v);
  const cells=[`<strong>${esc(v.invoiceNo)}</strong>`,esc(v.code),fmt(v.issuedOn),person(db.customers.find(c=>c.id===v.customer)),money(v.cents),fmt(v.payBy)];
  const keywords=[v.invoiceNo,v.legacyInvoiceNo,v.code,owner(db,v),v.pest,v.cents/100,billingStates[state]].join(' ');
- return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
+ return `<tr data-search="${esc(keywords)}" data-date="${v.issuedOn}" data-stage="${state}" data-refunded="${v.refundedCents||0}" data-paid="${v.paidCents??(state==='paid'?v.cents:0)}" data-cents="${v.cents}">
  ${cells.map((cell,i)=>`<td data-label="${headers[i]}">${cell}</td>`).join('')}${tableStatus(state,billingStates)}
  <td class="text-start justify-content-start"><div class="row-actions text-muted">
  <a class="${tableLink}" href="${invoiceLink(v)}" title="${tr('View invoice','查看发票')}" aria-label="${tr('View invoice','查看发票')}">${icon('eye')}</a>
@@ -1458,7 +1460,7 @@ function render(){
 }
 function validDashboardRoute(name,parts){
  const rest=parts.slice(1);
- if(['home','notifications','accounts','expenses'].includes(name))return rest.length===0;
+ if(['home','notifications','accounts','expenses','payments'].includes(name))return rest.length===0;
  if(name==='customers')return rest.length<=1;
  if(name==='tasks')return rest.length===0||(rest.length===1&&rest[0]==='pending')||
   (rest.length===2&&rest[0]==='detail'&&Boolean(rest[1]));
@@ -1499,6 +1501,7 @@ function portalErrorPage(status){
 function drawPortal(db){
  rangePicker?.destroy();
  rangePicker=null;
+ paymentCleanup?.();paymentCleanup=null;
  expenseTeardownPage();
  document.querySelector('.photo-viewer')?.close();
  clearImages($('#content'));
@@ -1534,6 +1537,7 @@ function drawPortal(db){
   window.xtNotifications.openPage();
   return;
  }
+ if(page==='payments'){paymentsPage();return}
  if(page==='expenses'){expensesPage();return}
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
@@ -1829,7 +1833,7 @@ function route(event){
  const parts=location.hash.slice(1).split('/'),name=parts[0]||'home',id=parts[1];
  let target='home';
  if(!Object.hasOwn(labels,name))target='notFound';
- else if(!isAdmin()&&['inventory','settings','expenses'].includes(name))target='forbidden';
+ else if(!isAdmin()&&['inventory','settings','expenses','payments'].includes(name))target='forbidden';
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;
  if(target==='notFound'||target==='forbidden'){

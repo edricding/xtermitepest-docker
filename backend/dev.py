@@ -194,7 +194,34 @@ if os.environ['XT_ENV']=='ci':
                 check(staff.get(result.json['invoiceQr']),200)
                 assert client.get(invoice_link).data==staff.get(result.json['invoicePdf']).data!=original
                 def update(state,expected,restock="yes"):
-                    return admin.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=state,expected=expected,restock=restock))
+                    current=ledger()['bills'][0]
+                    return admin.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=state,expected=expected,restock=restock,
+                        expectedPaid=str(current['paidCents']),expectedRefunded=str(current['refundedCents'])))
+                from uuid import uuid4
+                def transaction(kind,amount):
+                    row=ledger()['bills'][0]
+                    return dict(kind=kind,number=bill['invoiceNo'],amount=amount,date=str(today),method='transfer',
+                        memo='CI',requestId=str(uuid4()),expected=row['paymentState'],
+                        expectedPaid=str(row['paidCents']),expectedRefunded=str(row['refundedCents']))
+                def post(data):
+                    return admin.post('/api/payments',json=data)
+                def refund(amount):
+                    data=transaction('refund',amount)
+                    check(post(data),201)
+                    check(post(data),200)
+                    check(post(dict(data,memo='changed')),409)
+                check(client.get('/api/payments'),401)
+                check(staff.get('/api/payments'),403)
+                partial=transaction('receipt','5.10')
+                check(staff.post('/api/payments',json=partial),403)
+                for invalid in ('0','-1','1.001','1e2'):
+                    check(post(dict(partial,amount=invalid)),400)
+                check(post(dict(partial,amount='20')),409)
+                check(post(partial),201)
+                check(post(partial),200)
+                check(post(dict(partial,requestId=str(uuid4()))),409)
+                assert ledger()['bills'][0]['paidCents']==510
+                check(admin.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state='paid',expected='open')),409)
                 for action in ('paid','cancelled'):
                     check(staff.post('/api/invoices/status',json=dict(number=bill['invoiceNo'],state=action,expected='open',restock='yes')),403)
                 check(update('paid','open'),204)
@@ -202,6 +229,16 @@ if os.environ['XT_ENV']=='ci':
                 assert stock()['qty']==2
                 check(update('cancelled','paid',''),400)
                 check(client.get(invoice_link),200)
+                check(update('cancelled','paid'),409)
+                check(post(transaction('refund','19.01')),409)
+                check(post(dict(transaction('refund','1'),memo='')),400)
+                refund('4.90')
+                assert stock()['qty']==2 and ledger()['bills'][0]['paymentState']=='paid'
+                query={'q':bill['invoiceNo'],'from':str(today),'to':str(today)}
+                journal=admin.get('/api/payments',query_string=query).json
+                assert (journal['receipts'],journal['refunds'],journal['total'])==(1900,490,3)
+                check(update('cancelled','paid'),409)
+                refund('14.10')
                 check(update('cancelled','paid'),204)
                 check(client.get(invoice_link),404)
                 check(client.get(link),200)
@@ -212,6 +249,7 @@ if os.environ['XT_ENV']=='ci':
                 check(issue(admin),201)
                 assert stock()['qty']==2 and len(ledger()['bills'])==2
                 check(staff.get(result.json['invoicePdf']),200)
+                refund('19')
                 check(update('cancelled','paid','no'),204)
                 assert stock()['qty']==2 and stock()['value']==600
                 assert ledger()['movements'][0]['type']=='consumed'
@@ -219,7 +257,19 @@ if os.environ['XT_ENV']=='ci':
                 check(issue(),403)
                 check(issue(admin),201)
                 assert stock()['qty']==0
-                check(update('cancelled','open','yes'),204)
+                check(update('cancelled','open','yes'),409)
+                refund('5')
+                check(post(transaction('receipt','4')),201)
+                check(post(transaction('receipt','10')),201)
+                assert ledger()['bills'][0]['paymentState']=='paid'
+                refund('14')
+                check(update('cancelled','paid','yes'),204)
+                assert 'refundedCents' not in staff.get('/api/ledger').json['bills'][0]
+                for page in ('1','2'):
+                    entries=admin.get('/api/payments',query_string=dict(page=page)).json
+                    assert entries['receipts']==entries['refunds']==5700
+                    assert entries['total']==11 and len(entries['items'])==(10 if page=='1' else 1)
+                print('PASS payments: roles, partial, stale, settlement, refund, void, stock, pagination')
                 assert stock()['qty']==2 and stock()['value']==600
             else:
                 scoped=staff.get(url+'/invoice-settings').json

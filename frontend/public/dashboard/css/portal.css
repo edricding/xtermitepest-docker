@@ -109,7 +109,8 @@ html{--bs-topbar-height:66px}
 }
 @media(max-width:575px){
  #bar{padding:0 4px;gap:4px}
- .quickbar{gap:clamp(6px,2vw,10px)}
+ #bar .quickbar{gap:clamp(6px,2vw,10px);margin:0;padding:0}
+ #bar .quickbar>.topbar-item{margin:0;padding:0;min-width:0;flex:0 0 auto}
  #bar .quickbar .btn,#bar #toggle{min-height:0;width:clamp(31px,10vw,39px);height:clamp(31px,10vw,39px);padding:0}
  .quickbar .btn-icon i{font-size:19px}
 }
