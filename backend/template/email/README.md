@@ -9,4 +9,4 @@
 - 发送前用模板引擎替换所有字段，对正文和属性值做 HTML 转义。按钮链接仅使用可信的 HTTPS 或 mailto 地址。
 - 将 title 用作邮件主题，preheader 用作收件箱摘要。邮件主题需由发送程序单独设置。
 - 两张 PNG 随邮件内嵌发送。images/xt-mark.png 对应 Content-ID `<xt-mark>`，images/xt-visit.png 对应 `<xt-visit>`。
-- 当前仅提供模板和示例，尚未接入邮件发送服务。
+- mailer.py 用此模板发送账号创建、密码重置和测试邮件。图片以 CID 内嵌。运行时补充 origin、host、phone、contact。预约仍只提供预览。

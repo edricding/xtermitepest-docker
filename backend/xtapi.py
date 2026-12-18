@@ -221,7 +221,7 @@ def manage(action):
         if revoke:
             cur.execute('DELETE FROM sessions WHERE user_id=%s',(target,))
         if pending_email:
-            mailer.send_temporary_password(*pending_email)
+            mailer.send_temporary_password(*pending_email,site=site_config.read(cur))
         conn.commit()
     return '',204
 
@@ -711,12 +711,26 @@ def public_site():
         cfg=site_config.read(cur)
         return dict(company=cfg['company'],modules=cfg['modules']),{'Cache-Control':'no-store'}
 
+@app.post('/api/settings/email/test')
+def email_test():
+    with db() as conn,conn.cursor() as cur:
+        if identity(cur)[1]!='admin': abort(403)
+        cfg=site_config.read(cur)
+        if payload().get('revision')!=cfg['revision']: abort(409)
+        prefs=mailer.preferences(cfg)
+        mailer.send_temporary_password('Admin',prefs['recipient'],None,site=cfg)
+    return {'accepted':True},{'Cache-Control':'no-store'}
+
 @app.get('/api/settings')
 def get_settings():
     with db() as conn,conn.cursor() as cur:
         _,role=identity(cur)
         cfg=site_config.read(cur)
-        if role!='admin': cfg.pop('bank',None)
+        if role!='admin':
+            cfg.pop('bank',None)
+            cfg.pop('emailSettings',None)
+        else:
+            cfg['emailSettings']=mailer.preferences(cfg)
         return cfg,{'Cache-Control':'private, no-store'}
 
 @app.put('/api/settings/<section>')
@@ -726,6 +740,7 @@ def update_settings(section):
         _,role=identity(cur)
         if role!='admin': abort(403)
         cfg=site_config.write(cur,section,payload())
+        cfg['emailSettings']=mailer.preferences(cfg)
         conn.commit()
         return cfg,{'Cache-Control':'private, no-store'}
 
@@ -740,6 +755,7 @@ def invoice_settings(service_id):
         if actor!=service['staff'] and role!='admin': abort(403)
         if not service.get('pdfUrl'): abort(409)
         cfg=site_config.read(cur)
+        cfg.pop('emailSettings',None)
         if service['inspectionReport']['payment']!='transfer': cfg.pop('bank',None)
         return cfg,{'Cache-Control':'private, no-store'}
 

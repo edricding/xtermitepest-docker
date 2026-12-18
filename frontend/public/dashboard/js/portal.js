@@ -210,7 +210,7 @@ function quickbar(db,user){
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
-   item('#settings/bank',settingsPages.bank,'building-bank')):''}
+   item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')):''}
  ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item('#accounts',labels.accounts,'user')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
@@ -655,6 +655,7 @@ const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,emai
 const settingsPages={
  home:tr('Homepage','首页设置'),
  company:tr('Company & invoicing','公司与开票'),
+ email:tr('Email settings','邮件设置'),
  bank:tr('Bank payments','银行支付')
 };
 const modules=[
@@ -715,7 +716,40 @@ function settingsView(db,state){
  if(!isAdmin())return `<p>${tr('Only administrators can manage settings.','只有管理员可以管理设置。')}</p>`;
  const section=settingsSection();
  if(section==='home')return homepageCards(state);
+ if(section==='email')return emailSettings();
  return `<div class="row"><div class="col-xl-8 col-xxl-7">${section==='bank'?bankSettings(db):companySettings(db)}</div></div>`;
+}
+function emailSettings(){
+ const m=settings.emailSettings||{};
+ const input=(key,label,type='email')=>`<div class="col-12"><label for="mail-${key}" class="form-label">${label}</label>
+ <input class="form-control" id="mail-${key}" type="${type}" name="${key}" value="${esc(m[key]||'')}" maxlength="${type==='email'?200:100}" required></div>`;
+ return `<div class="row"><div class="col-xl-7"><form class="card" id="email-form">
+ <div class="card-header"><h4 class="header-title">${tr('Outgoing email','发件设置')}</h4></div>
+ <div class="card-body row g-3">
+ <div class="col-12"><label for="smtp-from" class="form-label">${tr('Sender email','发件邮箱')}</label>
+ <input id="smtp-from" class="form-control" readonly value="${esc(m.sender||'—')}">
+ <small class="text-muted">${tr('Managed on the SMTP server.','由服务器上的 SMTP 配置管理。')}</small></div>
+ ${input('name',tr('Sender name','发件人名称'),'text')}
+ ${input('reply',tr('Reply-to email','回复邮箱'))}
+ ${input('recipient',tr('Internal inbox','内部收件邮箱'))}
+ <div role="alert" class="text-danger"></div></div>
+ <div class="card-footer"><button class="btn btn-primary" type="submit">${icon('check')} ${tr('Save','保存')}</button></div></form></div>
+ <div class="col-xl-5"><section class="card"><div class="card-header"><h4 class="header-title">SMTP</h4>
+ <span class="badge bg-${m.configured?'success':'warning'}-subtle text-${m.configured?'success':'warning'}">${m.configured?tr('Configured','已配置'):tr('Not configured','未配置')}</span></div>
+ <div class="card-body"><p>${tr('Test the company template using the saved internal inbox. Account passwords go only to the account holder.','使用已保存的内部收件邮箱测试公司模板。临时密码仅发送给账号本人。')}</p>
+ <p class="text-break fw-semibold">${esc(m.recipient||'—')}</p>
+ <button id="mail-test" class="btn btn-outline-primary" ${m.configured?'':'disabled'}>${icon('send')} ${tr('Send test email','发送测试邮件')}</button>
+ <div class="mt-2" id="mail-result" role="status"></div></div></section></div></div>`;
+}
+async function sendMailTest(e){
+ const button=e.currentTarget,result=$('#mail-result');
+ button.disabled=true;
+ result.textContent=tr('Sending…','正在发送…');
+ try{
+  await fetchSettings('/api/settings/email/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:settings.revision})});
+  result.textContent=tr('SMTP accepted the message. Check your inbox.','邮件服务器已接受，请检查收件箱。');
+ }catch(error){result.textContent=error.message}
+ finally{button.disabled=false}
 }
 function companySettings(db){
  const company=db.company||originalIssuer;
@@ -757,14 +791,14 @@ async function saveSettings(e){
    return;
   }
 
- }else if(!validBank(values)){
+ }else if(form.id==='bank-form'&&!validBank(values)){
   alert.textContent=tr('Enter the account name, six-digit BSB and a 5–12 digit account number.','请填写账户名、六位 BSB 和 5 至 12 位银行账号。');
   return;
  }
  const button=form.querySelector('button');
  button.disabled=true;
  try{
-  await updateSettings(form.id==='company-form'?'company':'bank',values);
+  await updateSettings(form.id.split('-')[0],values);
   render();notify(tr('Settings saved','设置已保存'));
  }catch(err){alert.textContent=err.message}
  finally{button.disabled=false}
@@ -1577,7 +1611,8 @@ function drawPortal(db){
  }
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):page==='inventory'&&location.hash.split('/')[1]==='item'?tr('Inventory item','库存商品'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
- for(const form of document.querySelectorAll('#bank-form,#company-form'))form.onsubmit=saveSettings;
+ if($('#mail-test'))$('#mail-test').onclick=sendMailTest;
+ for(const form of document.querySelectorAll('#bank-form,#company-form,#email-form'))form.onsubmit=saveSettings;
  showPhotos();
  enhanceSelects($('#content'));
  if(page==='inventory')bindStock();

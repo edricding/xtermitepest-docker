@@ -176,6 +176,22 @@ def main():
         assert created.data == b''
         assert len(SmtpSink.messages) == sink_before + 1
         temporary = temporary_from(messages_for(default_email)[0])
+        sent=messages_for(default_email)[0]
+        assert temporary in sent.get_body(preferencelist=('html',)).get_content()
+        assert {p['Content-ID'] for p in sent.walk() if p['Content-ID']}=={'<xt-mark>','<xt-visit>'}
+        cfg=manager.get('/api/settings').json
+        assert 'emailSettings' not in custom_client.get('/api/settings').json
+        ok(custom_client.post('/api/settings/email/test',json={}),403)
+        prefs=dict(name='Company',reply='reply@example.invalid',recipient='inbox@example.invalid',revision=cfg['revision'])
+        ok(manager.put('/api/settings/email',json={**prefs,'reply':'bad'}),400)
+        updated=manager.put('/api/settings/email',json=prefs)
+        ok(updated,200)
+        ok(manager.post('/api/settings/email/test',json={'revision':cfg['revision']}),409)
+        ok(manager.post('/api/settings/email/test',json={'revision':updated.json['revision']}),200)
+        test_message=messages_for(prefs['recipient'])[-1]
+        assert str(test_message['Reply-To'])==prefs['reply']
+        assert temporary not in test_message.as_string()
+        assert '{{' not in test_message.get_body(preferencelist=('html',)).get_content()
         assert 12 <= len(temporary) <= 128 and temporary.strip() and not any(ch.isspace() for ch in temporary)
         default = account_row(default_email)
         assert default and default[3] == 'staff' and bool(default[6]) and default[7] == 1

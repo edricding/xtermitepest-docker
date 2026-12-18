@@ -79,3 +79,11 @@ docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python accounts_test.py
 2026-12-17 已在独立临时 MySQL（`0009` 升 `0010`）、上传目录和本地测试 SMTP 收件器的隔离栈完成上述后端与 Edge 桌面/390px 浏览器验收；未连接真实外部邮箱、未部署生产，生产 SMTP 凭据、真实邮件送达与 SPF/DKIM 需上线时用授权环境验证。
 
 首次改密时，提交原临时密码会返回 400 temporary_password_reused。会话仍受限，须另设新密码。
+
+## 邮件设置与模板
+
+管理员从 Settings → Email settings 进入。GET /api/settings 为管理员返回 emailSettings，PUT /api/settings/email 使用现有 revision 更新 name、reply、recipient，保存在 settings.site JSON。sender 固定为服务器授权的 XT_SMTP_FROM，configured 只表示配置字段有效。员工、开票和官网接口不返回内部收件地址。修改收件地址不会替换官网联系方式。
+
+POST /api/settings/email/test 仅管理员可调用，提交已保存的 revision，只发送到内部收件地址。成功表示 SMTP 已接受，不代表到达收件箱。测试邮件不包含密码。账号邮件只发给对应账号。HTML 使用 backend/template/email/template.html 和两张内嵌 PNG，保留纯文本。预约、发票和通知未启用自动邮件。
+
+测试 Gmail 使用 smtp.gmail.com、587、starttls，用户名和发件人使用同一授权邮箱。应用专用密码只在 VM 的受限 .env 输入，不放进 Git、命令历史、日志或网页。更新后须重建 API 容器，重载依赖它的 web，核对测试邮件与回复地址。回退前保留原 .env。域名邮件另行安排。

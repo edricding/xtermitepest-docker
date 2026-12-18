@@ -20,7 +20,7 @@ const allSizes = process.env.XT_SMOKE_ALL_SIZES === '1';
 const admin = { email: process.env.XT_SMOKE_ADMIN_EMAIL || 'admin@example.invalid', password: process.env.XT_SMOKE_ADMIN_PASSWORD || '' };
 const staff = process.env.XT_SMOKE_STAFF_PASSWORD ? { email: process.env.XT_SMOKE_STAFF_EMAIL || 'staff@example.invalid', password: process.env.XT_SMOKE_STAFF_PASSWORD } : null;
 const sizes = allSizes ? [[1920,1080],[1366,768],[1024,768],[768,1024],[390,844],[375,812]] : [[1366,768],[390,844]];
-const adminRoutes = ['home','accounts','customers','tasks','visits','invoices','calendar','inventory','inventory/stats','finance-overview','finance-reports','payments','expenses','payroll','notifications','settings/home','settings/company','settings/bank'];
+const adminRoutes = ['home','accounts','customers','tasks','visits','invoices','calendar','inventory','inventory/stats','finance-overview','finance-reports','payments','expenses','payroll','notifications','settings/home','settings/company','settings/bank','settings/email'];
 const publicPages = ['/index.html','/zh.html','/login.html','/login-zh.html','/403.html?lang=zh','/404.html?lang=en','/500.html?lang=zh','/coming-soon.html?lang=en'];
 const failures = [];
 let checks = 0;
@@ -149,7 +149,7 @@ async function run() {
         await inspect(page,state,'staff #'+route);
         if ((await page.locator('.error-page').count())) fail('staff #' + route, 'allowed staff route showed an error page');
       }
-      const forbidden = ['inventory','settings/home','finance-overview','finance-reports','payments','expenses','payroll'];
+      const forbidden = ['inventory','settings/home','settings/email','finance-overview','finance-reports','payments','expenses','payroll'];
       for (const route of forbidden) {
         state.errors.length = 0; state.dialogs.length = 0; await page.goto(`${base}/dashboard/?lang=${lang}#${route}`);
         await page.waitForSelector('.error-page[data-error-status="403"]', { timeout: 7000 });

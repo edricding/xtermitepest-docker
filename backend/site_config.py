@@ -28,6 +28,15 @@ def write(cur,section,data):
         terms=data.get('terms','')
         if not re.fullmatch('[0-9]{1,3}',terms) or int(terms)>365: abort(400)
         cfg.update(company=company,invoiceTerms=int(terms))
+    elif section=='email':
+        name=data.get('name','').strip()
+        if not 1<=len(name)<=100 or not name.isprintable(): abort(400)
+        values={'name':name}
+        for key in ('reply','recipient'):
+            value=data.get(key,'').strip()
+            if len(value)>200 or not re.fullmatch(r"[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}",value): abort(400)
+            values[key]=value
+        cfg['emailSettings']=values
     elif section=='bank':
         bank={k:data.get(k,'').strip() for k in ('bankName','bsb','bankNumber')}
         if not 1<=len(bank['bankName'])<=160 or not re.fullmatch('[0-9]{6}',bank['bsb']) or not re.fullmatch('[0-9]{5,12}',bank['bankNumber']): abort(400)

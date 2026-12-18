@@ -7,6 +7,11 @@
 !dev.py
 
 !archive.py
+!template/
+!template/email/
+!template/email/template.html
+!template/email/images/
+!template/email/images/*.png
 !billing.py
 !site_config.py
 !notifications.py

@@ -3,6 +3,8 @@
 Credentials and message bodies are never logged. Missing configuration is an
 explicit error; there is no built-in fallback password or mail transport.
 """
+from pathlib import Path
+from email.headerregistry import Address
 import html
 import os
 import re
@@ -66,7 +68,23 @@ def configuration():
                 password=password, sender=sender, origin=origin)
 
 
-def _message(to_name, to_email, temporary, reset, config):
+def preferences(site):
+    default = os.getenv('XT_SMTP_FROM', '').strip()
+    saved = site.get('emailSettings', {})
+    try:
+        configuration()
+        ready = True
+    except MailNotConfigured:
+        ready = False
+    return dict(sender=default, configured=ready,
+                name=saved.get('name') or site['company']['name'],
+                reply=saved.get('reply') or default,
+                recipient=saved.get('recipient') or default)
+
+
+def _message(to_name, to_email, temporary, reset, config, site):
+    prefs = preferences(site)
+    company = site['company']
     login_url = config['origin'] + '/login.html'
     action_en = 'Your password was reset.' if reset else 'Your X Termite dashboard account is ready.'
     action_zh = '您的密码已重置。' if reset else '您的 X Termite 后台账号已创建。'
@@ -76,10 +94,6 @@ def _message(to_name, to_email, temporary, reset, config):
                 if reset else '管理员已为您创建后台账号。')
     subject = ('X Termite | Your password was reset / 密码已重置' if reset
                else 'X Termite | Your temporary password / 临时密码')
-    name = html.escape(' '.join((to_name or '').splitlines()).strip())
-    address = html.escape(to_email)
-    token = html.escape(temporary)
-    url = html.escape(login_url)
     plain = '\n'.join([
         'X Termite & Pest Control', '',
         f'Hi {to_name},', action_en, intro_en, '',
@@ -93,40 +107,42 @@ def _message(to_name, to_email, temporary, reset, config):
         '为保障账号安全，登录后必须先设置新密码，才能使用后台。', '',
         'X Termite & Pest Control · Adelaide, South Australia'
     ])
-    body = f'''<!doctype html>
-<html lang="en-AU"><body style="margin:0;padding:0;background:#f3f1eb;color:#18202e;font-family:Arial,Helvetica,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1eb;padding:24px 8px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;text-align:left">
-<tr><td style="background:#18202e;border-bottom:3px solid #f0a23c;padding:20px 28px;color:#ffffff;font-weight:800;font-style:italic;font-size:20px;letter-spacing:.3px">TERMITE<span style="font-size:10px;display:block;font-style:normal;letter-spacing:1.4px;color:#d8dee8;margin-top:4px">&amp; PEST CONTROL</span></td></tr>
-<tr><td style="padding:28px 28px 8px;font-size:16px;line-height:1.55">
-<h1 style="margin:0 0 15px;font-size:26px;line-height:1.2;letter-spacing:-.5px">{html.escape(action_en)}</h1>
-<p style="margin:0 0 12px">Hi {name},</p><p style="margin:0 0 14px">{intro_en}</p>
-<p style="margin:0 0 4px;color:#536073;font-size:13px">Email</p><p style="margin:0 0 14px;font-weight:700;overflow-wrap:anywhere">{address}</p>
-<p style="margin:0 0 4px;color:#536073;font-size:13px">Temporary password</p>
-<p style="margin:0 0 18px;padding:14px 16px;border-left:4px solid #f0a23c;border-radius:0 8px 8px 0;background:#f5f3ee;font:700 21px/1.4 Consolas,Menlo,monospace;letter-spacing:1px;overflow-wrap:anywhere">{token}</p>
-<p style="margin:0 0 18px">Sign in at <a href="{url}" style="color:#9a5600;font-weight:700">{url}</a>. For your security, you must set a new password before using the dashboard.</p>
-<hr style="border:0;border-top:1px solid #dde1e7;margin:22px 0 20px">
-<div lang="zh-Hans" style="font-family:'Microsoft YaHei',Arial,sans-serif">
-<h2 style="margin:0 0 14px;font-size:22px;line-height:1.35">{html.escape(action_zh)}</h2>
-<p style="margin:0 0 12px">您好，{name}：</p><p style="margin:0 0 14px">{intro_zh}</p>
-<p style="margin:0 0 18px">登录邮箱 <strong>{address}</strong>，打开 <a href="{url}" style="color:#9a5600;font-weight:700">{url}</a>，输入上面的临时密码。为保障账号安全，登录后必须先设置新密码，才能使用后台。</p>
-</div></td></tr>
-<tr><td style="padding:15px 28px;background:#18202e;color:#ccd5e2;font-size:12px;line-height:1.6">X Termite &amp; Pest Control · Adelaide, South Australia</td></tr>
-</table></td></tr></table></body></html>'''
+    fields = dict(title=action_en, category='DASHBOARD', greeting=f'Hi {to_name},',
+                  preheader=intro_en, message=intro_en+' '+action_zh+intro_zh,
+                  detail_title='Temporary password / 临时密码', detail_text=temporary,
+                  detail_note='', detail_footer=to_email,
+                  instructions='Set a new password when you first sign in. 首次登录需设置新密码。',
+                  action_url=login_url, action_label='Sign in / 登录', closing='Kind regards,',
+                  sender=company['name'], phone=company['phone'], contact=company['email'],
+                  origin=config['origin'], host=urlsplit(config['origin']).netloc)
+    if temporary is None:
+        subject='X Termite | Email delivery test / 邮件测试'
+        fields.update(title='Email delivery test', preheader='Your email settings are working.',
+                      message='This is a test from your dashboard. 这是一封来自后台的测试邮件。',
+                      detail_title='Sender / 发件人', detail_text=config['sender'],
+                      instructions='No action is needed. 无需操作。')
+        plain=subject+'\n'+fields['message']+'\n'+login_url
+    folder=Path(__file__).parent/'template'/'email'
+    source=(folder/'template.html').read_text(encoding='utf8')
+    body=re.sub(r'{{(\w+)}}',lambda match:html.escape(fields[match[1]]),source)
     message = EmailMessage()
     message['Subject'] = subject
-    message['From'] = f'X Termite & Pest Control <{config["sender"]}>'
+    message['From'] = Address(prefs['name'],addr_spec=config['sender'])
+    message['Reply-To'] = Address(addr_spec=prefs['reply'])
     message['To'] = to_email
     message['Date'] = formatdate(localtime=False)
     message['Message-ID'] = make_msgid(domain='xtermitepest.local')
     message.set_content(plain)
     message.add_alternative(body, subtype='html')
+    for cid in ('xt-mark','xt-visit'):
+        message.get_payload()[1].add_related((folder/'images'/(cid+'.png')).read_bytes(),
+            maintype='image',subtype='png',cid='<'+cid+'>',disposition='inline')
     return message
 
 
-def send_temporary_password(to_name, to_email, temporary, reset=False):
+def send_temporary_password(to_name, to_email, temporary, reset=False, *, site):
     config = configuration()
-    message = _message(to_name, to_email, temporary, reset, config)
+    message = _message(to_name, to_email, temporary, reset, config, site)
     try:
         if config['security'] == 'ssl':
             client = smtplib.SMTP_SSL(config['host'], config['port'], timeout=config['timeout'],

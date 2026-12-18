@@ -12,6 +12,6 @@
 | backend/xtapi.py | 登录、会话、账号授权 |
 | backend/schema.sql、migrate.py | 空库初始化与增量迁移 |
 | server | 本地与线上 Nginx、备份、发布 |
-| template/email | 独立内联样式邮件模板 |
+| backend/template/email | 官方邮件模板、内嵌图片与预约预览 |
 
 数据库、演示数据和云端归档的边界见 development-progress.md。
