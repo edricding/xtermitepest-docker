@@ -193,6 +193,9 @@ def main():
                                                         notes=marker + ' admin payee')), 201).json
             assert admin_draft['employeeId'] == 'admin' and admin_draft['employeeNo'] == raw_user('admin')[1]
             assert admin_draft['payableCents'] == 100000 and admin_draft['status'] == 'unpaid'
+            ok(create_pay(admin, salary('ADMIN', '2025-01-01', '2025-01-10')), 400)
+            ok(pay(admin, admin_draft['id'], 1, '2026-12-16', extra={'method':['cash','transfer']}), 400)
+            assert detail(admin, admin_draft['id'])['status'] == 'unpaid'
             summary = listing(admin)
             assert summary['total'] == 4 and summary['totals'] == {
                 'totalCents': 219000 + 14536 + 2667 + 100000, 'paidCents': 0,
@@ -448,6 +451,13 @@ def main():
             assert [item['id'] for item in filtered['items']] == [temp_pay['id']]
             assert filtered['employees'][0]['id'] == temp_id or any(item['id'] == temp_id for item in filtered['employees'])
             ok(create_pay(admin, salary(temp_id, '2026-10-16', '2026-10-31', basic='10.00')), 400)
+
+            ok(admin.post('/api/accounts/delete', json=dict(id=temp_id)), 204)
+            assert not any(a['id']==temp_id for a in admin.get('/api/directory').json['accounts'])
+            historical = listing(admin, employee=temp_id)
+            assert historical['items'][0]['employeeName'] == temp_name
+            assert any(a['id']==temp_id for a in historical['employees'])
+            ok(create_pay(admin, bonus(temp_id, '2026-10-17', '1.00')), 400)
 
             # More than one page of cross-month records, all statuses, totals, stable sorting and filters.
             batch = []

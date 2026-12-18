@@ -70,3 +70,7 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 `POST /api/payroll` 用字符串 JSON 新建（返回 201；同管理员同 `requestId` 完全重试 200，内容不同 409），字段 `employeeId、kind、periodStart、periodEnd、notes、requestId`，普通工资用 `basicMethod` 二选一 `fixed + basicAmount` 或 `hourly + hours + hourlyRate`，可选 `overtime、bonus、commission、allowance、deduction、other`；`kind=bonus` 为单日且只接受 `bonus`。`PUT /api/payroll/{id}` 仅未支付可改并带 `version`。`POST /api/payroll/{id}/void` 仅未支付，JSON `version、reason`。`POST /api/payroll/{id}/reverse` 仅已支付，JSON `version、reason`，写负数调整并保留原支付。`POST /api/payroll/{id}/pay` 仅未支付，使用 multipart 字符串字段 `version、paymentDate、method（cash/transfer）、reference` 和可选单文件 `voucher`，全额确认后锁定；未来日期/非法文件/版本或状态冲突 400/409/413，私有存储失败 503 `receipt_upload_failed` 并回滚。`GET /api/payroll/{id}/voucher` 仅管理员会话，`?download=1` 下载，不公开令牌。
 
 金额、周期非重叠规则、工时 Decimal 半入、单日奖金、冲销和重录、凭证内容校验、迁移、两财务只读视图及回滚见[管理员工资](payroll.md)。
+
+## 2026-12-18 工资管理复核
+
+工资请求的 employeeId 必须匹配目录中的原始 ID（区分大小写）。确认支付的 multipart 表单不得重复提交同名字段，歧义请求返回 400 且不记账。GET /api/payroll 的 employees 包含已从账号目录移除的历史领取人，仅用于历史筛选。

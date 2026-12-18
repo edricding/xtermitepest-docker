@@ -24,6 +24,7 @@ const payrollEmployeeText=record=>record.employeeName+(record.employeeNo?' · '+
 function payrollStatusMarkup(status){return `<span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${payrollStatusTone(status)}" aria-hidden="true"></i> ${esc(payrollStatusLabel(status))}</span>`}
 function payrollTeardownPage(){
  payrollSerial++;
+ payrollData=null;
  if(payrollDebounce){clearTimeout(payrollDebounce);payrollDebounce=null}
  if(payrollCleanup){const cleanup=payrollCleanup;payrollCleanup=null;try{cleanup()}catch{}}
 }
@@ -34,10 +35,25 @@ function resetPayrollFilters(){
 function payrollPeriodText(record){
  return record.periodStart===record.periodEnd?fmt(record.periodStart):fmt(record.periodStart)+' – '+fmt(record.periodEnd);
 }
-function payrollEmployeeChoices(selected='',includeInactive=false){
- const rows=(directory.accounts||[]).filter(account=>['admin','staff'].includes(account.role)&&(includeInactive||account.active==='yes'||account.id===selected));
- return `<option value="">${tr('Choose an employee','选择员工')}</option>`+rows.map(account=>
-  `<option value="${esc(account.id)}"${selected===account.id?' selected':''}>${esc(account.name)}${account.employeeNo?' · XT'+esc(account.employeeNo):''}${account.active==='yes'?'':' · '+tr('Inactive','已停用')}</option>`).join('');
+function payrollEligible(id){
+ return directory.accounts.some(a=>a.id===id&&a.active==='yes'&&['admin','staff'].includes(a.role));
+}
+function payrollEmployeeChoices(original,editing){
+ const selected=original?.employeeId;
+ const options=directory.accounts.filter(a=>(!editing||a.id!==selected)&&a.active==='yes'&&['admin','staff'].includes(a.role)).map(a=>
+  new Option(a.name+(a.employeeNo?' · XT'+a.employeeNo:''),a.id,a.id===selected).outerHTML);
+ if(editing&&original)options.unshift(new Option(payrollEmployeeText(original)+(payrollEligible(selected)?'':' · '+tr('Inactive','已停用')),selected,true,true).outerHTML);
+ return `<option value="">${tr('Choose an employee','选择员工')}</option>`+options.join('');
+}
+function syncHistoricalEmployees(employees){
+ const select=$('#payroll-filter-employee');
+ if(!select)return;
+ const known=new Set(Array.from(select.options,o=>o.value));
+ for(const row of employees){
+  if(!known.has(row.id))select.add(new Option(payrollEmployeeText(row)+' · '+tr('Archived','已归档'),row.id));
+ }
+ select.value=payrollFilters.employee;
+ jq(select).trigger('change.select2');
 }
 function payrollFilterEmployeeChoices(){
  const rows=(directory.accounts||[]).filter(account=>['admin','staff'].includes(account.role));
@@ -68,7 +84,7 @@ function payrollTable(data){
   let actions=action(item,'view','eye',tr('View payroll','查看工资'));
   if(item.status==='unpaid')actions+=action(item,'edit','pencil',tr('Edit payroll','编辑工资'))+action(item,'pay','cash-banknote',tr('Confirm payment','确认支付'))+action(item,'void','ban',tr('Void payroll','作废工资'));
   else if(item.status==='paid')actions+=action(item,'reverse','arrow-back-up',tr('Reverse and re-record','冲销工资并重录'));
-  else actions+=action(item,'rebook','copy',tr('Re-record','重新录入'));
+  else if(payrollEligible(item.employeeId))actions+=action(item,'rebook','copy',tr('Re-record','重新录入'));
   return `<tr data-payroll-id="${esc(item.id)}" data-payroll-status="${esc(item.status)}" data-period-end="${esc(item.periodEnd)}">
    <td data-label="${headers[0]}"><strong>${esc(item.number)}</strong></td>
    <td data-label="${headers[1]}"><strong>${esc(item.employeeName)}</strong><small class="d-block text-muted">${esc(item.employeeNo||'—')}</small></td>
@@ -103,6 +119,7 @@ function paintPayrollResults(){
  box.innerHTML=payrollResultsMarkup();
 }
 async function loadPayroll(){
+ if(page!=='payroll'||!isAdmin())return;
  const serial=++payrollSerial;
  payrollLoading=true;payrollError='';payrollData=null;paintPayrollResults();
  const params=new URLSearchParams();
@@ -121,6 +138,8 @@ async function loadPayroll(){
  let result;
  try{result=await response.json()}catch{if(serial===payrollSerial){payrollLoading=false;payrollError=tr('Unable to load payroll. Try again.','无法加载工资，请重试。');paintPayrollResults()}return}
  if(serial!==payrollSerial||page!=='payroll')return;
+ syncHistoricalEmployees(result.employees);
+ payrollPageNumber=result.page;
  payrollData=result;payrollLoading=false;payrollError='';paintPayrollResults();
 }
 function bindPayrollFilters(){
@@ -139,6 +158,10 @@ function bindPayrollFilters(){
  jq('#payroll-filter-employee').on('change.portal',event=>{payrollFilters.employee=event.target.value;payrollPageNumber=1;loadPayroll()});
  jq('#payroll-filter-status').on('change.portal',event=>{
   payrollFilters.statuses=Array.from(event.target.selectedOptions,option=>option.value);
+  if(!payrollFilters.statuses.length){
+   payrollFilters.statuses=[...PAYROLL_STATUSES];
+   jq(event.target).val(payrollFilters.statuses).trigger('change.select2');
+  }
   payrollPageNumber=1;loadPayroll();
  });
  const range=$('#payroll-filter-range'),picker=range?flatpickr(range,{
@@ -323,7 +346,7 @@ function openPayrollDialog(mode,record,cloneRecord){
   <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${title}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
   <div class="modal-body"><div class="row g-3">
    <div class="col-sm-6"><label class="form-label" for="payroll-kind">${tr('Record type','记录类型')} <span class="text-danger">*</span></label><select id="payroll-kind" class="form-select">${['salary','bonus'].map(key=>`<option value="${key}"${initial.kind===key?' selected':''}>${esc(payrollKindLabel(key))}</option>`).join('')}</select></div>
-   <div class="col-sm-6"><label class="form-label" for="payroll-employee">${tr('Employee','员工')} <span class="text-danger">*</span></label><select id="payroll-employee" name="employeeId" class="form-select">${payrollEmployeeChoices(initial.employeeId,Boolean(initial.employeeId))}</select></div>
+   <div class="col-sm-6"><label class="form-label" for="payroll-employee">${tr('Employee','员工')} <span class="text-danger">*</span></label><select id="payroll-employee" name="employeeId" class="form-select">${payrollEmployeeChoices(seed,editing)}</select></div>
    <div class="col-sm-6"><label class="form-label" for="payroll-period-start">${tr('Period start','工资周期开始')} <span class="text-danger">*</span></label><input class="form-control" id="payroll-period-start" type="date" value="${esc(initial.periodStart||'')}"></div>
    <div class="col-sm-6 payroll-salary-only"><label class="form-label" for="payroll-period-end">${tr('Period end','工资周期结束')} <span class="text-danger">*</span></label><input class="form-control" id="payroll-period-end" type="date" value="${esc(initial.periodEnd||'')}"></div>
    <div class="col-sm-6 payroll-salary-only"><label class="form-label" for="payroll-method">${tr('Calculation method','计薪方式')} <span class="text-danger">*</span></label><select id="payroll-method" class="form-select"><option value="fixed"${initial.method==='fixed'?' selected':''}>${tr('Fixed amount','固定金额')}</option><option value="hourly"${initial.method==='hourly'?' selected':''}>${tr('Hours × hourly rate','工时 × 时薪')}</option></select></div>
@@ -398,7 +421,7 @@ function openPayrollView(record){
   payrollDetailRow(tr('Reversed at','冲销时间'),esc(payrollTimestamp(record.reversedAt)))+
   payrollDetailRow(tr('Reversal adjustment','冲销调整金额'),record.reversal?money(record.reversal.amountCents):'—')+
   payrollDetailRow(tr('Reversal reason','冲销原因'),esc(record.reversedReason||'—')):'';
- const rebook=['reversed','voided'].includes(record.status)?`<button type="button" class="btn btn-outline-primary" data-payroll-action="rebook" data-payroll-id="${esc(record.id)}">${icon('copy')} ${tr('Re-record','重新录入')}</button>`:'';
+ const rebook=['reversed','voided'].includes(record.status)&&payrollEligible(record.employeeId)?`<button type="button" class="btn btn-outline-primary" data-payroll-action="rebook" data-payroll-id="${esc(record.id)}">${icon('copy')} ${tr('Re-record','重新录入')}</button>`:'';
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
   <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${esc(record.number)}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
   <div class="modal-body"><div class="mb-3">${payrollStatusMarkup(record.status)} <span class="text-muted ms-2">${esc(payrollKindLabel(record.kind))}</span></div>

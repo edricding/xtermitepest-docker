@@ -143,7 +143,7 @@ def _employee(cur, employee_id, require_active):
     cur.execute("""SELECT id,employee_no,name,active,password_hash FROM users
         WHERE id=%s AND role IN ('admin','staff') FOR UPDATE""", (employee_id,))
     row = cur.fetchone()
-    if not row:
+    if not row or row[0] != employee_id:
         abort(400)
     if require_active and (not row[3] or not row[4]):
         abort(400)

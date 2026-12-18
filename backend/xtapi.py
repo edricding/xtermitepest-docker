@@ -885,9 +885,13 @@ def payroll_collection():
 @app.get('/api/payroll/<int:payroll_id>')
 def payroll_detail(payroll_id):
     with db() as conn,conn.cursor() as cur:
+        # Read the summary and components from the same database snapshot.
+        conn.begin()
         _,role=identity(cur)
         if role!='admin': abort(403)
-        return payroll.get_record(cur,payroll_id),200,{'Cache-Control':'private, no-store'}
+        result=payroll.get_record(cur,payroll_id)
+        conn.commit()
+        return result,200,{'Cache-Control':'private, no-store'}
 
 @app.put('/api/payroll/<int:payroll_id>')
 def payroll_update(payroll_id):
@@ -918,6 +922,7 @@ def payroll_pay(payroll_id):
         if role!='admin': abort(403)
     files=[(key,upload) for key,upload in request.files.items(multi=True) if upload.filename]
     if len(files)>1 or (files and files[0][0]!='voucher'): abort(400)
+    if any(len(values)!=1 for _,values in request.form.lists()): abort(400)
     voucher=expenses.read_receipt(files[0][1]) if files else None
     with db() as conn,conn.cursor() as cur:
         conn.begin()
