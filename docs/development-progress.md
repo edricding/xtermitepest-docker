@@ -65,3 +65,7 @@ Windows 本机已安装 Docker Desktop 与 WSL。2026-12-17 已通过容器重�
 ## 2026-12-18 工资管理复核
 
 复查 74adfc4 至 935a7a3，修复已删除员工历史筛选与草稿选择、停用员工重录入口、状态多选清空和详情一致性。补测账号删除、非规范员工 ID、重复付款字段。无新增迁移。隔离 Docker MySQL 8.4 运行 migrate.py 两次及 dev.py、accounts_test.py、expenses_test.py、payroll_test.py、notifications_test.py 均通过。Edge 通过本地 API 复核英文 1366px 和中文 390px 的历史筛选、原员工选中及状态复位。未重新演练生产旧库升级、真实 GCS 或生产部署。
+
+## 第四阶段 B 财务统计后端
+
+起点 718c68f。已确认开票日计收入、退款与作废在发生时冲减，采购金额单列，未记录采购付款不扣现金。后端和 CI 已完成，见[财务报表](financial-reports.md)和[前端任务](finance-frontend-task.md)。本地新建 Docker 镜像和一次性 MySQL 8.4，迁移运行两遍，dev.py、账号、支出、工资、通知及 reports_test.py 均通过。跨月样例已逐项对账，含两个普通员工和匿名拒绝、夏令时、逾期余额、数据版本变化、跨页合计。没有部署、连接真实账本或进行生产规模压测。发布仅需现有 0018 完整环境和新 API 镜像，回退应用前同步下线依赖报表的前端。

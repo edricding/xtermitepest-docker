@@ -175,3 +175,7 @@ inspection_items.parent_id 对应 inspections.id（每次保存的新版本）�
 `0015_payroll_items.sql` 新建 `payroll_items`，以 `(parent_id,line_no)` 为主键、`UNIQUE(parent_id,kind)` 限制每类组成最多一行；`amount_cents` 为有符号贡献，扣款为负，工时制基本工资还保存 `hours DECIMAL(8,2)` 与 `rate_cents`。`0016_payroll_adjustments.sql` 新建 `payroll_adjustments`，`payroll_id` 主键保证每条已付记录最多冲销一次，保存原应付的负数、原因、操作人和时间，不替换原付款。
 
 `0017_payroll_cost_view.sql` 创建只读 `payroll_cost_read`：未作废原记录取正数，冲销取负数，`attribution_date` 统一为原工资 `period_end`，金额相加后冲销对净额为零；含未付工资的权责发生费用，不包含已作废工资。`0018_payroll_cashflow_view.sql` 创建只读 `payroll_cashflow_read`：只取实际确认支付且实付大于零的 paid/reversed 原记录，按实际 `payment_date`（`cash_date`）列现金，冲销调整不是现金事件；已冲销原付款仍保留。两视图不存数据，不能彼此相加，详见[管理员工资](payroll.md)。
+
+## 第四阶段 B 财务统计后端
+
+直接读取 invoices、payments、stock_movements、products、expense_finance_read、payroll_cost_read、payroll_cashflow_read。沿用 0018 及以前的迁移，无新表。不能从当前支付状态推算历史欠款。详见[口径](financial-reports.md)。

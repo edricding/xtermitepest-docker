@@ -14,6 +14,8 @@
 !mailer.py
 !accounts_test.py
 !finance.py
+!reports.py
+!reports_test.py
 !expenses.py
 !expenses_test.py
 !payroll.py

@@ -6,6 +6,7 @@ import mailer
 import expenses
 import payroll
 import finance
+import reports
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
 class PasswordChangeRequired(Exception): pass
@@ -962,3 +963,17 @@ def payroll_voucher(payroll_id):
         'Content-Disposition':f'{mode}; filename="{safe}"',
         'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
         'X-Robots-Tag':'noindex, nofollow, noarchive'})
+
+
+@app.get('/api/finance/summary', defaults={'details': False})
+@app.get('/api/finance/details', defaults={'details': True})
+def financial_report(details):
+    with db() as conn, conn.cursor() as cur:
+        cur.execute("SET time_zone='+00:00'")
+        cur.execute("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        conn.begin()
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        result=reports.report(conn,request.args,details)
+        conn.commit()
+        return result,200,{'Cache-Control':'private, no-store'}

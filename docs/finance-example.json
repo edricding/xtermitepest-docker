@@ -1,0 +1,204 @@
+{
+  "summary": {
+    "asOf": "2026-12-18",
+    "currency": "AUD",
+    "eventCount": 46,
+    "expenseCategories": [
+      {
+        "amountCents": 1200,
+        "category": "fuel"
+      },
+      {
+        "amountCents": 300,
+        "category": "office"
+      }
+    ],
+    "from": "2024-11-01",
+    "includesPurchasePayments": false,
+    "months": [
+      {
+        "from": "2024-11-01",
+        "month": "2024-11",
+        "to": "2024-11-30",
+        "totals": {
+          "expensePayments": 0,
+          "expenses": 1200,
+          "grossProfit": 32000,
+          "invoiced": 38000,
+          "marginBps": 6789,
+          "materials": 6000,
+          "netReceipts": 20000,
+          "netRevenue": 38000,
+          "operatingCosts": 6200,
+          "operatingProfit": 25800,
+          "outstanding": 18000,
+          "overdue": 0,
+          "payroll": 5000,
+          "payrollPayments": 0,
+          "purchases": 30000,
+          "receipts": 20000,
+          "recordedCashChange": 20000,
+          "refundAdjustments": 0,
+          "refunds": 0,
+          "voidAdjustments": 0
+        }
+      },
+      {
+        "from": "2024-12-01",
+        "month": "2024-12",
+        "to": "2024-12-31",
+        "totals": {
+          "expensePayments": 1200,
+          "expenses": 300,
+          "grossProfit": -19500,
+          "invoiced": 5000,
+          "marginBps": null,
+          "materials": -3500,
+          "netReceipts": -11000,
+          "netRevenue": -23000,
+          "operatingCosts": 300,
+          "operatingProfit": -19800,
+          "outstanding": 6000,
+          "overdue": 6000,
+          "payroll": 0,
+          "payrollPayments": 6000,
+          "purchases": 0,
+          "receipts": 2000,
+          "recordedCashChange": -18200,
+          "refundAdjustments": 13000,
+          "refunds": 13000,
+          "voidAdjustments": 15000
+        }
+      }
+    ],
+    "timeZone": "Australia/Adelaide",
+    "to": "2024-12-31",
+    "totals": {
+      "expensePayments": 1200,
+      "expenses": 1500,
+      "grossProfit": 12500,
+      "invoiced": 43000,
+      "marginBps": 4000,
+      "materials": 2500,
+      "netReceipts": 9000,
+      "netRevenue": 15000,
+      "operatingCosts": 6500,
+      "operatingProfit": 6000,
+      "outstanding": 6000,
+      "overdue": 6000,
+      "payroll": 5000,
+      "payrollPayments": 6000,
+      "purchases": 30000,
+      "receipts": 22000,
+      "recordedCashChange": 1800,
+      "refundAdjustments": 13000,
+      "refunds": 13000,
+      "voidAdjustments": 15000
+    },
+    "unit": "cent",
+    "version": "93c43dc7c0b2b38538a473f32506a4cb1e23c43af04f3e263086f2b927507607"
+  },
+  "details": {
+    "asOf": "2026-12-18",
+    "category": null,
+    "currency": "AUD",
+    "from": "2024-11-01",
+    "includesPurchasePayments": false,
+    "items": [
+      {
+        "contributionCents": -5000,
+        "date": "2024-12-20",
+        "invoiceNumber": "report-C",
+        "serviceId": "report-C",
+        "source": "void",
+        "sourceId": "report-C"
+      },
+      {
+        "contributionCents": 1000,
+        "date": "2024-12-20",
+        "payrollNumber": "report-2",
+        "source": "reversal",
+        "sourceId": "2"
+      },
+      {
+        "contributionCents": -1000,
+        "date": "2024-12-20",
+        "payrollNumber": "report-2",
+        "source": "payroll",
+        "sourceId": "2"
+      },
+      {
+        "contributionCents": -10000,
+        "date": "2024-12-18",
+        "invoiceNumber": "report-B",
+        "serviceId": "report-B",
+        "source": "void",
+        "sourceId": "report-B"
+      },
+      {
+        "contributionCents": 4000,
+        "date": "2024-12-18",
+        "invoiceNumber": "report-B",
+        "productCategory": "consumable",
+        "productId": "report-demo",
+        "serviceId": null,
+        "source": "reverse",
+        "sourceId": "report-Breverse"
+      },
+      {
+        "contributionCents": -10000,
+        "date": "2024-12-15",
+        "invoiceNumber": "report-B",
+        "method": null,
+        "serviceId": "report-B",
+        "source": "refund",
+        "sourceId": "Brefund"
+      },
+      {
+        "contributionCents": -3000,
+        "date": "2024-12-04",
+        "invoiceNumber": "report-A",
+        "method": null,
+        "serviceId": "report-A",
+        "source": "refund",
+        "sourceId": "Arefund"
+      },
+      {
+        "contributionCents": -500,
+        "date": "2024-12-02",
+        "invoiceNumber": "report-C",
+        "productCategory": "consumable",
+        "productId": "report-demo",
+        "serviceId": null,
+        "source": "issue",
+        "sourceId": "report-Cissue"
+      },
+      {
+        "contributionCents": 5000,
+        "date": "2024-12-02",
+        "invoiceNumber": "report-C",
+        "serviceId": "report-C",
+        "source": "invoice",
+        "sourceId": "report-C"
+      },
+      {
+        "category": "office",
+        "contributionCents": -300,
+        "date": "2024-12-01",
+        "source": "expense",
+        "sourceId": "41"
+      }
+    ],
+    "limit": 10,
+    "metric": "operatingProfit",
+    "month": null,
+    "page": 1,
+    "pages": 3,
+    "timeZone": "Australia/Adelaide",
+    "to": "2024-12-31",
+    "total": 28,
+    "totalCents": 6000,
+    "unit": "cent",
+    "version": "93c43dc7c0b2b38538a473f32506a4cb1e23c43af04f3e263086f2b927507607"
+  }
+}

@@ -74,3 +74,7 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 ## 2026-12-18 工资管理复核
 
 工资请求的 employeeId 必须匹配目录中的原始 ID（区分大小写）。确认支付的 multipart 表单不得重复提交同名字段，歧义请求返回 400 且不记账。GET /api/payroll 的 employees 包含已从账号目录移除的历史领取人，仅用于历史筛选。
+
+## 第四阶段 B 财务统计后端
+
+管理员 GET /api/finance/summary 和 GET /api/finance/details 提供经营利润、实际收付款、期末余额、分类、趋势与贡献明细。详见[筛选和响应契约](financial-reports.md)。
