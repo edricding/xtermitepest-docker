@@ -38,12 +38,10 @@
     const panel = get('.visit-info');
     panel.innerHTML = '<h3>'+fullDate(day)+'</h3>'+slots.map((state,i)=>
       '<div>'+periods[i]+'<span><i class="'+state+'"></i>'+labels[state]+'</span></div>').join('');
-    const unavailable = slots.every(state=>state==='full');
     const link = get('.visit a');
-    link.firstChild.textContent = unavailable ? tr('Ask about other dates','咨询其他日期') : tr('Enquire about this date','咨询当天上门服务');
-    const message = unavailable ? tr('Could you suggest an alternative to ','请问除了这一天，还有哪些日期可以预约？') :
-      tr('Could you confirm a pest control visit on ','请帮我确认这天的上门时间：');
-    link.href='sms:'+(availabilityStore.phone||'0433458491')+'?body='+encodeURIComponent(message+day);
+    link.firstChild.textContent = tr('Enquire about this date','咨询当天上门服务');
+    link.dataset.enquiryDate = format(day,{year:'numeric',month:'long',day:'numeric'});
+    link.setAttribute('aria-haspopup','dialog');
   }
   function render(keep=false) {
     section.hidden = !settings.visible;

@@ -13,9 +13,9 @@
  ];
  box.innerHTML=`<button type="button" aria-label="${t('Close','关闭')}" class="dismiss">×</button>
  <span class="section-label">${t('CONTACT US','联系我们')}</span>
- <h2 id="enquiry-title">${t('Send us a message','在线留言')}</h2>
- <form novalidate>${fields.map(([key,label,type,max,auto],i)=>`<label>${label} ${i<3?'<b>*</b>':'<small>'+t('optional','选填')+'</small>'}
- ${i===4?'<textarea rows="3"':'<input type="'+type+'"'} name="${key}" maxlength="${max}" autocomplete="${auto}" aria-describedby="err-${key}" ${i<3?'required':''}>${i===4?'</textarea>':''}
+ <h2 class="section-title" id="enquiry-title">${document.getElementById('contact-heading').textContent}</h2>
+ <form novalidate>${fields.map(([key,label,type,max,auto],i)=>`<label>${label} ${i<2?'<b>*</b>':'<small>'+t('optional','选填')+'</small>'}
+ ${i===4?'<textarea rows="3"':'<input type="'+type+'"'} name="${key}" maxlength="${max}" autocomplete="${auto}" aria-describedby="err-${key}" ${i<2?'required':''}>${i===4?'</textarea>':''}
  <em id="err-${key}" aria-live="polite"></em></label>`).join('')}
  <div class="challenge"></div>
  <button disabled class="send">${t('Send message','发送留言')}</button></form>
@@ -37,7 +37,7 @@
   let valid=true;
   fields.slice(0,3).forEach(([key],i)=>{
    const el=form.elements[key],v=el.value.trim();
-   const ok=i===0?!!v:i===1?/^\+?[0-9 ()-]+$/.test(v)&&/^\d{8,15}$/.test(v.replace(/\D/g,'')):/^[-\w+]+(?:[.][-\w+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}$/.test(v);
+   const ok=i===0?!!v:i===1?/^\+?[0-9 ()-]+$/.test(v)&&/^\d{8,15}$/.test(v.replace(/\D/g,'')):!v||/^[-\w+]+(?:[.][-\w+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}$/.test(v);
    if(!ok)valid=false;
    if(all||el.dataset.touched){
     el.setAttribute('aria-invalid',String(!ok));
@@ -72,21 +72,37 @@
   }catch{note.textContent=unavailable}
   finally{loading=false}
  }
- trigger.onclick=e=>{
+ const drafts=new Map();
+ let opener=trigger, activeDate='';
+ function openEnquiry(e){
   e.preventDefault();
+  opener=e.currentTarget;
+  activeDate=opener.dataset.enquiryDate||'';
+  const text=activeDate?t(
+   `Hi, could you visit on ${activeDate} for pest control?\n\nHere’s what I’ve noticed: `,
+   `您好，请问${activeDate}可以上门除虫吗？\n\n我发现的情况是：`):'';
+  const message=form.elements.message;
+  message.value=drafts.get(activeDate)??text;
+  message.rows=activeDate?5:3;
+  message.nextElementSibling.textContent=activeDate?t('Tell us what you’ve seen, where you saw it and when it started.','可以补充一下发现了什么虫、出现在哪里，以及从什么时候开始。'):'';
+  message.nextElementSibling.className='enquiry-help';
   // Google mounts its challenge under body, outside a modal dialog's top layer.
   shade.hidden=false;
   page.forEach(el=>el.inert=true);
   box.show();
+  box.scrollTop=0;
   if(widget!==undefined&&!busy&&!token){grecaptcha.reset(widget);note.textContent=hint}
   if(form.hidden){form.hidden=false;note.textContent=hint}
   load();
  };
+ trigger.onclick=openEnquiry;
+ document.querySelector('#availability .visit a').onclick=openEnquiry;
  box.querySelector('.dismiss').onclick=()=>box.close();
  box.onclose=()=>{
   shade.hidden=true;
   page.forEach(el=>el.inert=false);
-  trigger.focus({preventScroll:true});
+  if(!form.hidden)drafts.set(activeDate,form.elements.message.value);
+  opener.focus({preventScroll:true});
   if(widget!==undefined&&!busy){grecaptcha.reset(widget);token='';validate()}};
  form.onsubmit=async e=>{
   e.preventDefault();validate(true);
@@ -97,9 +113,9 @@
   try{
    const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
    if(!r.ok||!(await r.json()).accepted)throw Error();
-   form.reset();form.hidden=true;
+   form.reset();drafts.clear();form.hidden=true;
    for(const el of form.elements)delete el.dataset.touched;
-   note.textContent=t('Thanks for getting in touch. We’ll reply by phone or email.','留言已发送，我们会通过电话或邮件联系您。');
+   note.textContent=data.email?t('Thanks for getting in touch. We’ll reply by phone or email.','留言已发送，我们会通过电话或邮件联系您。'):t('Thanks for getting in touch. We’ll call you back.','留言已发送，我们会通过电话联系您。');
   }catch{note.textContent=t('Could not send. Verify again and retry, or call us.','发送失败，请重新验证后再试，或致电我们。')}
   finally{form.inert=false;busy=false;token='';grecaptcha.reset(widget);validate()}
  };

@@ -145,17 +145,20 @@ def contact_message(site, data):
     config = configuration(site)
     prefs = preferences(site)
     company = site['company']
+    email=data.get('email')
+    phone=''.join(c for c in data['phone'] if c in '+0123456789')
     subject = 'X Termite | Website enquiry'
     fields = dict(title='New enquiry',category='CONTACT US',preheader='Message from the website',
                   greeting='From '+data['title'],message=data.get('message') or 'No message included.',
-                  detail_title=data['phone'],detail_text=data['email'],detail_note='',
+                  detail_title=data['phone'],detail_text=email or 'Phone only',detail_note='',
                   detail_footer='Address: '+(data.get('address') or 'Not supplied'),
-                  instructions='Reply to this email to contact the visitor.',
-                  action_url='mailto:'+data['email'],action_label='Reply by email',
+                  instructions='Reply to this email to contact the visitor.' if email else 'Please call the visitor.',
+                  action_url='mailto:'+email if email else 'tel:'+phone,
+                  action_label='Reply by email' if email else 'Call visitor',
                   closing='Website enquiries',sender=company['name'],phone=company['phone'],
                   contact=company['email'],origin=config['origin'],host=urlsplit(config['origin']).netloc)
     plain='\n'.join(fields[k] for k in ('greeting','detail_title','detail_text','detail_footer','message'))
-    message=_render(config,dict(prefs,reply=data['email']),fields,subject,plain,prefs['recipient'])
+    message=_render(config,dict(prefs,reply=email),fields,subject,plain,prefs['recipient'])
     _deliver(config,message)
 
 
@@ -166,7 +169,8 @@ def _render(config, prefs, fields, subject, plain, to_email):
     message = EmailMessage()
     message['Subject'] = subject
     message['From'] = Address(prefs['name'],addr_spec=config['sender'])
-    message['Reply-To'] = Address(addr_spec=prefs['reply'])
+    if prefs['reply']:
+        message['Reply-To'] = Address(addr_spec=prefs['reply'])
     message['To'] = to_email
     message['Date'] = formatdate(localtime=False)
     message['Message-ID'] = make_msgid(domain='xtermitepest.local')

@@ -219,7 +219,8 @@ def main():
                          recipient='wrong@example.invalid',message='<script>test</script>')
             ok(visitor.post('/api/contact',json=enquiry),403)
             enquiry['token']='fake'
-            for key in ('title','phone','email'):
+            ok(visitor.post('/api/contact',json={**enquiry,'email':'bad'}),400)
+            for key in ('title','phone'):
                 ok(visitor.post('/api/contact',json={**enquiry,key:' '}),400)
             with patch('requests.post') as google:
                 google.return_value.json.return_value=dict(success=True,hostname='wrong.invalid')
@@ -232,6 +233,13 @@ def main():
             assert str(msg['Reply-To'])==enquiry['email']
             assert '&lt;script&gt;' in msg.get_body(preferencelist=('html',)).get_content()
             assert not messages_for(enquiry['recipient'])
+            with patch('requests.post') as google:
+                google.return_value.json.return_value=dict(success=True,hostname='localhost')
+                for optional in ({},{'email':''}):
+                    ok(visitor.post('/api/contact',json=dict(title='Test',phone='0400 000 000',token='fake',**optional)),200)
+                    msg=messages_for(prefs['recipient'])[-1]
+                    assert not msg['Reply-To']
+                    assert 'tel:0400000000' in msg.get_body(preferencelist=('html',)).get_content()
         finally:
             with db() as conn,conn.cursor() as cur:
                 cur.execute("DELETE FROM settings WHERE name='contactCaptcha' AND config->>'$.key'='test'")

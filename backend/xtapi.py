@@ -746,13 +746,13 @@ def contact_send():
     if not 1<=len(data.get('title',''))<=60 or not data['title'].isprintable(): abort(400)
     phone=data.get('phone','')
     if not re.fullmatch(r'\+?[0-9 ()-]{8,32}',phone) or not 8<=len(re.sub(r'\D','',phone))<=15: abort(400)
-    if len(data.get('email',''))>200 or not re.fullmatch(r'[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}',data.get('email','')): abort(400)
+    if data.get('email') and (len(data['email'])>200 or not re.fullmatch(r'[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}',data['email'])): abort(400)
     if len(data.get('address',''))>240 or len(data.get('message',''))>2000: abort(400)
     if not 1<=len(data.get('token',''))<=8192: abort(403)
     with db() as conn,conn.cursor() as cur:
         keys=contact_keys(cur)
         site=site_config.read(cur)
-        if not site['modules'].get('contact'): abort(403)
+        if not any(site['modules'].get(k) for k in ('contact','availability')): abort(403)
         # Bound Google requests independently of visitor-controlled headers.
         cur.execute("""UPDATE settings SET config=JSON_SET(config,'$.count',
             IF(config->>'$.day'=UTC_DATE(),CAST(COALESCE(config->>'$.count',0) AS UNSIGNED)+1,1),'$.day',CAST(UTC_DATE() AS CHAR))

@@ -1,7 +1,10 @@
 body:has(#enquiry[open]){overflow:hidden}
 #enquiry{position:fixed;inset:0;z-index:100001;margin:auto;width:min(590px,94vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;padding:clamp(20px,4vw,36px);background:#101620;color:white;border:1px solid #35404f;border-radius:20px;box-shadow:0 24px 90px #0006}
 #enquiry-shade{position:fixed;inset:0;z-index:100000;background:rgb(6 13 24 / 75%);backdrop-filter:blur(4px)}
-#enquiry h2{font-size:clamp(25px,4vw,34px);font-weight:800;letter-spacing:-.035em;margin:10px 0 22px;line-height:1.15}
+#enquiry .section-label{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:700;letter-spacing:.15em;line-height:1.5}
+#enquiry .section-title{font-size:clamp(27px,3.2vw,43px);font-weight:700;letter-spacing:-.038em;margin:14px 0 22px;line-height:1.13;text-wrap:balance;color:white}
+html[lang="zh-Hans"] #enquiry .section-title{letter-spacing:0;line-height:1.24}
+#enquiry .enquiry-help{color:#c3cedf;font-weight:400;margin-top:6px}
 #enquiry .dismiss{background:#232e3e;position:absolute;right:14px;top:10px;color:#dde3eb;font:28px/42px Arial;width:42px;border-radius:50%}
 #enquiry .dismiss:hover{background:#293141}
 #enquiry form:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:16px}
