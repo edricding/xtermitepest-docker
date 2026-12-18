@@ -1,5 +1,16 @@
 # 当前进度
 
+## V1.0.0 生产发布（2026-12-18 UTC）
+
+生产版本为 `c4dc45efdf43162ca00e8f7cbb1f7ac01af4913e`，上一版本为 `65fb369`。[GitHub Actions](https://github.com/edricding/xtermitepest-docker/actions/runs/50254786580) 测试及镜像发布成功。官网和后台业务模块已上线，本文下方早期的未部署描述保留作历史记录。
+
+- 先暂停自动更新，在 VM 的 /opt/xt/pre-v1-<UTC时间>/ 保存原配置、版本标记和 SQL 压缩包。备份时间为 08:12:25 UTC。私有桶 backups/pre-v1/ 下的独立副本与本地逐字节一致。临时验证库恢复成功，原有两条账号记录，订单和发票均为空。验证库已清理。配置备份含敏感环境文件，只保留在受限目录。
+- 核对四个文件的 SHA-256，更新 images.yml、xt.conf、deploy.sh 和 xt-cron。通过 Nginx 检查后应用 0002 至 0018，只替换 api、web，保留 MySQL 容器及卷。确认 18 条迁移、两个账号、三个视图和站点配置。自动发布已恢复，.previous 指向上一版。回退前核查新增数据和待改密账号，镜像回退不会还原数据库。
+- cron 处于活动状态，已安装每五分钟的通知检查，手动执行成功。API 容器读取 GCS 备份并核对 SHA-256。外部 HTTPS 验证中英文官网、登录、公开设置和日历返回 200，匿名后台重定向至登录页，受保护的业务接口返回 401，无效 PDF 令牌和缺失页面返回 404。
+- SMTP 未配置，临时密码邮件不可用。未代用户登录、修改银行资料、创建生产单据或上传测试照片。下一步按 TODO 完成实际业务验收。生产部署继续以 deploy-完整哈希的 GitHub Release 为准，v1.0.0 仅为 Git 标签，不要用无镜像的普通 Release 覆盖 latest。
+
+## 早期开发记录
+
 已上线登录、退出、MySQL 会话与账号管理。生产使用悉尼 xt-web、Docker、Nginx 和 MySQL。GitHub Actions 首次通过的版本为 5639aee。生产每 3 分钟检查公开 Release。
 
 Customers 已在开发分支接入 MySQL，旧浏览器客户资料保留在原位置，未自动导入。
