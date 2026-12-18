@@ -56,6 +56,8 @@ def configuration():
     security = os.environ.get('XT_SMTP_SECURITY', 'starttls').strip().lower()
     if security not in ('starttls', 'ssl', 'none'):
         raise MailNotConfigured('XT_SMTP_SECURITY is invalid')
+    if security == 'none' and host not in ('localhost','127.0.0.1','::1'):
+        raise MailNotConfigured('Unencrypted SMTP requires a loopback address')
     username = os.environ.get('XT_SMTP_USERNAME', '')
     password = os.environ.get('XT_SMTP_PASSWORD', '')
     if bool(username) != bool(password):

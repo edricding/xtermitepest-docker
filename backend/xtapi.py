@@ -115,12 +115,15 @@ def manage(action):
         conn.begin()
         uid, role = identity(cur,allow_password_change=action=='complete-reset')
         if action=='complete-reset':
-            cur.execute('SELECT must_change_password FROM users WHERE id=%s FOR UPDATE',(uid,))
+            cur.execute('SELECT must_change_password,password_hash FROM users WHERE id=%s FOR UPDATE',(uid,))
             row=cur.fetchone()
             if not row or not row[0]:
                 abort(409)
+            password=custom_password(data)
+            if check_password_hash(row[1],password):
+                return {'error':'temporary_password_reused'},400
             cur.execute('UPDATE users SET password_hash=%s,must_change_password=0 WHERE id=%s',
-                        (hash_password(custom_password(data)),uid))
+                        (hash_password(password),uid))
             cur.execute('DELETE FROM sessions WHERE user_id=%s',(uid,))
             conn.commit()
             return '',204

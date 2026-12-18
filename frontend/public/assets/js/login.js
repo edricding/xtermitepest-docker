@@ -137,6 +137,11 @@ if (dialogForm) {
         location.replace(chinese ? 'login-zh.html' : 'login.html');
         return;
       }
+      const failure = await response.json().catch(() => ({}));
+      if (failure?.error === 'temporary_password_reused') {
+        showDialogFieldError(dialogNew, dialogNewError, chinese ? '新密码不能与临时密码相同。' : 'Choose a password different from your temporary password.');
+        return;
+      }
       showDialogError(response.status === 400 ? messages.policy : messages.server);
     } finally {
       dialogSubmit.disabled = false;

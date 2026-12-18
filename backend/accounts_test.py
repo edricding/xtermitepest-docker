@@ -193,6 +193,9 @@ def main():
         ok(forced.post('/api/accounts/complete-reset', json=dict(
             password='Different Valid Pass 123', confirm='Another Valid Pass 123')), 400)
         ok(forced.get('/api/directory'), 403)
+        reused = ok(forced.post('/api/accounts/complete-reset', json=dict(password=temporary, confirm=temporary)), 400)
+        assert reused.json['error'] == 'temporary_password_reused'
+        ok(forced.get('/api/directory'), 403)
         final_password = '  Final Forced Password 123  '
         ok(forced.post('/api/accounts/complete-reset', json=dict(
             password=final_password, confirm=final_password)), 204)
