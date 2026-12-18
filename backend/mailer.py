@@ -3,6 +3,11 @@
 Credentials and message bodies are never logged. Missing configuration is an
 explicit error; there is no built-in fallback password or mail transport.
 """
+import json
+import base64
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from pathlib import Path
 from email.headerregistry import Address
 import html
@@ -39,7 +44,13 @@ def _origin():
     return origin
 
 
-def configuration():
+def configuration(site=None):
+    token = (site or {}).get('emailSettings', {}).get('transport')
+    if token:
+        try:
+            return dict(json.loads(_cipher().decrypt(token.encode())), origin=_origin())
+        except InvalidToken:
+            raise MailNotConfigured('Re-enter SMTP credentials') from None
     host = os.environ.get('XT_SMTP_HOST', '').strip()
     sender = os.environ.get('XT_SMTP_FROM', '').strip()
     missing = [name for name, value in (('XT_SMTP_HOST', host), ('XT_SMTP_FROM', sender)) if not value]
@@ -69,14 +80,19 @@ def configuration():
 
 
 def preferences(site):
+    fields = dict(host=os.getenv('XT_SMTP_HOST',''), port=os.getenv('XT_SMTP_PORT','587'),
+                  username=os.getenv('XT_SMTP_USERNAME',''), hasPassword=False)
     default = os.getenv('XT_SMTP_FROM', '').strip()
     saved = site.get('emailSettings', {})
     try:
-        configuration()
+        cfg = configuration(site)
+        default = cfg['sender']
+        fields.update(host=cfg['host'], port=str(cfg['port']), username=cfg['username'],
+                      hasPassword=bool(cfg['password']))
         ready = True
     except MailNotConfigured:
         ready = False
-    return dict(sender=default, configured=ready,
+    return dict(**fields, providers=list(PROVIDERS), sender=default, configured=ready,
                 name=saved.get('name') or site['company']['name'],
                 reply=saved.get('reply') or default,
                 recipient=saved.get('recipient') or default)
@@ -141,8 +157,12 @@ def _message(to_name, to_email, temporary, reset, config, site):
 
 
 def send_temporary_password(to_name, to_email, temporary, reset=False, *, site):
-    config = configuration()
+    config = configuration(site)
     message = _message(to_name, to_email, temporary, reset, config, site)
+    _deliver(config, message)
+
+
+def _deliver(config, message=None):
     try:
         if config['security'] == 'ssl':
             client = smtplib.SMTP_SSL(config['host'], config['port'], timeout=config['timeout'],
@@ -156,11 +176,59 @@ def send_temporary_password(to_name, to_email, temporary, reset=False, *, site):
                 client.ehlo()
             if config['username']:
                 client.login(config['username'], config['password'])
-            client.send_message(message)
+            if message is not None:
+                client.send_message(message)
         finally:
             try:
                 client.quit()
             except Exception:
                 client.close()
-    except (smtplib.SMTPException, OSError):
+    except (smtplib.SMTPException, OSError, ValueError, UnicodeError):
         raise MailDeliveryError('temporary password email was not accepted by SMTP') from None
+
+
+# Restrict outgoing connections to known submission endpoints.
+PROVIDERS = {
+    'smtp.gmail.com': (587, 465),
+    'smtp.office365.com': (587,),
+    'smtp.zoho.com.au': (587, 465),
+    'smtp.zoho.com': (587, 465),
+    'smtp.fastmail.com': (587, 465),
+    'smtp.mail.yahoo.com': (587, 465),
+}
+
+
+def _cipher():
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
+               info=b'xt/smtp/transport/v1').derive(os.environ['MYSQL_PASSWORD'].encode())
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def verify_transport(site, data):
+    from flask import abort
+    keys = ('host', 'port', 'username', 'sender', 'password')
+    if not any(k in data for k in keys):
+        return site.get('emailSettings', {}).get('transport')
+    if not all(isinstance(data.get(k,''), str) for k in keys):
+        abort(400)
+    host, port, username, sender, password = (data.get(k,'') for k in keys)
+    if port not in ('465','587') or int(port) not in PROVIDERS.get(host, ()):
+        abort(400)
+    if not username.isascii() or not username.isprintable() or not 1 <= len(username) <= 254:
+        abort(400)
+    if len(sender)>200 or not re.fullmatch(r"[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}",sender):
+        abort(400)
+    if not password:
+        old = configuration(site)
+        if (old['host'],old['username']) != (host,username):
+            abort(400)
+        password = old['password']
+    if host == 'smtp.gmail.com':
+        password = password.replace(' ', '')
+    if not password or not password.isascii() or not password.isprintable() or len(password)>512:
+        abort(400)
+    cfg = dict(host=host, port=int(port), username=username, sender=sender,
+               security='ssl' if port=='465' else 'starttls', password=password, timeout=8)
+    _origin()
+    _deliver(cfg)
+    return _cipher().encrypt(json.dumps(cfg).encode()).decode()

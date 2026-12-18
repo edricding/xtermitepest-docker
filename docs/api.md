@@ -82,3 +82,8 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 ## 第四阶段 B 财务统计后端
 
 管理员 GET /api/finance/summary 和 GET /api/finance/details 提供经营利润、实际收付款、期末余额、分类、趋势与贡献明细。详见[筛选和响应契约](financial-reports.md)。
+
+## 管理员邮件设置
+
+- GET /api/settings 返回管理员可见的 emailSettings。PUT /api/settings/email 传 name、reply、recipient、revision，更新 settings.site。可同时传 host、port（字符串 587 或 465）、username、sender、password。省略整组保留原设置。更换服务器或账号必须重填密码。认证失败返回 502，不提交更改。GET 仅返回非密钥字段、providers 和 hasPassword。
+- POST /api/settings/email/test 仅传 revision。发送到已保存的内部邮箱。200 accepted 仅表示 SMTP 接受，403 无权限，409 版本冲突，503 配置不全，502 SMTP 发送失败。详见 [账号与邮件](accounts.md)。

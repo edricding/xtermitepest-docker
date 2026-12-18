@@ -26,6 +26,7 @@ function applySettings(cfg){
 async function fetchSettings(url='/api/settings',options={}){
  const response=await fetch(url,{cache:'no-store',...options});
  if(response.status===401)location.replace('../login.html');
+ if(response.status===502&&url==='/api/settings/email')throw Error(tr('SMTP verification failed. Check your server, username and app password. No changes were saved.','SMTP 验证失败，请核对服务器、账号和应用专用密码。原配置未变。'));
  if(response.status===409)throw Error(tr('Settings changed. Reload before saving.','设置已变更，请刷新后再保存。'));
  if(response.status===403)throw Error(tr('You do not have permission.','当前账号无权操作。'));
  if(!response.ok)throw Error(tr('Check your settings and try again.','请检查设置后重试。'));
@@ -726,10 +727,16 @@ function emailSettings(){
  return `<div class="row"><div class="col-xl-7"><form class="card" id="email-form">
  <div class="card-header"><h4 class="header-title">${tr('Outgoing email','发件设置')}</h4></div>
  <div class="card-body row g-3">
- <div class="col-12"><label for="smtp-from" class="form-label">${tr('Sender email','发件邮箱')}</label>
- <input id="smtp-from" class="form-control" readonly value="${esc(m.sender||'—')}">
- <small class="text-muted">${tr('Managed on the SMTP server.','由服务器上的 SMTP 配置管理。')}</small></div>
- ${input('name',tr('Sender name','发件人名称'),'text')}
+ <div class="col-md-7"><label class="form-label" for="mail-host">${tr("SMTP server","SMTP 服务器")}</label>
+ <select class="form-select" id="mail-host" name="host" required>${(m.providers||[]).map(h=>`<option ${h===m.host?'selected':''}>${esc(h)}</option>`).join('')}</select></div>
+ <div class="col-md-5"><label class="form-label" for="mail-port">${tr('Port and encryption','端口与加密')}</label>
+ <select class="form-select" id="mail-port" name="port"><option value="587">587 · STARTTLS</option><option value="465" ${m.port==='465'?'selected':''}>465 · TLS</option></select></div>
+ ${input('username',tr('SMTP username','SMTP 登录账号'),'text')}
+ <div class="col-12"><label class="form-label" for="mail-password">${tr('App password','应用专用密码')}</label>
+ <input id="mail-password" name="password" type="password" autocomplete="new-password" maxlength="512" class="form-control" ${m.hasPassword?'':'required'}>
+ <small class="text-muted">${tr('Leave blank to keep the password for this server and account.','服务器和账号不变时，留空即可保留原密码。')}</small></div>
+ ${input('sender',tr('Sender email','发件邮箱'))}
+  ${input('name',tr('Sender name','发件人名称'),'text')}
  ${input('reply',tr('Reply-to email','回复邮箱'))}
  ${input('recipient',tr('Internal inbox','内部收件邮箱'))}
  <div role="alert" class="text-danger"></div></div>
@@ -798,6 +805,12 @@ async function saveSettings(e){
  const button=form.querySelector('button');
  button.disabled=true;
  try{
+  if(form.id==='email-form'){
+   values.password=form.elements.password.value;
+   const m=settings.emailSettings;
+   if(!values.password&&(values.host!==m.host||values.username!==m.username))throw Error(tr('Enter the app password for this account.','更换服务器或账号后，请输入应用专用密码。'));
+   alert.textContent=tr('Verifying SMTP…','正在验证 SMTP…');
+  }
   await updateSettings(form.id.split('-')[0],values);
   render();notify(tr('Settings saved','设置已保存'));
  }catch(err){alert.textContent=err.message}
@@ -1614,6 +1627,17 @@ function drawPortal(db){
  if($('#mail-test'))$('#mail-test').onclick=sendMailTest;
  for(const form of document.querySelectorAll('#bank-form,#company-form,#email-form'))form.onsubmit=saveSettings;
  showPhotos();
+ const host=$('#mail-host');
+ if(host){
+  const syncPort=()=>{
+   const port=$('#mail-port'),office=host.value==='smtp.office365.com';
+   port.options[1].disabled=office;
+   if(office)port.value='587';
+   jq(port).trigger('change');
+  };
+  jq(host).on('change',syncPort);
+  syncPort();
+ }
  enhanceSelects($('#content'));
  if(page==='inventory')bindStock();
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}

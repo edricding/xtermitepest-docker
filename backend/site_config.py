@@ -36,6 +36,9 @@ def write(cur,section,data):
             value=data.get(key,'').strip()
             if len(value)>200 or not re.fullmatch(r"[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}",value): abort(400)
             values[key]=value
+        import mailer
+        transport=mailer.verify_transport(cfg,data)
+        if transport: values['transport']=transport
         cfg['emailSettings']=values
     elif section=='bank':
         bank={k:data.get(k,'').strip() for k in ('bankName','bsb','bankNumber')}

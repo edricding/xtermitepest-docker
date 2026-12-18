@@ -1,6 +1,6 @@
 # X Termite 接手指南
 
-生产 V1.0.0 已于 2026-12-18 部署，版本 c4dc45e。请先阅读[发布记录](docs/development-progress.md)和[生产待办](docs/TODO.md)，不要重复初始化数据库。
+生产 V1.1.0 邮件基础版已部署，版本 60ce53c。后续 SMTP 自助配置见 [账号与邮件](docs/accounts.md)，上线版本以 /version.txt 为准。请先阅读[发布记录](docs/development-progress.md)和[生产待办](docs/TODO.md)，不要重复初始化数据库。
 
 给 DeepSeek、Codex 和下一位开发者。基线为 feature/customers 的 2420659。它是开发进度的参照点，不代表已上线版本。后续以实际 HEAD 和 [开发进度](docs/development-progress.md) 为准。
 

@@ -1,5 +1,11 @@
 # 当前进度
 
+## 邮件设置（2026-12-18）
+
+V1.1.0 基础版 60ce53c 已通过 [CI](https://github.com/edricding/xtermitepest-docker/actions/runs/50281692065) 并核对生产版本。Gmail 认证通过，官方模板测试邮件已获 SMTP 接受，未核对收件箱。未重置真实账号。服务器保留受限的 pre-mail 环境备份。
+
+后续版本支持管理员自助切换 SMTP，沿用 settings.site，无需迁移。保存时验证登录，发件别名需另发测试邮件确认。权限、加密、恢复和回滚见 [账号与邮件](accounts.md)。域名邮箱暂缓。
+
 ## V1.0.0 生产发布（2026-12-18 UTC）
 
 生产版本为 `c4dc45efdf43162ca00e8f7cbb1f7ac01af4913e`，上一版本为 `65fb369`。[GitHub Actions](https://github.com/edricding/xtermitepest-docker/actions/runs/50254786580) 测试及镜像发布成功。官网和后台业务模块已上线，本文下方早期的未部署描述保留作历史记录。

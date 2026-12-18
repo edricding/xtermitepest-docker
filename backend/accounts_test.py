@@ -184,6 +184,23 @@ def main():
         ok(custom_client.post('/api/settings/email/test',json={}),403)
         prefs=dict(name='Company',reply='reply@example.invalid',recipient='inbox@example.invalid',revision=cfg['revision'])
         ok(manager.put('/api/settings/email',json={**prefs,'reply':'bad'}),400)
+        import mailer
+        from unittest.mock import patch
+        transport=dict(host='smtp.gmail.com',port='587',username='test@example.invalid',
+                       password='test-only-password',sender='test@example.invalid')
+        with patch.object(mailer,'_deliver',side_effect=mailer.MailDeliveryError()):
+            ok(manager.put('/api/settings/email',json={**prefs,**transport}),502)
+            ok(manager.put('/api/settings/email',json={**prefs,**transport,'host':'localhost'}),400)
+            ok(custom_client.put('/api/settings/email',json={**prefs,**transport}),403)
+        with patch.object(mailer,'_deliver') as probe:
+            token=mailer.verify_transport({},transport)
+            assert probe.call_args.args[0]['security']=='starttls'
+            site={'emailSettings':{'transport':token},'company':{'name':'Test'}}
+            assert mailer.configuration(site)['password']==transport['password']
+            assert 'password' not in mailer.preferences(site)
+            assert token not in str(mailer.preferences(site))
+            assert mailer.verify_transport(site,{**transport,'password':'','port':'465'})
+            assert probe.call_args.args[0]['security']=='ssl'
         updated=manager.put('/api/settings/email',json=prefs)
         ok(updated,200)
         ok(manager.post('/api/settings/email/test',json={'revision':cfg['revision']}),409)
