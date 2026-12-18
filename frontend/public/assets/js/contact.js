@@ -20,7 +20,15 @@
  <div class="challenge"></div>
  <button disabled class="send">${t('Send message','发送留言')}</button></form>
  <p role="status"></p>`;
- document.body.append(box);
+ const shade=document.createElement('div');
+ shade.id='enquiry-shade';
+ shade.hidden=true;
+ document.body.append(shade,box);
+ const page=[...document.body.children].filter(el=>el!==shade&&el!==box&&!el.inert);
+ shade.onclick=()=>box.close();
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&box.open&&box.contains(document.activeElement))box.close();
+ });
  const form=box.querySelector('form'),send=form.querySelector('.send'),note=box.querySelector('p');
  const mount=form.querySelector('.challenge');
  let widget,token='',busy=false,loading=false;
@@ -66,13 +74,20 @@
  }
  trigger.onclick=e=>{
   e.preventDefault();
-  box.showModal();
+  // Google mounts its challenge under body, outside a modal dialog's top layer.
+  shade.hidden=false;
+  page.forEach(el=>el.inert=true);
+  box.show();
   if(widget!==undefined&&!busy&&!token){grecaptcha.reset(widget);note.textContent=hint}
   if(form.hidden){form.hidden=false;note.textContent=hint}
   load();
  };
  box.querySelector('.dismiss').onclick=()=>box.close();
- box.onclose=()=>{if(widget!==undefined&&!busy){grecaptcha.reset(widget);token='';validate()}};
+ box.onclose=()=>{
+  shade.hidden=true;
+  page.forEach(el=>el.inert=false);
+  trigger.focus({preventScroll:true});
+  if(widget!==undefined&&!busy){grecaptcha.reset(widget);token='';validate()}};
  form.onsubmit=async e=>{
   e.preventDefault();validate(true);
   if(send.disabled)return;
