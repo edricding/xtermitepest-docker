@@ -8,14 +8,14 @@
 //   $env:XT_SMOKE_BROWSER = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 //   node frontend/tests/v1-smoke.cjs
 // Optional: XT_SMOKE_BASE, XT_SMOKE_ADMIN_EMAIL, XT_SMOKE_STAFF_EMAIL,
-// XT_SMOKE_STAFF_PASSWORD, XT_SMOKE_ALL_SIZES=1, XT_SMOKE_ALLOW_MISSING_ARCHIVE=1.
+// XT_SMOKE_STAFF_PASSWORD, XT_SMOKE_ALL_SIZES=1, XT_SMOKE_REQUIRE_DETAILS=1.
 
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core');
 
 const base = (process.env.XT_SMOKE_BASE || 'http://localhost:8080').replace(/\/+$/, '');
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error('Use an isolated loopback server');
 const browserPath = process.env.XT_SMOKE_BROWSER || undefined;
-const allowMissingArchive = process.env.XT_SMOKE_ALLOW_MISSING_ARCHIVE === '1';
 const allSizes = process.env.XT_SMOKE_ALL_SIZES === '1';
 const admin = { email: process.env.XT_SMOKE_ADMIN_EMAIL || 'admin@example.invalid', password: process.env.XT_SMOKE_ADMIN_PASSWORD || '' };
 const staff = process.env.XT_SMOKE_STAFF_PASSWORD ? { email: process.env.XT_SMOKE_STAFF_EMAIL || 'staff@example.invalid', password: process.env.XT_SMOKE_STAFF_PASSWORD } : null;
@@ -27,23 +27,20 @@ let checks = 0;
 
 function fail(context, message) { failures.push(`${context}: ${message}`); }
 function watch(page) {
-  const state = { errors: [], dialogs: [], fileStatuses: [] };
+  const state = { errors: [], dialogs: [] };
   page.on('pageerror', error => state.errors.push(`pageerror: ${error.message}`));
   page.on('console', message => {
     if (message.type() !== 'error') return;
     const text = message.text();
     // The login page intentionally probes /api/auth; anonymous 401 is its documented signed-out state.
     if (/\/login(?:-zh)?\.html(?:$|\?)/.test(new URL(page.url()).pathname) && /401 \(UNAUTHORIZED\)/.test(text)) return;
-    // Only for synthetic local fixtures whose DB rows reference temporary archive files already removed by backend tests.
-    if (allowMissingArchive && /status of 500 \(INTERNAL SERVER ERROR\)/.test(text)) return;
     state.errors.push(`console: ${text}`);
   });
   page.on('dialog', async dialog => { state.dialogs.push(dialog.type()); await dialog.dismiss(); });
   page.on('response', response => {
     if (response.status() < 400) return;
     const url = new URL(response.url());
-    if (url.pathname === '/api/auth' && url.origin === base) return;
-    if (allowMissingArchive && /^\/api\/services\/[^/]+\/files\//.test(url.pathname)) { state.fileStatuses.push(response.status()); return; }
+    if (response.status() === 401 && url.pathname === '/api/auth' && url.origin === base && /\/login(?:-zh)?\.html$/.test(new URL(page.url()).pathname)) return;
     state.errors.push(`http ${response.status()} ${url.pathname}`);
   });
   return state;
@@ -68,7 +65,7 @@ async function inspect(page, state, label) {
     const unnamed = interactive.filter(element => {
       if (element.matches('input[type=hidden]')) return false;
       if (element.matches('input,select,textarea')) return !(element.labels?.length || element.getAttribute('aria-label') || element.getAttribute('aria-labelledby') || element.getAttribute('placeholder') || element.getAttribute('title'));
-      return !(element.innerText.trim() || element.getAttribute('aria-label') || element.getAttribute('title') || element.querySelector('[aria-label]'));
+      return !(element.innerText.trim() || element.getAttribute('aria-label') || element.getAttribute('title') || element.querySelector('[aria-label]') || [...element.querySelectorAll('img[alt]')].some(img => img.alt.trim()));
     }).map(element => `${element.tagName.toLowerCase()}#${element.id}`).slice(0, 5);
     const ids = [...document.querySelectorAll('#content [id]')].map(element => element.id);
     return { h1: (document.querySelector('#content h1') || document.querySelector('main h1') || document.querySelector('h1'))?.innerText.trim() || '', title: document.title, docWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, viewport: innerWidth, unnamed, duplicates: [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))] };
@@ -91,8 +88,9 @@ async function run() {
     for (const [width, height] of sizes) {
       const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Adelaide' });
       const page = await context.newPage();
+      const state = watch(page);
       for (const path of publicPages) {
-        const state = watch(page);
+        state.errors.length = 0; state.dialogs.length = 0;
         await page.goto(base + path);
         await page.waitForTimeout(path.includes('index.html') || path.includes('zh.html') ? 650 : 250);
         await inspect(page, state, `${width}x${height} public ${path}`);
@@ -116,18 +114,19 @@ async function run() {
         }
       }
       // Source detail pages are optional for empty installations: follow real links when the seed has data.
-      if (lang === 'en' && sizes[0][0] === 1366) {
+      {
         const derived = [];
         for (const [list, selector] of [['customers','a[href^="#customers/"]'],['tasks','a[href^="#tasks/detail/"]'],['visits','a[href^="#visits/detail/"]'],['invoices','a[href^="#invoices/detail/"]']]) {
-          await page.goto(`${base}/dashboard/?lang=en#${list}`); await ready(page);
-          const href = await page.locator('#content ' + selector).first().getAttribute('href').catch(() => null);
+          await page.goto(`${base}/dashboard/?lang=${lang}#${list}`); await ready(page);
+          const href = await page.locator('#content ' + selector).first().getAttribute('href', {timeout: 1200}).catch(() => null);
           if (href) derived.push(href.slice(1));
         }
+        if (process.env.XT_SMOKE_REQUIRE_DETAILS === '1' && !derived.length) fail(lang,'seeded suite found no source detail links');
         for (const route of derived) {
-          for (const [width, height] of [[1366,768],[390,844]]) {
+          for (const [width, height] of sizes) {
             state.errors.length = 0; state.dialogs.length = 0;
-            await page.setViewportSize({ width, height }); await page.goto(`${base}/dashboard/?lang=en#${route}`); await ready(page);
-            await page.waitForTimeout(350); await inspect(page, state, `${width}x${height} en #${route}`);
+            await page.setViewportSize({ width, height }); await page.goto(`${base}/dashboard/?lang=${lang}#${route}`); await ready(page);
+            await page.waitForTimeout(350); await inspect(page, state, `${width}x${height} ${lang} #${route}`);
           }
         }
       }
@@ -141,17 +140,20 @@ async function run() {
     await anonymous.close();
 
     if (staff) {
+      const lang = 'en';
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-AU', timezoneId: 'Australia/Adelaide' });
       const page = await context.newPage(); const state = watch(page); await login(page, staff);
       const allowed = ['home','customers','tasks','visits','calendar','notifications','accounts'];
       for (const route of allowed) {
-        state.errors.length = 0; await page.goto(`${base}/dashboard/?lang=en#${route}`); await ready(page);
-        checks++; if ((await page.locator('.error-page').count())) fail('staff #' + route, 'allowed staff route showed an error page');
+        state.errors.length = 0; state.dialogs.length = 0; await page.goto(`${base}/dashboard/?lang=${lang}#${route}`); await ready(page);
+        await inspect(page,state,'staff #'+route);
+        if ((await page.locator('.error-page').count())) fail('staff #' + route, 'allowed staff route showed an error page');
       }
       const forbidden = ['inventory','settings/home','finance-overview','finance-reports','payments','expenses','payroll'];
       for (const route of forbidden) {
-        state.errors.length = 0; await page.goto(`${base}/dashboard/?lang=en#${route}`);
+        state.errors.length = 0; state.dialogs.length = 0; await page.goto(`${base}/dashboard/?lang=${lang}#${route}`);
         await page.waitForSelector('.error-page[data-error-status="403"]', { timeout: 7000 });
+        if(state.errors.length || state.dialogs.length) fail('staff #'+route,[...state.errors,...state.dialogs].join(' | '));
         checks++; if (await page.locator('#content table').count()) fail('staff #' + route, 'forbidden route displayed data');
       }
       const financeRequest = []; page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/finance/')) financeRequest.push(request.url()); });
@@ -170,8 +172,7 @@ async function run() {
       await context.close();
     }
   } finally { await browser.close(); }
-  const ignored = allowMissingArchive ? ' (missing synthetic archive fixture responses explicitly ignored)' : '';
-  console.log(`${failures.length ? 'FAIL' : 'PASS'} V1 frontend smoke: ${checks} checks across ${sizes.length} viewport(s), public pages, admin en/zh, source details when seeded${staff ? ', staff/403/mobile sidebar' : ''}${ignored}`);
+  console.log(`${failures.length ? 'FAIL' : 'PASS'} V1 frontend smoke: ${checks} checks across ${sizes.length} viewport(s), public pages, admin en/zh, source details when seeded${staff ? ', staff/403/mobile sidebar' : ''}`);
   if (failures.length) { for (const item of failures.slice(0, 40)) console.log(' - ' + item); process.exitCode = 1; }
 }
 run().catch(error => { console.error(error.stack || error); process.exitCode = 1; });

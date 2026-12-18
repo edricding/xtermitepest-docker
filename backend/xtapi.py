@@ -401,6 +401,12 @@ def save_service(service_id=None):
 
 import json
 import archive
+
+@app.errorhandler(archive.ArchiveUnavailable)
+def unavailable_archive(error):
+    app.logger.warning('Service archive read failed (%s)', error)
+    return {'error':'archive_unavailable'},503,{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}
+
 from flask import Response
 
 def with_media(cur, service):

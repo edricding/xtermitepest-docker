@@ -59,3 +59,9 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 工资迁移为 `0014_payroll_records.sql`、`0015_payroll_items.sql`、`0016_payroll_adjustments.sql`、`0017_payroll_cost_view.sql`、`0018_payroll_cashflow_view.sql`；先备份并运行迁移、核对新表和两视图，再配套切换 API/前端镜像。它们是新增独立表和视图，不修改 `expenses`、`payments`、发票、库存或 `users`。API 镜像新增复制 `payroll.py`、`payroll_test.py`，继续使用现有 Flask/PyMySQL、Pillow、pypdf（pypdf==7.4.1）与私有归档，不新增服务、依赖、环境变量、端口或 Nginx 路由；Nginx 现有 `/api/` 客户端上限 64 MiB，Flask 付款请求上限 12 MiB、单文件上限 10 MiB。
 
 工资凭证写既有私有归档的 `payroll/YYYY/MM/{工资ID}/` 前缀，年月取实际付款日期，生产使用 GCS 私有桶，不能设置 `XT_ARCHIVE_DIR`；本地开发用 uploads 目录。上线/回滚保留对象并核对 `payroll_records.voucher_key` 引用，不能挂到公开 web 根或整批删除；存储失败回滚已有测试，但对象删除、归档提交成功后数据库提交失败的孤立对象自动对账未实现。应用回滚保留新表；确需去结构先备份并按视图、调整、明细、主表顺序清理，`sequences` 的工资序列可保留，不能让旧应用读到公开工资数据。CI 在 `expenses_test.py` 后运行 `payroll_test.py`，再保留 `notifications_test.py` 和原账号/支出回归；详见[管理员工资](payroll.md)。
+
+## V1.0 发布前检查
+
+- 浏览器回归只用独立、可销毁的本地 Compose 项目和空的 XT_DATA。先运行两遍 migrate.py，再在 api 容器执行 `docker compose exec -T -e XT_ENV=ci -e XT_CI_KEEP_FILES=1 -e DEV_PASSWORD api python dev.py`（沿用该隔离栈的项目名与 Compose 文件参数）。必须把 XT_ARCHIVE_DIR 挂到独立目录。运行 dev.py、notifications_test.py、expenses_test.py 和 payroll_test.py 时均传入同样的两个 CI 环境变量，让浏览器与 API 读取同一批测试归档。默认测试仍自动清理临时文件。运行其余集成测试后，按 [验收记录](v1.0-frontend-acceptance.md) 运行浏览器检查。测试完成后移除隔离栈和专属测试数据。
+- 发布前先暂停自动拉取，核对 .current、磁盘、宿主配置及现有数据库迁移校验值。14 天备份任务可能跳过执行，需要单独生成并验证发布前备份，恢复演练使用独立空库。同步审核后的 deploy.sh、images.yml、xt.conf 和通知定时任务。镜像发布不会替换 VM 上的脚本。
+- migrate.py 非零退出会写 .paused，保持当前镜像和版本标记。MySQL DDL 可能部分提交。核对 schema_migrations、实际表结构与备份，排除故障后再按回滚章节恢复。不要直接删除标记反复重试，也不要将镜像回退视为数据库恢复。

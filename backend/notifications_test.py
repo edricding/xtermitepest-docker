@@ -8,7 +8,7 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
+from archive import fixture_directory
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -702,7 +702,7 @@ def main():
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory() as archive_root:
+    with fixture_directory() as archive_root:
         os.environ['XT_ARCHIVE_DIR'] = archive_root
         try:
             main()

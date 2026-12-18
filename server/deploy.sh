@@ -40,7 +40,11 @@ else
  curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 300 "https://github.com/$repo/releases/download/deploy-$version/images.tar.gz" -o "$tmp"
  echo "${digest#sha256:}  $tmp" | sha256sum -c -
  docker load -i "$tmp"
- images "$version" run --rm --no-deps -T api python migrate.py
+ if ! images "$version" run --rm --no-deps -T api python migrate.py; then
+   touch .paused
+   echo "Migration failed for $version. Automatic deployment paused before activation." >&2
+   exit 1
+ fi
 fi
 if ! activate "$version"; then
  touch .paused

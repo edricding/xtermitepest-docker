@@ -2,7 +2,7 @@
 import hashlib
 import io
 import os
-import tempfile
+from archive import fixture_directory
 import threading
 import uuid
 from datetime import date, timedelta
@@ -136,7 +136,7 @@ def raw_user(user_id):
 
 def main():
     original_archive = os.environ.get('XT_ARCHIVE_DIR')
-    with tempfile.TemporaryDirectory(prefix='xt-payroll-') as archive_root:
+    with fixture_directory() as archive_root:
         os.environ['XT_ARCHIVE_DIR'] = archive_root
         try:
             admin = login('admin@example.invalid', password)

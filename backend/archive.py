@@ -39,8 +39,25 @@ def get_private(key, prefix):
         return (Path(root) / key).read_bytes()
     return bucket().blob(key).download_as_bytes(timeout=30)
 
+class ArchiveUnavailable(Exception):
+    pass
+
 def get(key):
-    return get_private(key,'services/')
+    from google.api_core.exceptions import GoogleAPIError
+    from google.auth.exceptions import GoogleAuthError
+    from requests.exceptions import RequestException
+    try:
+        return get_private(key,'services/')
+    except (OSError, GoogleAPIError, GoogleAuthError, RequestException) as error:
+        raise ArchiveUnavailable(type(error).__name__) from None
+
+def fixture_directory():
+    """Use the isolated stack's file mount only for an explicit browser test run."""
+    if os.getenv('XT_ENV') == 'ci' and os.getenv('XT_CI_KEEP_FILES') == '1':
+        from contextlib import nullcontext
+        return nullcontext(os.environ['XT_ARCHIVE_DIR'])
+    from tempfile import TemporaryDirectory
+    return TemporaryDirectory()
 
 def batch_id():
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')

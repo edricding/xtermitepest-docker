@@ -86,7 +86,7 @@ if os.environ['XT_ENV']=='ci':
     check(staff.put(path,json=change),409)
     def review(row):
         url = '/api/services/'+row['id']
-        import io,json,tempfile
+        import io,json
         from PIL import Image
         def picture(fmt='PNG'):
             file=io.BytesIO()
@@ -94,7 +94,8 @@ if os.environ['XT_ENV']=='ci':
             file.seek(0)
             return file,'sample.'+fmt
         check(staff.put(url,json=dict(action='approve',revision=row['revision'])),400)
-        with tempfile.TemporaryDirectory() as root:
+        from archive import fixture_directory
+        with fixture_directory() as root:
             os.environ['XT_ARCHIVE_DIR']=root
             report=dict(diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
                         items=[dict(description='Treatment',qty='2',unit='1.20'),dict(description='Labour',qty='1',unit='0.15')],payment='cash' if row['id']==visit['id'] else 'transfer')
@@ -127,6 +128,11 @@ if os.environ['XT_ENV']=='ci':
             assert not other.get('/api/services').json
             link='/api/pdf/'+report_token
             original=staff.get(approved.json['pdfUrl']).data
+            with patch('pathlib.Path.read_bytes',side_effect=FileNotFoundError('private-key')):
+                for unavailable in (staff.get(approved.json['pdfUrl']),client.get(link)):
+                    check(unavailable,503)
+                    assert unavailable.json=={'error':'archive_unavailable'}
+                    assert 'no-store' in unavailable.headers['Cache-Control']
             assert client.get(link).data==original
             assert client.get(link+'?download=1').headers['Content-Disposition'].startswith('attachment')
             check(client.get('/api/pdf/'+secrets.token_urlsafe(24)),404)
