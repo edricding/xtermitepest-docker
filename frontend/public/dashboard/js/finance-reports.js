@@ -31,7 +31,13 @@ let financeOverviewState=null,financeReportsState=null;
 const financeMetricLabel=key=>FINANCE_METRIC_DEFS[key]?tr(FINANCE_METRIC_DEFS[key][0],FINANCE_METRIC_DEFS[key][1]):key;
 const financeSourceLabel=key=>FINANCE_SOURCE_DEFS[key]?tr(FINANCE_SOURCE_DEFS[key][0],FINANCE_SOURCE_DEFS[key][1]):key;
 const financeMethodLabel=key=>FINANCE_PAYMENT_METHODS[key]?tr(FINANCE_PAYMENT_METHODS[key][0],FINANCE_PAYMENT_METHODS[key][1]):'';
-const financeAmount=value=>value===null||value===undefined||!Number.isFinite(Number(value))?'—':money(Math.round(Number(value)));
+const financeDollars=new Intl.NumberFormat('en-AU',{maximumFractionDigits:0});
+function financeAmount(value){
+ if(value==null||!Number.isFinite(Number(value)))return '—';
+ // Split cents before formatting so large safe integers retain both decimals.
+ const cents=Math.round(Number(value)),absolute=Math.abs(cents);
+ return (cents<0?'-$':'$')+financeDollars.format(Math.floor(absolute/100))+'.'+String(absolute%100).padStart(2,'0');
+}
 function financeMargin(value){
  if(value===null||value===undefined||!Number.isFinite(Number(value)))return '—';
  return new Intl.NumberFormat(lang,{minimumFractionDigits:0,maximumFractionDigits:2}).format(Number(value)/100)+'%';
@@ -182,7 +188,18 @@ function financeChartBase(height){
   grid:{borderColor:'#e8edf2',strokeDashArray:3,padding:{top:8,right:10,bottom:0,left:6}},tooltip:{theme:'light'},dataLabels:{enabled:false}};
 }
 function financeAxisMoney(value){const n=Number(value);return Number.isFinite(n)?financeAmount(n):''}
-function financeTooltipMoney(value){const n=Number(value);return Number.isFinite(n)?financeAmount(n):'—'}
+function financeTooltipMoney(value){return financeAmount(value)}
+function financeMountChart(selector,options,active){
+ const target=document.querySelector(selector);
+ if(!target)return;
+ target.replaceChildren();
+ const failed=()=>{if(active()&&target.isConnected)financeChartFallback(selector)};
+ try{
+  const chart=new ApexCharts(target,options);
+  financeCharts.push(chart);
+  Promise.resolve(chart.render()).catch(failed);
+ }catch{failed()}
+}
 function financeChartFallback(selector){
  const el=document.querySelector(selector);if(!el)return;
  el.innerHTML=`<div class="finance-chart-fallback"><i class="ti ti-chart-line" aria-hidden="true"></i><span>${tr('Chart could not be loaded. The figures above and below are still available.','图表未能加载，上方和下方的金额仍可查看。')}</span><button type="button" class="btn btn-sm btn-outline-primary" data-finance-action="retry-charts">${icon('refresh')} ${tr('Retry chart','重试图表')}</button></div>`;
@@ -216,6 +233,9 @@ function financeCreateRangePicker(prefix,state,onRange){
  const input=document.querySelector('#'+prefix+'-range');if(!input)return null;
  return flatpickr(input,{mode:'range',dateFormat:'Y-m-d',locale:zh?'zh':'default',maxDate:state.asOf||today(),disableMobile:true,
   defaultDate:state.from&&state.to&&financeValidDate(state.from)&&financeValidDate(state.to)?[state.from,state.to]:null,
+  onClose:(_,text,instance)=>{
+   if(state.from&&state.to&&financeValidDate(state.from)&&financeValidDate(state.to))instance.setDate([state.from,state.to],false);
+  },
   onChange:(selected,_,instance)=>{if(selected.length===2)onRange(instance.formatDate(selected[0],'Y-m-d'),instance.formatDate(selected[1],'Y-m-d'))}
  });
 }
@@ -373,6 +393,8 @@ async function financeLoadOverview(token,state,picker,opts={}){
  if(!data||token!==financeViewsToken||seq!==state.seq||page!=='finance-overview')return;
  state.summary=data;state.asOf=data.asOf;state.from=data.from;state.to=data.to;state.loading=false;state.error=null;
  financeUpdateOverviewUrl(state);
+ const reportsLink=document.querySelector('[data-open-reports]');
+ if(reportsLink)reportsLink.href=financeOverviewReportHref(state,null);
  if(picker)financeSyncControls('finance-overview',state,picker);else financeSyncControls('finance-overview',state,null);
  financePaintOverview(state);
  financeRenderOverviewCharts(token,state,state.renderSeq,data);
@@ -440,7 +462,7 @@ async function financeRenderOverviewCharts(token,state,renderSeq,data){
  try{Apex=await ensureFinanceApexCharts()}catch{if(active())financeShowChartFailure(['#finance-trend-chart','#finance-cash-chart',...(data.expenseCategories||[]).length?['#finance-expense-donut']:[]]);return}
  if(!active()||!window.ApexCharts)return;
  financeDestroyCharts();
- const add=(selector,options)=>{const target=document.querySelector(selector);if(!target)return;target.replaceChildren();try{const chart=new ApexCharts(target,options);chart.render();financeCharts.push(chart)}catch{financeChartFallback(selector)}};
+ const add=(selector,options)=>financeMountChart(selector,options,active);
  add('#finance-trend-chart',financeTrendOptions(state,data));
  add('#finance-cash-chart',financeCashOptions(state,data));
  if((data.expenseCategories||[]).length)add('#finance-expense-donut',financeExpenseDonutOptions(state,data));
@@ -450,7 +472,7 @@ function financeOverviewPage(){
  const token=financeViewsToken;
  const state=financeReadOverviewState();financeOverviewState=state;
  document.title=labels['finance-overview']+' · X Termite';
- $('#content').innerHTML=`<div class="heading finance-page-heading"><div><h1>${labels['finance-overview']}</h1><p class="finance-subtitle">${tr('Revenue, profit, receivables and recorded cash at a glance.','快速了解收入、利润、未收与已记录现金。')}</p></div><a class="btn btn-outline-primary" href="#finance-reports">${icon('chart-line')} ${tr('Open reports','打开财务报表')}</a></div>
+ $('#content').innerHTML=`<div class="heading finance-page-heading"><div><h1>${labels['finance-overview']}</h1><p class="finance-subtitle">${tr('Revenue, profit, receivables and recorded cash at a glance.','快速了解收入、利润、未收与已记录现金。')}</p></div><a class="btn btn-outline-primary" data-open-reports href="#finance-reports">${icon('chart-line')} ${tr('Open reports','打开财务报表')}</a></div>
   ${financeControlsMarkup('finance-overview',state)}<div id="finance-overview-results"></div>`;
  const root=$('#content'),controller=new AbortController();
  const picker=financeCreateRangePicker('finance-overview',state,(from,to)=>{
@@ -463,7 +485,7 @@ function financeOverviewPage(){
   const presetBtn=event.target.closest('[data-finance-preset]');
   if(presetBtn){
    const preset=presetBtn.dataset.financePreset;
-   if(preset==='custom'){state.preset='custom';financeSyncControls('finance-overview',state,picker);if(picker){picker.open();picker.altInput?.focus()}return}
+   if(preset==='custom'){if(picker){picker.open();picker.altInput?.focus()}return}
    const range=financeRangeForPreset(preset,state.asOf||financeToday());
    state.preset=preset;state.from=range.from;state.to=range.to;financeSetFilterError('finance-overview','');financeUpdateOverviewUrl(state);financeSyncControls('finance-overview',state,picker);financeLoadOverview(token,state,picker);return;
   }
@@ -542,7 +564,7 @@ function financeReportBodyMarkup(state){
  return `${monthlyNotice}${financeNoticeMarkup(emptyNotice)}
   ${financeReportTotalsMarkup(state)}
   <div class="row g-3 finance-overview-row">${financeMonthlyExplorerMarkup(state)}${financeCategoryPanelMarkup(state)}</div>
-  <div id="finance-detail-region">${financeDetailMarkup(state)}</div>`;
+  <div id="finance-detail-region" style="scroll-margin-top:110px">${financeDetailMarkup(state)}</div>`;
 }
 function financePaintReportBody(state,token){
  const box=document.querySelector('#finance-report-body');if(!box)return;
@@ -601,7 +623,7 @@ async function financeRenderReportCharts(token,state,renderSeq){
  try{Apex=await ensureFinanceApexCharts()}catch{if(active())financeShowChartFailure(['#finance-monthly-chart',...(cats.length?['#finance-expense-category-chart']:[])]);return}
  if(!active()||!window.ApexCharts)return;
  financeDestroyCharts();
- const add=(selector,options)=>{const target=document.querySelector(selector);if(!target)return;target.replaceChildren();try{const chart=new ApexCharts(target,options);chart.render();financeCharts.push(chart)}catch{financeChartFallback(selector)}};
+ const add=(selector,options)=>financeMountChart(selector,options,active);
  add('#finance-monthly-chart',financeMonthlyOptions(state));
  if(cats.length)add('#finance-expense-category-chart',financeCategoryBarOptions(state));
 }
@@ -626,7 +648,7 @@ async function financeLoadReportDetail(token,state){
  }
  if(!response.ok){financePaintReportDetailError(state,financeErrorText(response.status,'detail'));return}
  let data;
- try{data=await response.json()}catch{financePaintReportDetailError(state,tr('Unable to read the ledger detail. Try again.','无法读取来源明细，请重试。'));return}
+ try{data=await response.json()}catch{if(token!==financeViewsToken||seq!==state.detailSeq||financeReportsState!==state)return;financePaintReportDetailError(state,tr('Unable to read the ledger detail. Try again.','无法读取来源明细，请重试。'));return}
  if(token!==financeViewsToken||seq!==state.detailSeq||page!=='finance-reports'||financeReportsState!==state)return;
  state.detailData=data;state.detailLoading=false;state.detailError=null;
  state.detail={...state.detail,page:data.page,month:data.month??state.detail.month,category:data.category??state.detail.category};
@@ -659,7 +681,15 @@ async function financeLoadReports(token,state,opts={}){
  financeUpdateReportsUrl(state);
  financeSyncControls('finance-reports',state,state.picker||null);
  financePaintReportBody(state,token);
- if(state.detail)await financeLoadReportDetail(token,state);
+ if(state.detail){
+  const title=document.querySelector('#finance-detail-region');
+  if(title){
+   title.tabIndex=-1;
+   title.focus({preventScroll:true});
+   title.scrollIntoView({block:'start'});
+  }
+  await financeLoadReportDetail(token,state);
+ }
 }
 function financeReportsPage(){
  if(!isAdmin())return;
@@ -679,7 +709,7 @@ function financeReportsPage(){
   const presetBtn=event.target.closest('[data-finance-preset]');
   if(presetBtn){
    const preset=presetBtn.dataset.financePreset;
-   if(preset==='custom'){state.preset='custom';financeSyncControls('finance-reports',state,picker);if(picker){picker.open();picker.altInput?.focus()}return}
+   if(preset==='custom'){if(picker){picker.open();picker.altInput?.focus()}return}
    const range=financeRangeForPreset(preset,state.asOf||financeToday());state.preset=preset;state.from=range.from;state.to=range.to;state.explicitRange=true;financeSetFilterError('finance-reports','');state.detail=null;state.detailData=null;state.detailSeq++;state.notice=null;financeUpdateReportsUrl(state);financeSyncControls('finance-reports',state,picker);financeLoadReports(token,state);return;
   }
   if(event.target.closest('[data-finance-refresh]')){financeLoadReports(token,state,{keepDetail:true});return}

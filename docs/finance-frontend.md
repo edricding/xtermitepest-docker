@@ -5,7 +5,7 @@
 ## 页面、导航和状态
 
 - Finance 子导航顺序为 Financial overview / 财务概览、Financial reports / 财务报表、Payments & refunds / 收款与退款、Expenses / 支出、Payroll / 工资管理。原有三页功能和路由保留。仅管理员可见；普通员工直接打开两个新路由显示既有 403 页，页面不请求财务 API；服务端仍对两端点单独校验管理员。
-- 概览路由 `#finance-overview`，默认本月至服务器 `asOf` 今天；预设本月、上月、本年、自定义。本月/上年/本年只把 `preset` 保存在 hash，刷新时按服务器最新 `asOf` 重算；自定义把 `preset=custom&from=YYYY-MM-DD&to=YYYY-MM-DD` 保存在 hash。页面显示实际起止日期、AUD、Australia/Adelaide 和服务器 asOf；未来日期不能选，自定义最多 60 个自然月。
+- 概览路由 `#finance-overview`，默认本月至服务器 `asOf` 今天；预设本月、上月、本年、自定义。本月/上月/本年只把 `preset` 保存在 hash，刷新时按服务器最新 `asOf` 重算；自定义把 `preset=custom&from=YYYY-MM-DD&to=YYYY-MM-DD` 保存在 hash。页面显示实际起止日期、AUD、Australia/Adelaide 和服务器 asOf；未来日期不能选，自定义最多 60 个自然月。
 - 报表路由 `#finance-reports`，成功加载后 hash 保存 `preset、from、to、explore、[metric、month、category、page]、back`。`explore` 是“月度报表”下拉的指标；`metric` 出现时才打开来源流水明细；`month=YYYY-MM` 保持原日期范围并限定月份；仅 `metric=expenses` 接受 `category`；`page` 为服务端页码，`back` 只接受 `#finance-overview...` 内部返回路径。URL 不包含金额，页面不把敏感金额写入 localStorage、日志或公开文件。
 - 概览卡片、月度图、月按钮和构成项目跳到报表；报表合计、月度数字、图表点及费用类别也可下钻。明细可关闭，关闭后保留日期和当前 `explore`。刷新恢复全部查询状态，浏览器后退返回来源概览及其日期。
 
@@ -85,3 +85,9 @@
 ## 发布与回退
 
 本次是前端静态文件变更，无 API、表结构、环境变量或依赖清单变更。发布随现有 API/前端镜像流程，仅需在 `fdbe7d8` 之后构建新 web 镜像；实际部署未经授权。回退到 `fdbe7d8` 的应用版本即可恢复原 Finance 三页和路由，新静态文件/供应商文件留存不影响旧应用；无需回退数据库。不得把本机测试夹具或截图上传到生产或公开仓库，也不要在真实账本使用测试数据。
+
+## 财务前端复核（2026-12-18）
+
+从 `fdbe7d8` 复核到 `010f916`。概览的打开报表入口沿用已加载的起止日期和返回路径。自定义日期选完两端才切换预设，取消选择恢复原范围。打开流水时定位到明细区，过期请求解析失败不再覆盖新结果。ApexCharts 异步渲染失败时保留金额和重试入口。金额按整数澳分拆分显示，避免大额除以 100 时丢分，空值不显示为零。
+
+本地临时 MySQL 8.4 两次迁移，dev、accounts、expenses、payroll、notifications、reports 集成测试通过。Edge 中英文桌面和 390px 使用真实登录和财务接口，其他启动请求 services、ledger 使用空夹具。验证跨月经营利润 $60.00、三张概览图、日期传递和后退、燃油 $12.00 的两页 10+2 条、页面宽度和最大安全整数格式。另模拟明细 409 验证关闭旧明细并刷新。未连接生产。
