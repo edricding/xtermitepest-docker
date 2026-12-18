@@ -1057,6 +1057,7 @@ function itemEditor(db,items,lockStock=false){
 async function openForm(kind,id,customer,stage='booking'){
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=db[kind].find(v=>v.id===id)||{};
+ const canReceive=isAdmin()&&['cash','transfer'].includes(data.inspectionReport?.payment||billMethod(data));
  if(stage==='invoice'){
   const hash=location.hash;
   try{Object.assign(db,await fetchSettings('/api/services/'+encodeURIComponent(id)+'/invoice-settings'))}
@@ -1080,7 +1081,7 @@ async function openForm(kind,id,customer,stage='booking'){
   if(!canInvoice(data))return;
   const report=!data.invoiceNo&&data.inspectionReport?.approval?data.inspectionReport:null;
   body=field('invoiceNo',invoiceLabel,'text',true,invoiceNumber(db))+
-   field('paymentState',tr('Payment status','付款状态'),isAdmin()?{open:invoiceStates.open,paid:invoiceStates.paid}:{open:invoiceStates.open},true,'open')+
+   field('paymentState',tr('Payment status','付款状态'),canReceive?{open:invoiceStates.open,paid:invoiceStates.paid}:{open:invoiceStates.open},true,'open')+
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,report?.customer||db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,report?.place||data.place||'')+
@@ -1172,8 +1173,8 @@ async function openForm(kind,id,customer,stage='booking'){
    const total=subtotal-Math.round(f.discount.value*100);
    f.reason.required=Number(f.discount.value)>0;
    form.querySelector('[for="field-reason"]').textContent=tr('Discount reason','折扣原因')+(f.reason.required?' *':'');
-   f.received.readOnly=!isAdmin()||f.paymentState.value==='paid';
-   if(!isAdmin())f.received.value='0';else if(f.received.readOnly)f.received.value=(total/100).toFixed(2);
+   f.received.readOnly=!canReceive||f.paymentState.value==='paid';
+   if(!canReceive)f.received.value='0';else if(f.received.readOnly)f.received.value=(total/100).toFixed(2);
    $('#balance').textContent=tr('Total ','合计 ')+money(total)+tr(' · Owed ',' · 未付 ')+money(total-Math.round(f.received.value*100));
   }
   form.addEventListener('input',calculate);

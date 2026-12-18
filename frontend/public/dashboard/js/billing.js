@@ -29,7 +29,7 @@ function invoiceMenu(v){
  return `<div class="dropdown"><button class="btn btn-outline-primary dropdown-toggle w-100" data-bs-toggle="dropdown" data-bs-offset="0,12" aria-expanded="false">
  ${icon('adjustments-horizontal')} ${invoiceStatus(v)==='overdue'?tr('Resolve overdue invoice','处理逾期发票'):tr('Change status','更改状态')}</button>
  <div class="dropdown-menu dropdown-menu-end p-1">
- ${v.paymentState==='paid'?'':`<button class="dropdown-item rounded" data-invoice-state="paid" data-number="${esc(v.invoiceNo)}"><i aria-hidden="true" class="ti ti-check text-success"></i> ${invoiceStates.paid}</button>`}
+ ${v.paymentState==='paid'||!['cash','transfer'].includes(billMethod(v))?'':`<button class="dropdown-item rounded" data-invoice-state="paid" data-number="${esc(v.invoiceNo)}"><i aria-hidden="true" class="ti ti-check text-success"></i> ${invoiceStates.paid}</button>`}
  <button class="dropdown-item rounded" data-invoice-state="cancelled" ${v.paidCents>v.refundedCents?'disabled':''} data-number="${esc(v.invoiceNo)}">${icon('ban')} ${invoiceStates.cancelled}</button>
  ${v.paidCents>v.refundedCents?`<small class="dropdown-item-text text-muted">${tr('Refund the balance before voiding.','请先退清款项再作废。')}</small>`:''}
  </div></div>`;

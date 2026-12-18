@@ -134,6 +134,7 @@ def invoice_data(service,d):
     discount=money(d.get('discount'))
     paid=money(d.get('received'))
     total=gross-discount
+    if paid and report["payment"] not in ("cash","transfer"): abort(400)
     if paid>total or gross>9007199254740991: abort(400)
     b.update(invoiceItems=lines,cents=total,paidCents=paid,discount=d['discount'],received=d['received'],
              reason=text(d.get('reason',''),1000,not discount),paymentState='paid' if paid==total else 'open')
@@ -210,6 +211,7 @@ def change_status(cur,actor,role,d):
     refunded=int(cur.fetchone()[0])
     if d.get('expectedPaid','0')!=str(paid) or d.get('expectedRefunded','0')!=str(refunded): abort(409)
     if d.get('state')=='paid' and status=='open':
+        if b['invoicePayment'] not in ('cash','transfer'): abort(400)
         payment(cur,b,actor,b['cents']-paid)
         cur.execute("UPDATE invoices SET status='paid',paid_at=UTC_TIMESTAMP(),paid_cents=total_cents WHERE id=%s",(b['invoiceId'],))
     elif d.get('state')=='cancelled':
