@@ -1,0 +1,19 @@
+body:has(#enquiry[open]){overflow:hidden}
+#enquiry{margin:auto;width:min(590px,94vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;padding:clamp(20px,4vw,36px);background:#101620;color:white;border:1px solid #35404f;border-radius:20px;box-shadow:0 24px 90px #0006}
+#enquiry::backdrop{background:rgb(6 13 24 / 75%);backdrop-filter:blur(4px)}
+#enquiry h2{font-size:clamp(25px,4vw,34px);font-weight:800;letter-spacing:-.035em;margin:10px 0 22px;line-height:1.15}
+#enquiry .dismiss{position:absolute;right:14px;top:10px;color:#dde3eb;font:28px/42px Arial;width:42px;border-radius:50%}
+#enquiry .dismiss:hover{background:#293141}
+#enquiry form:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#enquiry form>*{grid-column:1/-1;min-width:0}
+#enquiry label{font-size:14px;font-weight:600}
+#enquiry b{color:#f2a33c}
+#enquiry small,#enquiry p{color:#c3cedf;font-weight:400}
+#enquiry p:not(:empty){margin-top:12px;font-size:14px}
+#enquiry :is(input,textarea){display:block;width:100%;border:1px solid #536176;background:#1b2432;border-radius:9px;padding:10px 12px;margin-top:6px;color:white;line-height:1.4;font-family:inherit;font-weight:400;font-size:16px}
+#enquiry :focus-visible{outline:2px solid #f2a33c;outline-offset:2px}
+#enquiry em{display:block;color:#ffc2ab;font-size:13px;font-style:normal;margin-top:3px}
+#enquiry .send{background:#f2a33c;color:#101620;border-radius:12px;min-height:50px;font-weight:750}
+#enquiry .send:hover:enabled{background:#ffb756}
+#enquiry .send:disabled{opacity:.55;cursor:not-allowed}
+@media(min-width:560px){#enquiry label:nth-child(-n+2){grid-column:span 1}}

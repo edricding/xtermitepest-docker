@@ -138,9 +138,31 @@ def _message(to_name, to_email, temporary, reset, config, site):
                       detail_title='Sender / 发件人', detail_text=config['sender'],
                       instructions='No action is needed. 无需操作。')
         plain=subject+'\n'+fields['message']+'\n'+login_url
+    return _render(config, prefs, fields, subject, plain, to_email)
+
+
+def contact_message(site, data):
+    config = configuration(site)
+    prefs = preferences(site)
+    company = site['company']
+    subject = 'X Termite | Website enquiry'
+    fields = dict(title='New enquiry',category='CONTACT US',preheader='Message from the website',
+                  greeting='From '+data['title'],message=data.get('message') or 'No message included.',
+                  detail_title=data['phone'],detail_text=data['email'],detail_note='',
+                  detail_footer='Address: '+(data.get('address') or 'Not supplied'),
+                  instructions='Reply to this email to contact the visitor.',
+                  action_url='mailto:'+data['email'],action_label='Reply by email',
+                  closing='Website enquiries',sender=company['name'],phone=company['phone'],
+                  contact=company['email'],origin=config['origin'],host=urlsplit(config['origin']).netloc)
+    plain='\n'.join(fields[k] for k in ('greeting','detail_title','detail_text','detail_footer','message'))
+    message=_render(config,dict(prefs,reply=data['email']),fields,subject,plain,prefs['recipient'])
+    _deliver(config,message)
+
+
+def _render(config, prefs, fields, subject, plain, to_email):
     folder=Path(__file__).parent/'template'/'email'
     source=(folder/'template.html').read_text(encoding='utf8')
-    body=re.sub(r'{{(\w+)}}',lambda match:html.escape(fields[match[1]]),source)
+    body=re.sub(r'{{(\w+)}}',lambda match:html.escape(fields[match[1]]).replace('\n','<br>'),source)
     message = EmailMessage()
     message['Subject'] = subject
     message['From'] = Address(prefs['name'],addr_spec=config['sender'])

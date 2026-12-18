@@ -209,6 +209,32 @@ def main():
         assert str(test_message['Reply-To'])==prefs['reply']
         assert temporary not in test_message.as_string()
         assert '{{' not in test_message.get_body(preferencelist=('html',)).get_content()
+        visitor=app.test_client()
+        with db() as conn,conn.cursor() as cur:
+            cur.execute("INSERT INTO settings VALUES('contactCaptcha',JSON_OBJECT('key','test','secret',%s))",
+                        (mailer._cipher().encrypt(b'fake').decode(),))
+        try:
+            assert visitor.get('/api/contact').json=={'key':'test'}
+            enquiry=dict(title='Ms J',phone='0400 000 000',email='visitor@example.invalid',
+                         recipient='wrong@example.invalid',message='<script>test</script>')
+            ok(visitor.post('/api/contact',json=enquiry),403)
+            enquiry['token']='fake'
+            for key in ('title','phone','email'):
+                ok(visitor.post('/api/contact',json={**enquiry,key:' '}),400)
+            with patch('requests.post') as google:
+                google.return_value.json.return_value=dict(success=True,hostname='wrong.invalid')
+                ok(visitor.post('/api/contact',json=enquiry),403)
+                google.return_value.json.return_value=dict(success=False,hostname='localhost')
+                ok(visitor.post('/api/contact',json=enquiry),403)
+                google.return_value.json.return_value=dict(success=True,hostname='localhost')
+                ok(visitor.post('/api/contact',json=enquiry),200)
+            msg=messages_for(prefs['recipient'])[-1]
+            assert str(msg['Reply-To'])==enquiry['email']
+            assert '&lt;script&gt;' in msg.get_body(preferencelist=('html',)).get_content()
+            assert not messages_for(enquiry['recipient'])
+        finally:
+            with db() as conn,conn.cursor() as cur:
+                cur.execute("DELETE FROM settings WHERE name='contactCaptcha' AND config->>'$.key'='test'")
         assert 12 <= len(temporary) <= 128 and temporary.strip() and not any(ch.isspace() for ch in temporary)
         default = account_row(default_email)
         assert default and default[3] == 'staff' and bool(default[6]) and default[7] == 1

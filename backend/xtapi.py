@@ -711,6 +711,59 @@ def public_site():
         cfg=site_config.read(cur)
         return dict(company=cfg['company'],modules=cfg['modules']),{'Cache-Control':'no-store'}
 
+def contact_keys(cur):
+    cur.execute("SELECT config FROM settings WHERE name='contactCaptcha'")
+    row=cur.fetchone()
+    if not row: abort(503)
+    return json.loads(row[0])
+
+
+@app.get('/api/contact')
+def contact_key():
+    with db() as conn,conn.cursor() as cur:
+        return {'key':contact_keys(cur)['key']},{'Cache-Control':'no-store'}
+
+
+def verify_contact(keys, token):
+    import requests
+    from urllib.parse import urlsplit
+    try:
+        secret=mailer._cipher().decrypt(keys['secret'].encode()).decode()
+        response=requests.post('https://www.google.com/recaptcha/api/siteverify',
+            data={'secret':secret,'response':token},timeout=6,allow_redirects=False)
+        response.raise_for_status()
+        result=response.json()
+    except (requests.RequestException, ValueError, mailer.InvalidToken):
+        abort(503)
+    if result.get('success') is not True or result.get('hostname')!=urlsplit(mailer._origin()).hostname:
+        abort(403)
+
+
+@app.post('/api/contact')
+def contact_send():
+    import re
+    data={k:v.strip() for k,v in payload().items()}
+    if not 1<=len(data.get('title',''))<=60 or not data['title'].isprintable(): abort(400)
+    phone=data.get('phone','')
+    if not re.fullmatch(r'\+?[0-9 ()-]{8,32}',phone) or not 8<=len(re.sub(r'\D','',phone))<=15: abort(400)
+    if len(data.get('email',''))>200 or not re.fullmatch(r'[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}',data.get('email','')): abort(400)
+    if len(data.get('address',''))>240 or len(data.get('message',''))>2000: abort(400)
+    if not 1<=len(data.get('token',''))<=8192: abort(403)
+    with db() as conn,conn.cursor() as cur:
+        keys=contact_keys(cur)
+        site=site_config.read(cur)
+        if not site['modules'].get('contact'): abort(403)
+        # Bound Google requests independently of visitor-controlled headers.
+        cur.execute("""UPDATE settings SET config=JSON_SET(config,'$.count',
+            IF(config->>'$.day'=UTC_DATE(),CAST(COALESCE(config->>'$.count',0) AS UNSIGNED)+1,1),'$.day',CAST(UTC_DATE() AS CHAR))
+            WHERE name='contactCaptcha' AND (COALESCE(config->>'$.day','')<>CAST(UTC_DATE() AS CHAR)
+            OR CAST(config->>'$.count' AS UNSIGNED)<200)""")
+        if not cur.rowcount: abort(429)
+    verify_contact(keys,data['token'])
+    mailer.contact_message(site,data)
+    return {'accepted':True},{'Cache-Control':'no-store'}
+
+
 @app.post('/api/settings/email/test')
 def email_test():
     with db() as conn,conn.cursor() as cur:

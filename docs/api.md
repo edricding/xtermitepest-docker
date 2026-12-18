@@ -87,3 +87,9 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 
 - GET /api/settings 返回管理员可见的 emailSettings。PUT /api/settings/email 传 name、reply、recipient、revision，更新 settings.site。可同时传 host、port（字符串 587 或 465）、username、sender、password。省略整组保留原设置。更换服务器或账号必须重填密码。认证失败返回 502，不提交更改。GET 仅返回非密钥字段、providers 和 hasPassword。
 - POST /api/settings/email/test 仅传 revision。发送到已保存的内部邮箱。200 accepted 仅表示 SMTP 接受，403 无权限，409 版本冲突，503 配置不全，502 SMTP 发送失败。详见 [账号与邮件](accounts.md)。
+
+### 官网留言
+
+GET /api/contact 仅返回 Google reCAPTCHA 复选框公钥 key。POST 同一路径提交 JSON 字符串 title（称呼，1–60）、phone（8–15 位数字）、email（最长 200）、address（选填，240）、message（选填，2000）、token。400 输入错误，403 验证无效或联系模块关闭，429 当日验证请求达到 200 次，502/503 邮件或验证服务异常。200 表示 SMTP 已接受。每次重试重新验证。
+
+settings.contactCaptcha 独立 JSON 记录包含 key、secret（使用 mailer._cipher 加密的兼容密钥）、day、count。按 UTC 日限制此表单对 Google 的验证请求，非整个项目的计费上限。通过受控运维通道写入，轮换 MYSQL_PASSWORD 时重新加密。更换域名时同步 Google 允许列表和 XT_PUBLIC_ORIGIN，后端核对 Google 返回的 hostname。只向 Google 发送验证凭据和令牌。留言不建客户档案，不写业务数据库。收件人取 Email settings 的内部邮箱，Reply-To 为访客邮箱。不要记录请求正文。
