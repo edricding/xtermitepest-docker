@@ -37,7 +37,7 @@
 | `request_key`、`request_hash` | 新建幂等键（浏览器生成的 UUID）和请求指纹；与 `created_by` 唯一组合。同一键同内容重放返回原记录，不改写；同键不同内容返回 409。 |
 | `attachment_key`、`attachment_name`、`attachment_mime`、`attachment_size`、`attachment_sha256` | 私有对象键、清洗后的原文件名（仅展示/下载名）、检测出的 MIME、字节大小与校验值。对象键不返回给 API 客户端。 |
 
-迁移同时加入发生日期+ID、类别、支付日期、作废时间的查询索引，以及请求键/附件键唯一约束。迁移 `0012_expense_finance_view.sql` 创建 `expense_finance_read` 视图，给后续财务统计一个只读契约；它不存数据、不是第二个账本，也尚未实现利润或工资页面。
+迁移同时加入发生日期+ID、类别、支付日期、作废时间的查询索引，以及请求键/附件键唯一约束。迁移 `0012_expense_finance_view.sql` 创建 `expense_finance_read` 视图，给后续财务统计一个只读契约；它不存数据、不是第二个账本，只覆盖日常经营支出，不包含工资。工资已独立由[管理员工资](payroll.md)及工资费用/现金视图提供；利润和跨模块财务页面仍未实现。
 
 ## HTTP 接口
 
@@ -73,7 +73,7 @@
 
 - 有效支出从 `expense_finance_read` 视图或 `expenses WHERE voided_at IS NULL` 读取。视图列：`expense_id、category、amount_cents、incurred、paid、payment_status、employee_id、service_id、created_by、created_at、updated_by、updated_at、version`。`payment_status` 是 `paid`（`paid` 非空）或 `unpaid`（`paid` 为空）；作废行在视图中不可见。需要审计/作废历史时读基表并使用 `voided_at、voided_by、void_reason、version`，但任何收入费用汇总都必须排除 `voided_at IS NOT NULL`。
 - 统计期间以 `incurred` 为准；若需要现金流视角则单独按 `paid` 日期汇总，不能把两者混为一谈。`amount_cents` 是唯一金额权威，正整数澳分；不使用浮点，不重新从页面文本计算。类别使用第一节的稳定编码。
-- 商品/服务收入、发票累计收款、已售商品成本继续以发票、支付及库存流水为准，见[发票与库存](invoice-inventory.md)。后续统计加上支出时只减一次有效经营支出；库存采购入库、工资、退款不得再由本模块自动补记。退货/退款、工资、GST、折旧、分摊和利润公式仍需单独需求与实现，不能在查询视图时假定存在。
+- 商品/服务收入、发票累计收款、已售商品成本继续以发票、支付及库存流水为准，见[发票与库存](invoice-inventory.md)。后续统计加上支出时只减一次有效经营支出；库存采购入库、工资、退款不得再由本模块自动补记。工资由独立的[管理员工资](payroll.md)记录，不属于本视图；退货/退款、GST、折旧、分摊和利润公式仍需单独需求与实现，不能在查询视图时假定存在。
 - 如需对账/导出测试 SQL，可用与筛选完全相同的条件汇总，例如：
 
 ```sql

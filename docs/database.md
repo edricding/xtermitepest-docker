@@ -140,7 +140,7 @@ approval 为空表示待签，签署时记录 name、at（UTC）、consent（签
 
 ## 后续财务统计规划（尚未实现）
 
-日常经营支出已由[日常经营支出](expenses.md)实现，提供有效支出金额、发生日期、可空支付日期及类别的 `expense_finance_read` 只读视图；库存统计仍只核算商品毛利。工资、退款、GST、折旧、利润表及跨模块汇总页面尚未实现。后续财务模块若汇总商品及服务收入、实收款、已售商品成本和经营费用，必须按相同期间排除作废支出，不把发票商品收入再叠加库存销售额，不把已计入销售成本的采购支出重复扣除，也不把采购入库、工资或退款自动补记为支出。
+日常经营支出已由[日常经营支出](expenses.md)实现，提供有效支出金额、发生日期、可空支付日期及类别的 `expense_finance_read` 只读视图；库存统计仍只核算商品毛利。管理员工资已独立由[管理员工资](payroll.md)实现，提供 `payroll_cost_read` 和 `payroll_cashflow_read`，不写入 expenses/payments。退款已由[第三阶段收付款](payments.md)的客户收退款流水处理。GST、折旧、利润表及跨模块汇总页面尚未实现。后续财务模块若汇总商品及服务收入、实收款、已售商品成本、经营费用和工资费用，必须按相同期间排除作废支出，不把发票商品收入再叠加库存销售额，不把已计入销售成本的采购支出重复扣除，也不把采购入库、工资或退款自动补记为支出，工资费用与工资现金视图不能彼此相加。
 
 ## 服务文档归档与扫码查看（后端待实现）
 
@@ -167,3 +167,11 @@ inspection_items.parent_id 对应 inspections.id（每次保存的新版本）�
 ## 第三阶段收付款
 
 0013 扩展 payments，沿用 invoice_id 与 actor 外键。收退款分类及历史日期处理见 [收付规则](payments.md)。
+
+## 管理员工资 Payroll
+
+工资独立建账，不改 `expenses`、`payments`、发票、库存或 `users` 结构。迁移 `0014_payroll_records.sql` 新建 `payroll_records`：自增 ID、唯一工资编号、`kind`（`salary`/`bonus`）、`employee_id` 外键及 `employee_no/employee_name` 快照、周期起止 DATE、整数澳分 `payable_cents/paid_cents`、`status`（`unpaid/paid/reversed/voided`）、备注、实际支付日期/时间/操作人/方式/参考号、私有凭证键/名称/MIME/大小/SHA-256、创建/更新审计、`version`、新建幂等键/哈希，以及作废和冲销操作人/时间/原因。状态为 unpaid/paid 的普通工资周期按员工禁止交叠，独立单日奖金按员工和日期去重；已作废/已冲销释放周期。
+
+`0015_payroll_items.sql` 新建 `payroll_items`，以 `(parent_id,line_no)` 为主键、`UNIQUE(parent_id,kind)` 限制每类组成最多一行；`amount_cents` 为有符号贡献，扣款为负，工时制基本工资还保存 `hours DECIMAL(8,2)` 与 `rate_cents`。`0016_payroll_adjustments.sql` 新建 `payroll_adjustments`，`payroll_id` 主键保证每条已付记录最多冲销一次，保存原应付的负数、原因、操作人和时间，不替换原付款。
+
+`0017_payroll_cost_view.sql` 创建只读 `payroll_cost_read`：未作废原记录取正数，冲销取负数，`attribution_date` 统一为原工资 `period_end`，金额相加后冲销对净额为零；含未付工资的权责发生费用，不包含已作废工资。`0018_payroll_cashflow_view.sql` 创建只读 `payroll_cashflow_read`：只取实际确认支付且实付大于零的 paid/reversed 原记录，按实际 `payment_date`（`cash_date`）列现金，冲销调整不是现金事件；已冲销原付款仍保留。两视图不存数据，不能彼此相加，详见[管理员工资](payroll.md)。

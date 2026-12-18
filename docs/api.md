@@ -62,3 +62,11 @@ GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。�
 ## 第三阶段收付款
 
 GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 page、number（精确）、q、from、to、kind、method，返回 items、page、pages、limit、total、receipts、refunds，汇总以分计，覆盖筛选全集。POST 同路径使用字符串 JSON 字段 number、kind（receipt/refund）、amount（澳元）、method（cash/transfer）、date、reference、memo、requestId（UUID）、expected、expectedPaid、expectedRefunded（后两项为分）。首次 201，完全重试 200，冲突 409。见 [收付规则](payments.md)。
+
+## 管理员工资
+
+所有 `/api/payroll` 接口和付款凭证只允许管理员，普通员工 403、未登录 401，响应 `Cache-Control: private, no-store`。`GET /api/payroll` 支持 `q`（员工快照姓名/编号或工资编号）、`employee`、`from`/`to`（工资周期交叠、包含两端）、重复或逗号分隔的 `status`（unpaid/paid/reversed/voided，默认全部）和 `page`；每页 10 条，`period_end DESC,id DESC`，返回 `items、page、pages、limit、total、totals{totalCents,paidCents,outstandingCents}、employees、scope`，统计覆盖全部筛选结果而不是当前页。`GET /api/payroll/{id}` 返回组成明细、快照、付款、作废/冲销、审计和凭证元数据（不含私有对象键）。
+
+`POST /api/payroll` 用字符串 JSON 新建（返回 201；同管理员同 `requestId` 完全重试 200，内容不同 409），字段 `employeeId、kind、periodStart、periodEnd、notes、requestId`，普通工资用 `basicMethod` 二选一 `fixed + basicAmount` 或 `hourly + hours + hourlyRate`，可选 `overtime、bonus、commission、allowance、deduction、other`；`kind=bonus` 为单日且只接受 `bonus`。`PUT /api/payroll/{id}` 仅未支付可改并带 `version`。`POST /api/payroll/{id}/void` 仅未支付，JSON `version、reason`。`POST /api/payroll/{id}/reverse` 仅已支付，JSON `version、reason`，写负数调整并保留原支付。`POST /api/payroll/{id}/pay` 仅未支付，使用 multipart 字符串字段 `version、paymentDate、method（cash/transfer）、reference` 和可选单文件 `voucher`，全额确认后锁定；未来日期/非法文件/版本或状态冲突 400/409/413，私有存储失败 503 `receipt_upload_failed` 并回滚。`GET /api/payroll/{id}/voucher` 仅管理员会话，`?download=1` 下载，不公开令牌。
+
+金额、周期非重叠规则、工时 Decimal 半入、单日奖金、冲销和重录、凭证内容校验、迁移、两财务只读视图及回滚见[管理员工资](payroll.md)。

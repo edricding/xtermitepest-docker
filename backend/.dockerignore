@@ -16,3 +16,5 @@
 !finance.py
 !expenses.py
 !expenses_test.py
+!payroll.py
+!payroll_test.py

@@ -40,6 +40,7 @@ git ls-remote origin refs/heads/feature/customers
 | 金额和库存 | dashboard/js/billing.js、inventory.js 对应 backend/billing.py 和 /api/ledger。后端核价、锁行、复核版本，不能信任前端金额。 |
 | 官网和设置 | backend/site_config.py、frontend/public/assets/js 下 site.js、schedule.js、calendar.js。详见[设置](docs/settings.md)。 |
 | 日常支出 | backend/expenses.py、xtapi.py 的 `/api/expenses` 路由、dashboard/js/expenses.js；独立迁移 0011/0012、私有凭证和只读财务视图见 [日常经营支出](docs/expenses.md)。仅管理员，不把库存/工资/退款自动记为支出。 |
+| 工资管理 | backend/payroll.py、xtapi.py 的 `/api/payroll` 路由、dashboard/js/payroll.js；迁移 0014 至 0018、私有凭证、费用/现金两只读视图及已确认规则见 [管理员工资](docs/payroll.md)。仅管理员，独立账本，不改 expenses/payments/发票/库存；实际支付只登记，不调用银行。 |
 | 表结构和发布 | backend/schema.sql、backend/migrations、backend/migrate.py、compose.dev.yml、.github/workflows/release.yml。见[数据库](docs/database.md)和[运维](docs/operations.md)。 |
 
 员工可查建客户和新建订单。员工只看本人负责的服务、发票及附件，可开实收为零的待付款发票。确认收款、作废、改派、管理库存、查看采购成本、管理系统设置仅管理员可操作。本人改密可用。对所有接口按当前会话做权限检查，包括用已知 ID 直接打开详情和文件。导航隐藏只管显示。公开接口只返回允许公开的字段。
@@ -48,7 +49,7 @@ git ls-remote origin refs/heads/feature/customers
 
 - Docker Desktop 使用 Linux 容器。在仓库根目录运行 pwsh -File dev.ps1 up，修改源码后重新构建。浏览器访问 http://localhost:8080/login.html 。测试身份及配置位置见运维文档。不要输出 dev.env 或上传到其他 AI。E:/_temp_for_codex/xtermitepest 是持久开发数据，不能清空。
 - 按改动运行 node --check frontend/public/dashboard/js/portal.js 等检查。浏览器实测中英文、空数据、错误提示、刷新后持久化。使用管理员和两名员工验证本人、他人、未登录场景。区分真实接口与模拟响应。
-- 完整测试以 release.yml 的 test 作业为准。只在全新隔离 MySQL 和临时文件目录运行 CI 模式的 backend/dev.py，它会写入测试数据。不能指向日常开发库或生产库。PR 会触发测试，普通开发分支推送不等于 CI 已通过。不要为跑测试擅自发布。
+- 完整测试以 release.yml 的 test 作业为准。只在全新隔离 MySQL 和临时文件目录运行 CI 模式的 backend/dev.py，它会写入测试数据。不能指向日常开发库或生产库。PR 会触发测试，普通开发分支推送不等于 CI 已通过。不要为跑测试擅自发布。工资追加 `payroll_test.py`（CI 环境、管理员会话加真实 API/数据库）并用临时 `XT_ARCHIVE_DIR`，绝不接生产归档或日常数据库。
 - 新迁移查最大编号后递增。每个 SQL 文件仅一条可重试语句，不能改已执行文件。空库和升级库都要验证，迁移跑两次，检查旧数据无重复、失败事务无残留。应用回滚不会撤销表结构。
 
 ## 已实现的站内通知

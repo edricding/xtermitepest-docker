@@ -152,7 +152,7 @@ function read(){
 }
 const labels={inventory:tr('Inventory','库存'),
  home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
- invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款')
+ invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款'),payroll:tr('Payroll','工资管理')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
 const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单'),expenses:tr('New expense','新增支出')};
@@ -987,7 +987,7 @@ document.addEventListener('click',event=>{
 });
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','expense-filter-employee'].includes(el.id);
+   const searchable=['customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','expense-filter-employee','payroll-filter-employee'].includes(el.id);
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
@@ -1461,7 +1461,7 @@ function render(){
 }
 function validDashboardRoute(name,parts){
  const rest=parts.slice(1);
- if(['home','notifications','accounts','expenses','payments'].includes(name))return rest.length===0;
+ if(['home','notifications','accounts','expenses','payments','payroll'].includes(name))return rest.length===0;
  if(name==='customers')return rest.length<=1;
  if(name==='tasks')return rest.length===0||(rest.length===1&&rest[0]==='pending')||
   (rest.length===2&&rest[0]==='detail'&&Boolean(rest[1]));
@@ -1504,6 +1504,7 @@ function drawPortal(db){
  rangePicker=null;
  paymentCleanup?.();paymentCleanup=null;
  expenseTeardownPage();
+ payrollTeardownPage();
  document.querySelector('.photo-viewer')?.close();
  clearImages($('#content'));
  window.xtNotifications?.leavePage();
@@ -1540,6 +1541,7 @@ function drawPortal(db){
  }
  if(page==='payments'){paymentsPage();return}
  if(page==='expenses'){expensesPage();return}
+ if(page==='payroll'){payrollPage();return}
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&(page!=='accounts'||isAdmin())?create(page):'';
@@ -1834,7 +1836,7 @@ function route(event){
  const parts=location.hash.slice(1).split('/'),name=parts[0]||'home',id=parts[1];
  let target='home';
  if(!Object.hasOwn(labels,name))target='notFound';
- else if(!isAdmin()&&['inventory','settings','expenses','payments'].includes(name))target='forbidden';
+ else if(!isAdmin()&&['inventory','settings','expenses','payments','payroll'].includes(name))target='forbidden';
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;
  if(target==='notFound'||target==='forbidden'){
@@ -1850,6 +1852,7 @@ function route(event){
  const returning=!leavingPending&&page===name&&['tasks','visits','invoices'].includes(name)&&id!=='pending';
  if(!returning){dates=[];stageFilter=null;query=''}
  if(target==='expenses'&&page!=='expenses')resetExpenseFilters();
+ if(target==='payroll'&&page!=='payroll')resetPayrollFilters();
  page=target;
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id))&&iso(new Date(id))===id)selected=id;
  if(editor.classList.contains('show'))closeForm();
@@ -1872,7 +1875,7 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
 function refreshDirectory(){
  window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
- Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses','payroll'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);

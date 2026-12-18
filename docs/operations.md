@@ -53,3 +53,9 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 ## 日常经营支出
 
 支出模块的迁移是 `0011_expense_management.sql`（旧 `expenses` 表加法列/索引/外键）和 `0012_expense_finance_view.sql`（只读 `expense_finance_read` 视图）；先备份并应用迁移，再切换 API/前端镜像。新 API 镜像 pin `pypdf==7.4.1` 并复制 `expenses.py`、`expenses_test.py`，不新增服务、环境变量、端口或公开 Nginx 路由。凭证写现有私有归档的 `expenses/YYYY/MM/{支出ID}/` 前缀，生产仍使用 GCS 私有桶，不能设置 `XT_ARCHIVE_DIR`；本地开发用 uploads 目录。上线和回滚要保留对象并核对当前 `expenses.attachment_key` 引用，不能把它挂到公开 web 根或整批删除；对象删除/孤立对象清理未自动实现。详见[日常经营支出](expenses.md)，CI 在账号测试后运行 `expenses_test.py`，再保留通知回归。
+
+## 管理员工资上线
+
+工资迁移为 `0014_payroll_records.sql`、`0015_payroll_items.sql`、`0016_payroll_adjustments.sql`、`0017_payroll_cost_view.sql`、`0018_payroll_cashflow_view.sql`；先备份并运行迁移、核对新表和两视图，再配套切换 API/前端镜像。它们是新增独立表和视图，不修改 `expenses`、`payments`、发票、库存或 `users`。API 镜像新增复制 `payroll.py`、`payroll_test.py`，继续使用现有 Flask/PyMySQL、Pillow、pypdf（pypdf==7.4.1）与私有归档，不新增服务、依赖、环境变量、端口或 Nginx 路由；Nginx 现有 `/api/` 客户端上限 64 MiB，Flask 付款请求上限 12 MiB、单文件上限 10 MiB。
+
+工资凭证写既有私有归档的 `payroll/YYYY/MM/{工资ID}/` 前缀，年月取实际付款日期，生产使用 GCS 私有桶，不能设置 `XT_ARCHIVE_DIR`；本地开发用 uploads 目录。上线/回滚保留对象并核对 `payroll_records.voucher_key` 引用，不能挂到公开 web 根或整批删除；存储失败回滚已有测试，但对象删除、归档提交成功后数据库提交失败的孤立对象自动对账未实现。应用回滚保留新表；确需去结构先备份并按视图、调整、明细、主表顺序清理，`sequences` 的工资序列可保留，不能让旧应用读到公开工资数据。CI 在 `expenses_test.py` 后运行 `payroll_test.py`，再保留 `notifications_test.py` 和原账号/支出回归；详见[管理员工资](payroll.md)。

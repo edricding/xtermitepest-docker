@@ -24,7 +24,7 @@ function resetExpenseFilters(){
  expenseFilters=expenseEmptyFilters();expensePage=1;expenseData=null;expenseError='';expenseLoading=false;
 }
 function financeMenu(){
- const current=page==='expenses',open=current||page==='payments';
+ const current=page==='expenses',open=['payments','expenses','payroll'].includes(page);
  return `<li class="side-nav-item ${open?'active':''}">
   <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarFinance" role="button" aria-controls="sidebarFinance" aria-expanded="${open}">
    <span class="menu-icon">${icon('report-money')}</span><span class="menu-text">${tr('Finance','财务管理')}</span><span class="menu-arrow"></span>
@@ -33,6 +33,8 @@ function financeMenu(){
    <a class="side-nav-link ${page==='payments'?'active':''}" href="#payments" ${page==='payments'?'aria-current="page"':''}><span class="menu-text">${labels.payments}</span></a>
   </li><li class="side-nav-item ${current?'active':''}">
    <a class="side-nav-link ${current?'active':''}" href="#expenses" ${current?'aria-current="page"':''}><span class="menu-text">${labels.expenses}</span></a>
+  </li><li class="side-nav-item ${page==='payroll'?'active':''}">
+   <a class="side-nav-link ${page==='payroll'?'active':''}" href="#payroll" ${page==='payroll'?'aria-current="page"':''}><span class="menu-text">${labels.payroll}</span></a>
   </li></ul></div>
  </li>`;
 }

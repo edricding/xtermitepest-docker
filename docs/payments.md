@@ -16,7 +16,7 @@ payments 是唯一现金流水，amount_cents 为正整数澳分，kind 为 rece
 
 received_at 是 UTC 登记时间，business_date 是阿德莱德交易日。0013 之前的流水默认为 receipt，日期由 Python ZoneInfo 从 UTC 转换，筛选将日期边界转为 UTC，处理夏令时。保留 actor、method、reference_no、memo。新登记的 request_key 和 request_hash 适用于同一发票的请求重试。先锁发票，核对预期状态和累计金额，写入流水、发票和提醒同事务提交。旧账不一致先核账。
 
-后续工资应独立保存，使用 employee_id，避免重复生成 expenses。工资实付按支付日统计一次，不计入客户退款。工资周期、计薪方式、调整与费用归属日期待确认。
+工资已独立保存为[管理员工资](payroll.md)，使用 employee_id，不生成 expenses。工资实付按支付日统计一次，不计入客户退款；周期、计薪方式、冲销、费用归属日期和只读工资视图以该文档的已确认规则为准。客户收退款流水和工资账本互不写入。
 
 ## 发布
 

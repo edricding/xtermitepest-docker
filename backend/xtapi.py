@@ -4,6 +4,7 @@ from flask import Flask,request,abort,make_response
 from werkzeug.security import check_password_hash
 import mailer
 import expenses
+import payroll
 import finance
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
@@ -865,3 +866,94 @@ def payment_journal():
             status=200
         conn.commit()
         return result,status,{'Cache-Control':'private, no-store'}
+
+@app.route('/api/payroll',methods=['GET','POST'])
+def payroll_collection():
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        if request.method=='GET':
+            result=payroll.list_records(cur,request.args)
+            status=200
+        else:
+            result,created=payroll.create_record(cur,conn,actor,payload())
+            status=201 if created else 200
+        conn.commit()
+        return result,status,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/payroll/<int:payroll_id>')
+def payroll_detail(payroll_id):
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        return payroll.get_record(cur,payroll_id),200,{'Cache-Control':'private, no-store'}
+
+@app.put('/api/payroll/<int:payroll_id>')
+def payroll_update(payroll_id):
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result=payroll.update_record(cur,actor,payroll_id,payload())
+        conn.commit()
+        return result,200,{'Cache-Control':'private, no-store'}
+
+@app.post('/api/payroll/<int:payroll_id>/void')
+def payroll_void(payroll_id):
+    data=payload()
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result=payroll.void_record(cur,actor,payroll_id,data)
+        conn.commit()
+        return result,200,{'Cache-Control':'private, no-store'}
+
+@app.post('/api/payroll/<int:payroll_id>/pay')
+def payroll_pay(payroll_id):
+    request.max_content_length=expenses.MAX_REQUEST_BYTES
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+    files=[(key,upload) for key,upload in request.files.items(multi=True) if upload.filename]
+    if len(files)>1 or (files and files[0][0]!='voucher'): abort(400)
+    voucher=expenses.read_receipt(files[0][1]) if files else None
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result=payroll.pay_record(cur,actor,payroll_id,request.form,voucher)
+        conn.commit()
+        return result,200,{'Cache-Control':'private, no-store'}
+
+@app.post('/api/payroll/<int:payroll_id>/reverse')
+def payroll_reverse(payroll_id):
+    data=payload()
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        result=payroll.reverse_record(cur,actor,payroll_id,data)
+        conn.commit()
+        return result,200,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/payroll/<int:payroll_id>/voucher')
+def payroll_voucher(payroll_id):
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        meta=payroll.voucher(cur,payroll_id)
+    try:
+        data=archive.get_private(meta['key'],'payroll/')
+    except Exception:
+        abort(503)
+    if not secrets.compare_digest(hashlib.sha256(data).digest(),bytes(meta['checksum'])):
+        abort(503)
+    mode='attachment' if request.args.get('download')=='1' else 'inline'
+    safe=re.sub(r'[^A-Za-z0-9._ -]','_',meta['name'] or '').strip()[:160] or 'voucher'
+    return Response(data,mimetype=meta['mime'],headers={
+        'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
+        'Content-Disposition':f'{mode}; filename="{safe}"',
+        'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+        'X-Robots-Tag':'noindex, nofollow, noarchive'})
