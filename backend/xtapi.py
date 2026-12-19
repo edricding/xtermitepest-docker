@@ -248,8 +248,16 @@ def customers():
 def save_customer(customer_id=None):
     with db() as conn, conn.cursor() as cur:
         conn.begin()
-        identity(cur)
+        actor,role=identity(cur)
         data = payload()
+        source=data.get('enquiryId')
+        if source:
+            if role!='admin': abort(403)
+            if customer_id: abort(400)
+            cur.execute('SELECT customer_id FROM enquiries WHERE id=%s FOR UPDATE',(source,))
+            linked=cur.fetchone()
+            if not linked: abort(404)
+            if linked[0]: abort(409)
         limits = dict(name=160,phone=50,email=254,address=500,notes=2000,avatar=32)
         values = {k:data.get(k,'').strip() for k in limits}
         if any(len(values[k])>limit for k,limit in limits.items()):
@@ -274,6 +282,8 @@ def save_customer(customer_id=None):
         else:
             cur.execute(f'INSERT INTO customers ({CUSTOMER_COLUMNS}) VALUES (%s,%s,%s,%s,%s,%s,%s)',
                         (uid,*values.values()))
+        if source:
+            cur.execute('UPDATE enquiries SET customer_id=%s WHERE id=%s',(uid,source))
         conn.commit()
         return customer_record((uid,*values.values())), 200 if customer_id else 201
 
@@ -760,8 +770,56 @@ def contact_send():
             OR CAST(config->>'$.count' AS UNSIGNED)<200)""")
         if not cur.rowcount: abort(429)
     verify_contact(keys,data['token'])
-    mailer.contact_message(site,data)
+    eid=str(uuid.uuid4())
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        cur.execute('''INSERT INTO enquiries(id,title,phone,email,address,message,created_at)
+                       VALUES(%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())''',
+                    (eid, data['title'], phone, data.get('email',''), data.get('address',''), data.get('message','')))
+        for admin in notifications._active_admins(cur):
+            notifications._insert(cur,admin,'contact.new','contact.new:'+eid,eid,json.dumps({'enquiryId':eid}))
+        conn.commit()
+    try:
+        mailer.contact_message(site,data)
+        delivery='accepted'
+    except (mailer.MailNotConfigured,mailer.MailDeliveryError,ValueError):
+        delivery='failed'
+    with db() as conn,conn.cursor() as cur:
+        cur.execute('UPDATE enquiries SET delivery=%s WHERE id=%s',(delivery,eid))
     return {'accepted':True},{'Cache-Control':'no-store'}
+
+
+@app.get('/api/enquiries')
+def enquiries():
+    with db() as conn,conn.cursor() as cur:
+        if identity(cur)[1]!='admin': abort(403)
+        cur.execute('''SELECT id,title,phone,email,address,message,created_at,handled_at,customer_id,delivery
+                       FROM enquiries ORDER BY created_at DESC,id DESC''')
+        items=[dict(id=i,title=t,phone=p,email=e,address=a,message=m,created=d.isoformat()+'Z',
+                    handled=bool(h),customer=c,delivery=s) for i,t,p,e,a,m,d,h,c,s in cur.fetchall()]
+    return {'items':items},{'Cache-Control':'private, no-store'}
+
+
+@app.put('/api/enquiries/<uuid:eid>')
+def handle_enquiry(eid):
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        state=payload().get('handled')
+        if state not in ('yes','no'): abort(400)
+        cur.execute('SELECT handled_at FROM enquiries WHERE id=%s FOR UPDATE',(str(eid),))
+        row=cur.fetchone()
+        if not row: abort(404)
+        if bool(row[0])!=(state=='yes'):
+            if state=='yes':
+                cur.execute('UPDATE enquiries SET handled_at=UTC_TIMESTAMP(),handled_by=%s WHERE id=%s',(actor,str(eid)))
+                notifications.resolve_subject(cur,'contact.new',str(eid))
+            else:
+                cur.execute('UPDATE enquiries SET handled_at=NULL,handled_by=NULL WHERE id=%s',(str(eid),))
+                cur.execute("UPDATE notifications SET resolved_at=NULL WHERE kind='contact.new' AND subject_id=%s",(str(eid),))
+        conn.commit()
+    return {'ok':True}
 
 
 @app.post('/api/settings/email/test')

@@ -1,7 +1,8 @@
 'use strict';
 (() => {
- const TYPES=['service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low'];
+ const TYPES=['service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new'];
  const META={
+  'contact.new':{icon:'message-circle',tone:'assigned',en:'New website enquiry',zh:'官网新留言',shortEn:'Enquiry',shortZh:'客户留言'},
   'service.assigned':{icon:'clipboard-plus',tone:'assigned',en:'New service assigned',zh:'新订单指派',shortEn:'Assignment',shortZh:'订单指派'},
   'inspection.signed':{icon:'writing-sign',tone:'signed',en:'Inspection report signed',zh:'初检报告已签署',shortEn:'Signature',shortZh:'客户签名'},
   'followup.required':{icon:'clock-exclamation',tone:'followup',en:'Follow-up required',zh:'需要跟进',shortEn:'Follow-up',shortZh:'待跟进'},
@@ -74,6 +75,7 @@
     [p.invoiceNo,p.serviceCode,p.customerName,money(Number(p.outstandingCents)||0)+' outstanding',
      'Due '+text(p.dueDate),plural(days,'day overdue','days overdue')]).map(text).join(' · ');
   }
+  if(item.type==='contact.new')return zh?'查看客户留言并联系客户':'Open the enquiry to contact the visitor';
   if(item.type==='stock.low'){
    const label=[text(p.brand),text(p.name)].filter(Boolean).join(' · ');
    return (zh?[label,'剩余 '+text(p.qty)+' '+text(p.unit),'预警数量 '+text(p.threshold)]:
@@ -90,6 +92,7 @@
    case 'followup.required':return path('#visits/detail/',p.serviceId);
    case 'invoice.overdue':return p.serviceId&&p.invoiceNo?
     '#invoices/detail/'+encodeURIComponent(p.serviceId)+'/'+encodeURIComponent(p.invoiceNo):'#notifications';
+   case 'contact.new':return path('#enquiries/',p.enquiryId);
    case 'stock.low':return path('#inventory/item/',p.productId);
    default:return '#notifications';
   }

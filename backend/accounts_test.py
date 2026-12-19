@@ -240,6 +240,25 @@ def main():
                     msg=messages_for(prefs['recipient'])[-1]
                     assert not msg['Reply-To']
                     assert 'tel:0400000000' in msg.get_body(preferencelist=('html',)).get_content()
+                with patch('mailer.contact_message',side_effect=mailer.MailDeliveryError()):
+                    ok(visitor.post('/api/contact',json=enquiry),200)
+            ok(visitor.get('/api/enquiries'),401)
+            ok(custom_client.get('/api/enquiries'),403)
+            items=manager.get('/api/enquiries').json['items']
+            item=next(x for x in items if x['delivery']=='failed')
+            eid=item['id']
+            assert item['message']==enquiry['message']
+            path='/api/enquiries/'+eid
+            ok(custom_client.put(path,json={'handled':'yes'}),403)
+            for choice in ('yes','no'):
+                ok(manager.put(path,json={'handled':choice}),200)
+                with db() as conn,conn.cursor() as cur:
+                    cur.execute("SELECT resolved_at FROM notifications WHERE kind='contact.new' AND subject_id=%s",(eid,))
+                    assert bool(cur.fetchone()[0])==(choice=='yes')
+            customer=dict(enquiryId=eid,name='Test',phone=enquiry['phone'],address='Test')
+            ok(custom_client.post('/api/customers',json=customer),403)
+            ok(manager.post('/api/customers',json=customer),201)
+            ok(manager.post('/api/customers',json=customer),409)
         finally:
             with db() as conn,conn.cursor() as cur:
                 cur.execute("DELETE FROM settings WHERE name='contactCaptcha' AND config->>'$.key'='test'")

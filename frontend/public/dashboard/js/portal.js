@@ -152,7 +152,7 @@ function read(){
  return {...settings,nextInvoice:ledgerData.nextInvoice,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
 }
 const labels={inventory:tr('Inventory','库存'),
- home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
+ enquiries:tr('Customer enquiries','客户留言'),home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款'),payroll:tr('Payroll','工资管理'),'finance-overview':tr('Financial overview','财务概览'),'finance-reports':tr('Financial reports','财务报表')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
@@ -222,7 +222,7 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
- <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+settingsMenu():''}
+ <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${isAdmin()?link('enquiries','message-circle'):''}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+settingsMenu():''}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -1103,9 +1103,9 @@ function itemEditor(db,items,lockStock=false){
    <tbody id="invoice-items">${items.map(item=>itemRow(item,lockStock)).join('')}</tbody></table>
    <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`;
 }
-async function openForm(kind,id,customer,stage='booking'){
+async function openForm(kind,id,customer,stage='booking',prefill=null){
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
- const db=read(),data=db[kind].find(v=>v.id===id)||{};
+ const db=read(),data=prefill||db[kind].find(v=>v.id===id)||{};
  const canReceive=isAdmin()&&['cash','transfer'].includes(data.inspectionReport?.payment||billMethod(data));
  if(stage==='invoice'){
   const hash=location.hash;
@@ -1359,7 +1359,7 @@ async function openForm(kind,id,customer,stage='booking'){
   if(kind==='customers'){
    submit.disabled=true;
    try{
-    await persistCustomer(id,data,v);
+    await persistCustomer(id,data,prefill?{...v,enquiryId:prefill.enquiryId}:v);
     if(form.isConnected)closeForm();
     render();
     notify(tr('Customer saved','客户已保存'));
@@ -1511,6 +1511,7 @@ function render(){
 function validDashboardRoute(name,parts){
  const rest=parts.slice(1);
  if(['home','notifications','accounts','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))return rest.length===0;
+ if(name==='enquiries')return rest.length===0||rest.length===1&&/^[a-f0-9-]{36}$/.test(rest[0]);
  if(name==='customers')return rest.length<=1;
  if(name==='tasks')return rest.length===0||(rest.length===1&&rest[0]==='pending')||
   (rest.length===2&&rest[0]==='detail'&&Boolean(rest[1]));
@@ -1584,6 +1585,7 @@ function drawPortal(db){
   $('#content').innerHTML=portalErrorPage(status);
   return;
  }
+ if(page==='enquiries'){renderEnquiries(section);return}
  if(page==='notifications'){
   document.title=labels.notifications+' · X Termite';
   window.xtNotifications.openPage();
@@ -1900,7 +1902,7 @@ function route(event){
  const parts=location.hash.slice(1).split('?')[0].split('/'),name=parts[0]||'home',id=parts[1];
  let target='home';
  if(!Object.hasOwn(labels,name))target='notFound';
- else if(!isAdmin()&&['inventory','settings','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))target='forbidden';
+ else if(!isAdmin()&&['enquiries','inventory','settings','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))target='forbidden';
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;
  if(target==='notFound'||target==='forbidden'){
@@ -2012,3 +2014,56 @@ document.addEventListener('click', async event => {
   const response = await fetch('/api/logout',{method:'POST', headers:{'Content-Type':'application/json'},body:'{}'});
   if (response.status === 204) location.replace(link.href);
 });
+
+async function renderEnquiries(selected){
+ const root=$('#content');
+ document.title=labels.enquiries+' · X Termite';
+ root.innerHTML=`<div class="heading"><h1>${labels.enquiries}</h1></div>
+ <section class="card"><div class="card-header d-flex flex-wrap gap-2">
+ <input type="search" class="form-control w-auto" placeholder="${tr('Search enquiries','搜索留言')}" aria-label="${tr('Search enquiries','搜索留言')}">
+ <div class="btn-group ms-auto">${[tr('All','全部'),tr('Open','待处理'),tr('Handled','已处理')].map((label,i)=>`<button class="btn btn-outline-dark" data-state="${i}">${label}</button>`).join('')}</div></div>
+ <div class="card-body" id="enquiry-list" aria-live="polite">…</div></section>`;
+ const list=$('#enquiry-list'),search=root.querySelector('input');
+ let items,state=0;
+ try{items=(await fetchSettings('/api/enquiries')).items}
+ catch(err){list.textContent=err.message;return}
+ if(!list.isConnected)return;
+ function draw(){
+  const term=search.value.trim().toLowerCase();
+  const rows=items.filter(x=>(!state||x.handled===(state===2))&&
+   [x.title,x.phone,x.message,x.email,x.address].join(' ').toLowerCase().includes(term));
+  root.querySelectorAll('[data-state]').forEach(b=>b.classList.toggle('active',Number(b.dataset.state)===state));
+  list.innerHTML=rows.length?`<div class="table-responsive"><table class="table table-striped align-middle">
+   <thead><tr>${[tr('Received','收到时间'),tr('Contact','联系方式'),tr('Enquiry','留言'),tr('Status','状态'),tr('Actions','操作')].map(s=>'<th>'+s+'</th>').join('')}</tr></thead>
+   <tbody>${rows.map(x=>{
+    const action=(cmd,image,label)=>`<button type="button" data-cmd="${cmd}" class="btn btn-link p-1 text-secondary" title="${label}" aria-label="${label}">${icon(image)}</button>`;
+    return `<tr data-eid="${esc(x.id)}" class="${selected===x.id?'table-warning':''}">
+     <td>${new Date(x.created).toLocaleString(zh?'zh-CN':'en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'})}</td>
+     <td class="text-break"><strong>${esc(x.title)}</strong><br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>
+     ${x.email?`<br><a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:''}</td>
+     <td style="min-width:190px;max-width:480px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.message||'—')}${x.address?`<div class="text-muted mt-1">${icon('map-pin')} ${esc(x.address)}</div>`:''}</td>
+     <td class="text-nowrap"><span class="text-${x.handled?'success':'warning'}">●</span> ${x.handled?tr('Handled','已处理'):tr('Open','待处理')}
+     ${x.delivery==='accepted'?'':`<small class="d-block text-danger">${x.delivery==='failed'?tr('Email failed','邮件失败'):tr('Email pending','邮件待确认')}</small>`}</td>
+     <td class="text-nowrap">${action('toggle',x.handled?'arrow-back-up':'circle-check',x.handled?tr('Reopen','改为待处理'):tr('Mark handled','标记已处理'))}
+     ${x.customer?`<a class="p-1" title="${labels.customers}" href="#customers/${encodeURIComponent(x.customer)}">${icon('user')}</a>`:action('create','user-plus',add.customers)}</td></tr>`
+   }).join('')}</tbody></table></div>`:tr('No enquiries found.','暂无留言。');
+ }
+ search.oninput=draw;
+ root.querySelectorAll('[data-state]').forEach(b=>b.onclick=()=>{state=Number(b.dataset.state);draw()});
+ list.onclick=async e=>{
+  const b=e.target.closest('[data-cmd]');
+  if(!b)return;
+  const x=items.find(v=>v.id===b.closest('tr').dataset.eid);
+  if(b.dataset.cmd==='create')return openForm('customers',null,null,'booking',{
+   enquiryId:x.id,name:x.title,phone:x.phone,email:x.email,address:x.address,notes:x.message});
+  b.disabled=true;
+  try{
+   await fetchSettings('/api/enquiries/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({handled:x.handled?'no':'yes'})});
+   x.handled=!x.handled;
+   if(list.isConnected)draw();
+   window.xtNotifications?.refresh();
+  }catch(err){notify(err.message);b.disabled=false}
+ };
+ draw();
+ if(selected)list.querySelector('.table-warning')?.scrollIntoView({block:'center'});
+}

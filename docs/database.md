@@ -1,5 +1,9 @@
 # 后台数据字典与迁移清单
 
+## 客户留言（2026-12-19）
+
+0019_enquiries.sql 新增 enquiries。id 为 UUID，记录称呼、电话、邮箱、地址、留言、创建时间、处理时间与处理人 ID，customer_id 关联 customers.id。delivery 为 pending、accepted 或 failed。通知 payload 只含 enquiryId。时间为 UTC。
+
 公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。
 
 基础表见 schema.sql，新增表及 schema_migrations 由迁移流程管理。已接入范围见 development-progress.md，结构以 backend/schema.sql 和增量迁移为准。下文为业务映射和后续设计参考。

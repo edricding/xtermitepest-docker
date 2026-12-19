@@ -1,5 +1,9 @@
 # HTTP API
 
+## 客户留言（2026-12-19）
+
+管理员 GET /api/enquiries 读取全部留言，PUT /api/enquiries/{id} 提交 handled 字符串 yes/no。POST /api/customers 可带 enquiryId，限管理员，新建和关联在同一事务中完成，重复关联返回 409。
+
 公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。
 
 同源 JSON，Cookie 为 __Host-xt，有效期 8 小时。写入成功 204，未登录 401，权限不足或旧密码不正确 403，字段错误 400，目标不存在 404，唯一键冲突 409；默认密码邮件未配置 503，发送失败 502。不要记录密码、Cookie、临时密码或邮件正文。
@@ -90,6 +94,6 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 
 ### 官网留言
 
-GET /api/contact 仅返回 Google reCAPTCHA 复选框公钥 key。POST 同一路径提交 JSON 字符串 title（称呼，1–60）、phone（8–15 位数字）、email（选填，最长 200）、address（选填，240）、message（选填，2000）、token。400 输入错误，403 验证无效或联系和日历模块均关闭，429 当日验证请求达到 200 次，502/503 邮件或验证服务异常。200 表示 SMTP 已接受。每次重试重新验证。
+GET /api/contact 仅返回 Google reCAPTCHA 复选框公钥 key。POST 同一路径提交 JSON 字符串 title（称呼，1–60）、phone（8–15 位数字）、email（选填，最长 200）、address（选填，240）、message（选填，2000）、token。400 输入错误，403 验证无效或联系和日历模块均关闭，429 当日验证请求达到 200 次，502/503 邮件或验证服务异常。200 表示留言已入库，邮件结果单独记录。每次重试重新验证。
 
-settings.contactCaptcha 独立 JSON 记录包含 key、secret（使用 mailer._cipher 加密的兼容密钥）、day、count。按 UTC 日限制此表单对 Google 的验证请求，非整个项目的计费上限。通过受控运维通道写入，轮换 MYSQL_PASSWORD 时重新加密。更换域名时同步 Google 允许列表和 XT_PUBLIC_ORIGIN，后端核对 Google 返回的 hostname。只向 Google 发送验证凭据和令牌。留言不建客户档案，不写业务数据库。收件人取 Email settings 的内部邮箱，访客填写邮箱时设置 Reply-To，未填时省略并显示电话回拨按钮。不要记录请求正文。
+settings.contactCaptcha 独立 JSON 记录包含 key、secret（使用 mailer._cipher 加密的兼容密钥）、day、count。按 UTC 日限制此表单对 Google 的验证请求，非整个项目的计费上限。通过受控运维通道写入，轮换 MYSQL_PASSWORD 时重新加密。更换域名时同步 Google 允许列表和 XT_PUBLIC_ORIGIN，后端核对 Google 返回的 hostname。只向 Google 发送验证凭据和令牌。验证成功后保存至 enquiries，并向启用的管理员发送 contact.new 通知，再尝试发送邮件。未自动创建客户档案。收件人取 Email settings 的内部邮箱，访客填写邮箱时设置 Reply-To，未填时省略并显示电话回拨按钮。不要记录请求正文。

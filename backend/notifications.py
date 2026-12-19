@@ -12,9 +12,9 @@ from zoneinfo import ZoneInfo
 from flask import abort
 
 ADELAIDE = ZoneInfo('Australia/Adelaide')
-KINDS = ('service.assigned', 'inspection.signed', 'followup.required', 'invoice.overdue', 'stock.low')
-ACTIONABLE_KINDS = ('followup.required', 'invoice.overdue', 'stock.low')
-KIND_SQL = "('service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low')"
+KINDS = ('service.assigned', 'inspection.signed', 'followup.required', 'invoice.overdue', 'stock.low','contact.new')
+ACTIONABLE_KINDS = ('followup.required', 'invoice.overdue', 'stock.low','contact.new')
+KIND_SQL = "('service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new')"
 SERVICE_KIND_SQL = "('service.assigned','inspection.signed','followup.required')"
 LOCK_NAME = 'xt-notifications'
 
@@ -364,7 +364,7 @@ def list_notifications(cur, uid, role, args):
         abort(400)
     status = (args.get('state') or 'all').strip()
     if status == 'pending':
-        where += " AND n.resolved_at IS NULL AND n.kind IN ('followup.required','invoice.overdue','stock.low')"
+        where += " AND n.resolved_at IS NULL AND n.kind IN ('followup.required','invoice.overdue','stock.low','contact.new')"
     elif status == 'resolved':
         where += ' AND n.resolved_at IS NOT NULL'
     elif status == 'info':
