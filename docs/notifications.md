@@ -136,7 +136,9 @@ JSON 对象 `{}`。将当前账号当前可见且未读/未解除的通知全部
 
 通知是派生的提醒，不另写入[管理员操作日志](audit-logs.md)：生成、去重/解除、单条或全部已读以及 `notifications.py check` 补偿均不假装是人工业务操作。导致通知的原始重要写入（如开票/自动出库、收款、作废、指派、签署、客户/支出/工资修改）由业务本身记录真实操作者；管理员不能把通知已读当作业务已处理。以后若新增直接修改通知模板/规则等持久业务配置，应另行接入并审计，当前不存在此接口。
 
-## 主机告警（开发分支，尚未安装到生产）
+## 主机告警（v1.4.0 已安装）
+
+生产已安装 root 所有的 backup.sh 和 monitor.py（750），/etc/cron.d/xt 为 644，保留原有任务。部署新镜像不会自动替换主机文件。排查时比较 .monitor.json 的 checked 与当前 UTC 时间，不要把脚本手动运行成功当作定时执行证据。
 
 `server/xt-cron` 每 5 分钟以 root 运行 `server/monitor.py`，主机使用 Python 3、curl、docker-compose，无需云密钥或开放端口。通过 `images.yml` 和 `.current` 执行 `python notifications.py monitor`，仅从标准输入接收本机事件，不提供 HTTP 写入口。沿用 notifications 表、铃铛、通知列表、筛选和已读接口。仅活动管理员接收，员工查询时也受角色限制。没有邮件和短信。
 
