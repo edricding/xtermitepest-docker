@@ -13,6 +13,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      title: ${{ steps.metadata.outputs.title }}
     env:
       VERSION: ${{ github.sha }}
       XT_DATA: /tmp/xt-ci
@@ -22,6 +24,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - id: metadata
+        name: Validate release title
+        run: |
+          title=$(cat RELEASE_TITLE)
+          pattern='^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*) · [^[:space:]].*$'
+          [[ "$title" =~ $pattern && "$title" != *[[:cntrl:]]* ]] || {
+            echo "::error::Expected RELEASE_TITLE format v1.2.3 · Feature description"
+            exit 1
+          }
+          echo "title=$title" >> "$GITHUB_OUTPUT"
       - run: |
           for name in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD DEV_PASSWORD; do
             echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
@@ -64,7 +76,15 @@ jobs:
         with:
           name: images
       - env:
+          RELEASE_TITLE: ${{ needs.test.outputs.title }}
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
-          gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$GITHUB_SHA" --notes "Tested Linux images"
+          test -n "$RELEASE_TITLE"
+          version=${RELEASE_TITLE%% *}
+          previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].name')
+          if cut -d " " -f 1 <<< "$previous" | grep -Fx "$version" > /dev/null; then
+            echo "::error::Release version already used. Update RELEASE_TITLE."
+            exit 1
+          fi
+          gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes "Tested Linux images"
