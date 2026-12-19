@@ -992,3 +992,7 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .audit-when{white-space:normal}
  table.audit-table{table-layout:auto;min-width:0}
 }
+#guide-topics { position:relative; max-height: max(16rem, calc(100dvh - 22rem)); }
+#guide-reader { scroll-margin-top: 7rem; }
+#guide-reader p { max-width: 72ch; overflow-wrap:anywhere; }
+@media(max-width:991px){ #guide-topics { max-height:12rem; } }

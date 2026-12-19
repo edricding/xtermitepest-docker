@@ -1,0 +1,416 @@
+[
+  {
+    "route": "home",
+    "steps": [
+      [
+        "接手第一张订单",
+        "Your first booking"
+      ],
+      [
+        "用邮件里的临时密码登录，按提示输入两次新密码，保存后重新登录。右上角国旗切换中英文，头像菜单可改密码或退出。",
+        "Sign in with the temporary password from your email. Enter your new password twice, save and sign in again. Use the flag for language and the profile menu to change your password or sign out."
+      ],
+      [
+        "每天先看铃铛、待跟进和近期服务。发票卡默认只看待收款和逾期，展开状态筛选可多选。表格每页最多十条，找旧记录可从卡片菜单进入完整列表。",
+        "Start with the bell, Follow-ups and Recent services. Invoices initially shows pending and overdue bills. Select more statuses to include other bills. Cards show up to ten rows per page. Use the service card menu for the full list."
+      ],
+      [
+        "例如客户反映厨房有蚂蚁，先按电话找客户，确认上门地址，再预约、指派、现场初检和签字。完工后填写验收，核对发票和收款。用服务编号串起整次上门。",
+        "For ants in a kitchen, look up the caller by phone, confirm the address, book a technician and get the inspection signed on site. After treatment, record the outcome and reconcile the invoice and payment. Keep the service code handy throughout."
+      ]
+    ]
+  },
+  {
+    "route": "accounts",
+    "steps": [
+      [
+        "账号、权限与密码",
+        "Accounts and access"
+      ],
+      [
+        "新建账号时填写姓名和邮箱，角色只能选普通员工。默认发送随机临时密码。勾选自定义时，两次输入相同的 12 至 128 位密码。",
+        "In Accounts, create a staff account with a name and email. Staff is the only role available here. The default option emails a temporary password. For a custom password, enter the same 12–128 characters twice."
+      ],
+      [
+        "忘记密码时核对收件地址，再用操作列重置。重置会注销原会话。未收到邮件先查垃圾箱和邮件设置，切勿把密码写进客户备注。",
+        "Verify the address before resetting a password from Actions. This signs the user out. Check spam and Email settings if delivery fails. Keep passwords out of customer notes."
+      ],
+      [
+        "员工可以查建客户和创建预约，只能查看自己负责的订单及相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
+        "Staff can manage customers and book work. They see only their assigned jobs and related files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
+      ]
+    ]
+  },
+  {
+    "route": "enquiries",
+    "steps": [
+      [
+        "官网留言转客户",
+        "Website enquiries"
+      ],
+      [
+        "打开铃铛里的新留言或客户留言页，核对称呼、电话和意向日期。日历带入的日期只是咨询，联系客户确认时间后才创建预约。",
+        "Open the bell alert or Customer enquiries. Check the preferred name, phone and requested date. A date in a message is an enquiry. Confirm the time with the caller before booking."
+      ],
+      [
+        "从留言创建客户，补齐缺少的地址。若出现匹配，核实后关联已有客户并再次确认。关联不会覆盖原客户资料，也不会自动标记已处理。",
+        "Create a customer from the enquiry and fill in any missing address. If a match appears, verify it and confirm the link to the existing profile. Linking preserves the profile and leaves the handling status unchanged."
+      ],
+      [
+        "回电或安排好下一步后标记已处理。若同事已关联，刷新查看对应客户，避免重复建档。内部邮件没收到也可在这里查留言。",
+        "Mark the enquiry handled after contacting the caller or arranging the next step. Refresh if a colleague has already linked it. Check this list even when the internal email is missing."
+      ]
+    ]
+  },
+  {
+    "route": "customers",
+    "steps": [
+      [
+        "客户建档与重复提示",
+        "Customer records and duplicates"
+      ],
+      [
+        "在工作台点新建客户，或在客户管理先搜索电话和邮箱。填姓名、电话、地址，按需补邮箱、头像和备注。保存后点眼睛查看档案、备注和历次服务。",
+        "Search Customers by phone and email first. Choose New customer here or on the dashboard. Enter name, phone and address. Email, avatar and notes are optional. Save and use the eye to see the profile and service history."
+      ],
+      [
+        "澳洲手机号 04 开头与对应的 +61 格式会匹配。邮箱忽略大小写。电话或邮箱任一相同都要核对，尤其注意家庭共用电话和公司前台邮箱。",
+        "An Australian 04 mobile can match its +61 equivalent. Email matching ignores case. Check either kind of match, especially shared family phones or a company reception address."
+      ],
+      [
+        "同一人请用原档案。确为不同客户时，核对候选人，填写原因并确认继续。改过联系方式、确认过期或匹配名单变化后要重新确认。",
+        "Use the existing profile for the same person. For different customers, review the matches, explain why they share details and confirm. Check again after editing contact details, an expired confirmation or a change in matches."
+      ]
+    ]
+  },
+  {
+    "route": "calendar",
+    "steps": [
+      [
+        "查空档与改期",
+        "Checking availability"
+      ],
+      [
+        "按阿德莱德当地时间选年月和日期。左点是上午，右点是下午，12:00 起算下午。点日期查看当天服务，进入详情核对技术员和地址。",
+        "Select a month and day in Adelaide time. The left dot represents morning and the right afternoon, starting at noon. Select a day to open its jobs and check the technician and location."
+      ],
+      [
+        "后台可回看最早服务所在月份，向后查看一年范围。官网仅显示本月和下月。时段根据预约占用，改期请编辑未锁定的订单，再检查新旧日期。",
+        "Look back to the earliest service month or ahead within the one-year window. The website shows this month and next. Bookings control the slots. Reschedule an unlocked job and check both dates afterward."
+      ]
+    ]
+  },
+  {
+    "route": "visits",
+    "steps": [
+      [
+        "预约、改派与多次跟进",
+        "Bookings and follow-ups"
+      ],
+      [
+        "从工作台或服务记录点预约，选新订单和客户。地址默认来自档案，异地上门时改本单地址。填虫害、日期、时间和技术员，补充门禁等说明后保存。",
+        "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Enter pest, date, time, technician and access notes, then save."
+      ],
+      [
+        "按服务编号、日期和状态找单。眼睛打开详情，铅笔编辑。员工首次指派给别人后自己将看不到该单。签署前由管理员改派，修改后复核未签报告。",
+        "Find a job by code, date and status. Use the eye for details and the pencil to edit. Staff who assign work to someone else lose access to it. Admins can reassign before signing. Review any unsigned report again after changes."
+      ],
+      [
+        "验收选需要跟进后，重新预约并选跟进订单，从列表选前一单，再填新上门时间。连续跟进时每次选最近需跟进的一单，从详情回看整条记录。",
+        "After a Follow-up needed outcome, book again, choose a follow-up and select the previous job. Set the new visit time here. For repeat visits, link the latest job awaiting follow-up and review the chain in details."
+      ]
+    ]
+  },
+  {
+    "route": "tasks",
+    "steps": [
+      [
+        "现场初检、报价和签名",
+        "Inspection, quote and signature"
+      ],
+      [
+        "打开委派任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，上传事前照片并确认付款方式。",
+        "Filter Assigned tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Add before photos and confirm the payment method."
+      ],
+      [
+        "搜索耗材并填写用量，库存行沿用售价。人工等项目另加描述、数量和单价。核对总报价后保存，打开初检报告交给客户阅读。此时报价尚未扣库存。",
+        "Search for consumables and set quantities. Stock lines use the selling price. Add labour separately with description, quantity and price. Check the total, save and open the report for the customer. Quotes do not deduct stock."
+      ],
+      [
+        "客户同意后点电子签名，让客户本人在手机上签字并确认。看到已签署再施工。未签时先修正报价，签后报告锁定，发现错误先联系管理员。",
+        "After agreement, select E-sign report and let the customer sign and confirm on the phone. Wait for Signed before treatment. Correct the quote before signing. The signed report locks, so refer later errors to an administrator."
+      ]
+    ]
+  },
+  {
+    "route": "visits",
+    "steps": [
+      [
+        "验收、照片与 PDF 文件",
+        "Final review and PDFs"
+      ],
+      [
+        "在服务详情打开验收，填写实际处理结果并上传事后照片。点缩略图可放大。选完成结束本单，仍需复查则选需要跟进，写清下一步并另约日期。",
+        "Open Final review in the job, describe the result and add after photos. Open thumbnails to inspect them. Choose completed to close the work or Follow-up needed to document next steps and book another visit separately."
+      ],
+      [
+        "在服务记录操作列点文件图标，再点眼睛打开已归档的签署初检报告或发票。报告页也可打印或保存 PDF。验收记录与独立的最终报告是两回事。",
+        "Use the document icon in Service records, then the eye to open an archived signed inspection or invoice. You can also print or save a PDF on the report page. A final review entry does not generate a separate final report."
+      ],
+      [
+        "二维码持有人可以访问对应文件。分享前核对客户和编号。归档打不开时先刷新并记录服务编号交管理员排查，不要重复开票或签字。",
+        "Anyone with a valid QR code can access that file. Verify the customer and code before sharing. If an archive fails, refresh and report the service code. Avoid duplicate invoices or signatures."
+      ]
+    ]
+  },
+  {
+    "route": "invoices",
+    "steps": [
+      [
+        "开票、逾期和作废",
+        "Invoices, overdue bills and voids"
+      ],
+      [
+        "签署后从服务详情创建发票。核对客户、地址、开票和到期日期，逐行检查继承的报价。可增删项目或改数量，有折扣时填写原因。现金无需银行账号，转账请核对收款信息。",
+        "Create an invoice from the signed job. Verify the customer, site, issue and due dates and each quoted line. Add or remove lines and adjust quantities. Explain discounts. Check bank details for transfers. Cash needs no bank account."
+      ],
+      [
+        "保存前核对实收和余额。开票立即扣库存，待付款也扣。保存后只读。过了到期日仍未结清会显示逾期，需人工处理，库存不会自动恢复。",
+        "Check amounts received and due before saving. Issuing deducts stock even for pending bills. Issued lines are locked. Unsettled bills past their due date become overdue and require action. Stock stays deducted."
+      ],
+      [
+        "错票先核对收款，有实收先实际退清并登记。管理员在更改状态里选作废。有库存行时整票选择是否回补，仅全部未用时回补。重开会再次出库，先核实用量。",
+        "For a wrong bill, check receipts and register any full refund after returning the funds. As admin choose Cancelled under Change status. Restore stock for the whole invoice only if all items were unused. Check quantities before reissuing because stock will be deducted again."
+      ]
+    ]
+  },
+  {
+    "route": "payments",
+    "steps": [
+      [
+        "分次收款与退款",
+        "Receipts and refunds"
+      ],
+      [
+        "按发票号找到记录，钱到账后再登记金额、日期、现金或转账方式，按需填参考号。部分到账只记实收，确认收齐才标已付。",
+        "Find the invoice number. After receiving funds, record amount, date, cash or transfer and an optional reference. Enter only what arrived. Mark paid only when fully settled."
+      ],
+      [
+        "退款先在线下实际办理，再登记退款金额和原因。系统不会转钱。收 100 后退 30，净收为 70，原已结清的票不会重新追收 30。保存超时先查流水再重试。",
+        "Return funds outside the system, then record the refund and reason. No money moves here. Receiving $100 and refunding $30 leaves $70 net without reopening a settled bill. Check the ledger before retrying a timed-out save."
+      ]
+    ]
+  },
+  {
+    "route": "inventory/manage",
+    "steps": [
+      [
+        "建商品与补货",
+        "Products and restocking"
+      ],
+      [
+        "新建商品时区分耗材和设备，填名称、单位、初始数量、采购单价和售价，按需加品牌、备注和低库存阈值。整箱购入按罐使用时，先换算成每罐成本。",
+        "Choose consumable or equipment. Enter the name, unit, opening quantity, purchase price per unit and selling price. Add brand, notes and a low-stock threshold as needed. Convert carton costs to the unit you actually use."
+      ],
+      [
+        "补货先搜索商品，点行末加号填本批数量和采购价，保存后核对库存。表格数量只读。报价搜不到商品时，检查是否为可用耗材及库存是否充足。",
+        "Search first and use the row plus to enter this batch’s quantity and purchase price. Check the resulting balance. On hand is read-only. If a product is missing from a quote, check that it is an available consumable and verify stock."
+      ]
+    ]
+  },
+  {
+    "route": "inventory/stats",
+    "steps": [
+      [
+        "库存流水与成本",
+        "Stock movements and cost"
+      ],
+      [
+        "按商品和时间查入库、出库、回补及关联单号。核对经办人、数量变化、单价与结余。盘点不符先查作废时是否回补，再看重开发票。",
+        "Check receipts, issues, returns and related orders by item and period. Compare operator, quantity changes, prices and balance. For discrepancies, check void and reissue decisions first."
+      ],
+      [
+        "平均成本按在库价值和数量加权。例如现存 10 罐每罐 8 元，再购 5 罐每罐 11 元，平均每罐 9 元。采购价用于成本，售价用于报价；实际回款去财务查看。",
+        "Average cost weights the value of stock on hand. Ten cans at $8 plus five at $11 give $9 per can. Purchase price feeds cost and selling price feeds quotes. Check Finance for cash received."
+      ]
+    ]
+  },
+  {
+    "route": "expenses",
+    "steps": [
+      [
+        "日常支出与凭证",
+        "Operating expenses"
+      ],
+      [
+        "新建支出，选择类别，填实际发生日期、金额和说明，按需关联员工或订单并附凭证。汽油和广告分别登记，确认付款状态与实际付款日。",
+        "Create an expense with category, date incurred, amount and description. Link the employee or job and attach proof as needed. Separate fuel and advertising. Check payment status and the actual payment date."
+      ],
+      [
+        "按日期和状态核对记录，误录时按可用操作更正或注明原因作废。工资、退款和已入库采购走各自的账，避免重复计费。",
+        "Review by date and status. Correct an entry where permitted or record a reason to void it. Keep payroll, refunds and stock purchases in their own ledgers to avoid counting them twice."
+      ]
+    ]
+  },
+  {
+    "route": "payroll",
+    "steps": [
+      [
+        "核算工资与冲销",
+        "Payroll and reversals"
+      ],
+      [
+        "选择员工和不重叠的工资周期，用固定工资或工时乘时薪。检查加班、补贴、奖金与扣款。单独奖金用同一天作为起止日期。税款和养老金需要另行核算。",
+        "Choose the employee and a non-overlapping pay period. Use fixed pay or hours times rate. Check overtime, allowances, bonuses and deductions. Use one date for a standalone bonus. Calculate tax and super separately."
+      ],
+      [
+        "未支付可编辑或注明原因作废。实际全额发放后才确认，填支付日、方式，按需附凭证。已付错误先登记冲销，再录正确工资。冲销不执行银行退款。",
+        "Edit unpaid entries or void them with a reason. Confirm only after paying in full. Enter payment date and method and optionally attach proof. Reverse an incorrect paid entry before replacing it. Reversal does not move bank funds."
+      ]
+    ]
+  },
+  {
+    "route": "finance-overview",
+    "steps": [
+      [
+        "读懂利润与现金",
+        "Profit and cash"
+      ],
+      [
+        "选择期间，先看开票收入、退款和作废冲减，再核对耗材、工资及经营支出。工资费用按周期结束日归属，实际支付按付款日统计。",
+        "Select the period. Review invoiced revenue and reductions for refunds and voids, then check materials, payroll and expenses. Payroll costs belong to the period end date. Cash uses the payment date."
+      ],
+      [
+        "本月开票下月收款，收入算本月，收款算下月。退款和作废按实际发生期冲减。采购金额单列，现金统计不推定库存采购已付款，不能直接当银行余额。",
+        "For a bill issued this month and paid next month, revenue falls here and cash next month. Refunds and voids reduce revenue when they occur. Purchases appear separately without assuming payment. Cash figures do not represent a bank balance."
+      ]
+    ]
+  },
+  {
+    "route": "finance-reports",
+    "steps": [
+      [
+        "月末核对报表",
+        "Month-end reconciliation"
+      ],
+      [
+        "月初对账选择上月。查看今年累计选本年。只核对某一周时选自定义，设置开始和结束日期。先核对范围，再比较各项金额。",
+        "Choose Last month when closing the previous month or This year for year-to-date figures. For a single week, choose Custom and enter the start and end dates. Check the range before comparing totals."
+      ],
+      [
+        "选相同的起止日期，先核对发票合计与未收余额，再对收退款流水、库存出库成本、工资和支出。发现差额时按发票号或订单号回查原始记录。",
+        "Set the same date range across reports. Reconcile invoices and outstanding balances, then payments, refunds, stock used, payroll and expenses. Trace discrepancies by invoice or service code."
+      ],
+      [
+        "跨月先看开票、付款和冲销分别是哪一天。报表只展示结果，需要改动时回对应业务页面更正，再刷新报表。",
+        "Check issue, payment and reversal dates around month-end. Reports are read-only. Correct the source record and refresh the report."
+      ]
+    ]
+  },
+  {
+    "route": "settings/home",
+    "steps": [
+      [
+        "官网模块开关",
+        "Homepage modules"
+      ],
+      [
+        "打开设置里的首页设置，找到要调整的卡片。先确认当前开关状态，一次只改一个模块。更改同时影响中英文官网，发布前请分别查看两种语言。",
+        "Go to Settings → Homepage and find the module card. Check the current switch and change one module at a time. Changes affect both languages. Review each version of the public site."
+      ],
+      [
+        "在设置中找到对应模块，切换开关后打开官网刷新核对。关闭预约日历只隐藏官网模块，后台仍能查询排期，已有预约保留。",
+        "Toggle the relevant card under Settings, then reload the public site to verify. Hiding Availability leaves the internal calendar and bookings intact."
+      ]
+    ]
+  },
+  {
+    "route": "settings/company",
+    "steps": [
+      [
+        "公司与开票信息",
+        "Company and invoicing"
+      ],
+      [
+        "核对公司名称、ABN、电话、邮箱和开票条款，保存后检查官网联系方式及下一张新发票。已签报告和已开票据保留当时信息。",
+        "Check the company name, ABN, phone, email and invoice terms. Save and verify the website contacts and next new invoice. Signed reports and issued invoices retain their original details."
+      ],
+      [
+        "改电话或邮箱后，用手机打开官网，核对拨号按钮和邮箱链接。若要更改接收官网留言的地址，还要去邮件设置修改内部收件地址。",
+        "After updating a phone or email, check the call button and email link on a phone. To redirect website enquiries, also change the internal recipient in Email settings."
+      ]
+    ]
+  },
+  {
+    "route": "settings/bank",
+    "steps": [
+      [
+        "银行转账资料",
+        "Bank transfers"
+      ],
+      [
+        "根据已核实的收款资料录入户名、BSB 和账号，特别检查前导零。保存前请同事复核。新转账发票自动带入，已开错的发票走作废流程。",
+        "Use verified account details. Check the account name, BSB, number and leading zeros with a colleague before saving. New transfer invoices use these details. Follow the void process for an incorrect issued bill."
+      ],
+      [
+        "若转账客户说已付款但系统仍显示待收款，先按发票号核对银行流水。确认实际到账金额后，去收款与退款登记，不要修改银行资料来处理付款状态。",
+        "If a customer reports a transfer but the invoice is pending, match the invoice reference to the bank statement. Record the amount received in Payments & refunds. Changing bank settings will not update the payment status."
+      ]
+    ]
+  },
+  {
+    "route": "settings/email",
+    "steps": [
+      [
+        "发件与内部收件",
+        "Email delivery"
+      ],
+      [
+        "确认发件地址和内部收件地址。按邮箱提供方配置 SMTP 主机、端口、安全方式和登录凭据，保存后发测试邮件，确认内部邮箱能收到。",
+        "Verify the sender and internal recipient. Enter the mail provider’s SMTP host, port, security mode and credentials. Save, send a test email and verify delivery to the internal inbox."
+      ],
+      [
+        "收不到时查垃圾箱、收件地址及发件授权。不要把应用密码写进备注或截图。官网公开邮箱与内部收件地址用途不同。",
+        "Check spam, recipient spelling and sender authorisation. Keep app passwords out of notes and screenshots. The public contact address and internal recipient serve different purposes."
+      ]
+    ]
+  },
+  {
+    "route": "notifications",
+    "steps": [
+      [
+        "铃铛与异常处理",
+        "Notifications and incidents"
+      ],
+      [
+        "从铃铛查看全部通知，按类型、日期、已读或处理状态筛选。点开业务通知去对应记录。标已读只影响自己的提醒，不会自动收款、补货或完成跟进。",
+        "Open all notifications from the bell. Filter by type, date, read or resolution status. Open a business alert to reach its record. Marking it read only changes your inbox. It does not collect funds, replenish stock or complete follow-ups."
+      ],
+      [
+        "启用主机监控后，服务器异常先核对网站和登录；备份异常请运维检查最近上传；磁盘达到 85% 请排查占用，低于 80% 自动解除。不要自行删除归档或数据库。",
+        "Once monitoring is installed, check the site and login after a service alert. Ask operations to verify the latest upload after a backup alert. Investigate disk usage at 85%. It clears below 80%. Never delete archives or database files to free space."
+      ],
+      [
+        "监控中断表示一段时间没有检查结果。系统恢复会补发记录。报告问题时提供时间、错误提示和单号，隐去密码、签名和二维码。",
+        "A monitoring gap means checks were missing. Alerts can arrive after recovery. Report the time, error and reference number without passwords, signatures or QR codes."
+      ]
+    ]
+  },
+  {
+    "route": "audit-logs",
+    "steps": [
+      [
+        "追查修改与常见问题",
+        "Audit history and troubleshooting"
+      ],
+      [
+        "按操作人、模块、动作及阿德莱德日期缩小范围，输入单号搜索。打开详情核对修改前后、原因和关联编号。日志只读，同次操作可能产生多条记录。",
+        "Filter by operator, module, action and Adelaide date. Search for a reference and open details to compare changes, reasons and correlation IDs. Logs are read-only. One action can produce several entries."
+      ],
+      [
+        "遇到 403 先核对账号权限和订单指派。找不到记录时清空筛选、检查日期和分页。遇到版本冲突先复制未保存的文字，刷新后核对同事的修改再提交。",
+        "For a 403, verify role and assignment. For missing records, clear filters and check dates and pages. On an edit conflict, copy unsaved text, refresh and check your colleague’s changes before submitting again."
+      ]
+    ]
+  }
+]

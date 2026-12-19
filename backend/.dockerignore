@@ -29,3 +29,5 @@
 !customer_duplicates_test.py
 !audit.py
 !audit_test.py
+!handbook.json
+!handbook.version

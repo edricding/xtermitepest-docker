@@ -4,5 +4,6 @@ RUN pip install --no-cache-dir Flask==3.1.3 PyMySQL[rsa]==1.1.2 gunicorn==23.0.0
 COPY site_config.py billing.py finance.py reports.py reports_test.py archive.py xtapi.py notifications.py notifications_test.py mailer.py accounts_test.py expenses.py expenses_test.py payroll.py payroll_test.py customer_duplicates.py customer_duplicates_test.py audit.py audit_test.py dev.py migrate.py ./
 COPY template/email ./template/email
 COPY migrations migrations
+COPY handbook.* ./
 USER 10001
 CMD ["gunicorn","--threads","2","-b","0.0.0.0:8000","xtapi:app"]

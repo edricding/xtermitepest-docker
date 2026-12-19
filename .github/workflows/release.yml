@@ -40,13 +40,16 @@ jobs:
           done
           find frontend/public/dashboard/js frontend/public/assets/js -name '*.js' -not -path '*/vendor/*' -print0 | xargs -0 -n1 node --check
           node --check frontend/public/dashboard/js/portal.js
+          node frontend/tests/handbook.cjs
           node --check frontend/public/assets/js/login.js
           bash -n server/deploy.sh
           bash -n server/backup.sh
           python3 server/monitor_test.py
       - run: |
           echo "$GITHUB_SHA" > frontend/public/version.txt
+          cut -d " " -f1 RELEASE_TITLE > backend/handbook.version
           docker compose up --build --wait
+          test "$(docker compose exec -T api cat handbook.version)" = "$(cut -d " " -f1 RELEASE_TITLE)"
           docker compose exec -T api python migrate.py
           docker compose exec -T api python migrate.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python dev.py

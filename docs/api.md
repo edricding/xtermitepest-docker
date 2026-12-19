@@ -1,5 +1,9 @@
 # HTTP API
 
+## 管理员操作手册（2026-12-19）
+
+仅管理员可读 `GET /api/document?lang=en|zh`，默认 en。返回 version 和 chapters，每章包含 route、title、steps。响应 private, no-store。未登录 401，员工和须改密用户 403，未知语言 400。无写接口。
+
 ## 管理员操作日志（2026-12-19）
 
 `GET /api/audit-logs`、`GET /api/audit-logs/<int:id>` 只读且仅管理员；匿名 401，普通员工 403，响应 `Cache-Control: private, no-store`。没有 POST/PUT/PATCH/DELETE 写日志、清空或业务补偿接口。列表支持 `q`（≤160 字）、`actor`（账号 ID，或 `system`）、`modules=a,b`、`actions=x,y`、`from/to=YYYY-MM-DD`、`page`、`limit=20|50|100`；关键字/多选/日期全部服务端参数化过滤，固定 `occurred_at DESC,id DESC`，默认 20 条。`from/to` 按 Australia/Adelaide 自然日且含首尾，服务端转 UTC 半开边界（含夏令时）；不是浏览器时区或 UTC 日期。响应 `items/page/limit/pages/total/actors/modules/actions`；列表项只含表格元数据，眼睛点开详情才取 `beforeData/afterData/reason/correlationId`。非管理员直访路由和 API 均拒绝。详见[操作日志](audit-logs.md)。

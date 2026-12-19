@@ -95,6 +95,18 @@ def main():
         staff_id = cur.fetchone()[0]
     staff = login(staff_email, initial)
     ok(manager.get('/api/audit-logs/1'), 200)
+    ok(anonymous.get('/api/document'), 401)
+    ok(staff.get('/api/document'), 403)
+    ok(manager.get('/api/document?lang=fr'), 400)
+    en = ok(manager.get('/api/document'), 200)
+    zh = ok(manager.get('/api/document?lang=zh'), 200)
+    assert en.cache_control.no_store and zh.cache_control.no_store
+    assert en.json['version'] == zh.json['version']
+    assert len(en.json['chapters']) == len(zh.json['chapters']) >= 22
+    for left, right in zip(en.json['chapters'], zh.json['chapters']):
+        assert left['route'] == right['route'] and left['title'] != right['title']
+        assert len(left['steps']) == len(right['steps']) > 0
+        assert all(a and b and a != b for a,b in zip(left['steps'],right['steps']))
     ok(staff.get('/api/audit-logs'), 403)
     ok(staff.get('/api/audit-logs/1'), 403)
     ok(staff.post('/api/accounts/change', json=dict(current=initial, password=changed, confirm=changed)), 204)

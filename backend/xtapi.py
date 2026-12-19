@@ -1483,6 +1483,27 @@ def financial_report(details):
         conn.commit()
         return result,200,{'Cache-Control':'private, no-store'}
 
+@app.get('/api/document')
+def admin_handbook():
+    import json
+    from pathlib import Path
+    with db() as conn, conn.cursor() as cur:
+        if identity(cur)[1] != 'admin':
+            abort(403)
+    lang = request.args.get('lang', 'en')
+    if lang not in ('en', 'zh'):
+        abort(400)
+    root = Path(__file__).parent
+    version = root / 'handbook.version'
+    release = version.read_text().strip() if version.exists() else None
+    chapters = json.loads((root / 'handbook.json').read_text(encoding='utf8'))
+    index = 0 if lang == 'zh' else 1
+    return dict(version=release, chapters=[
+        dict(route=c['route'], title=c['steps'][0][index],
+             steps=[pair[index] for pair in c['steps'][1:]]) for c in chapters
+    ]), 200, {'Cache-Control': 'private, no-store'}
+
+
 @app.get('/api/audit-logs')
 def audit_logs():
     with db() as conn,conn.cursor() as cur:
