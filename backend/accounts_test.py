@@ -96,7 +96,7 @@ def temporary_from(message):
     body = message.get_body(preferencelist=('plain',)).get_content()
     markup = message.get_body(preferencelist=('html',)).get_content()
     assert not re.search(r'[一-龥]', str(message['Subject']) + body + markup)
-    assert markup.index('Account email') < markup.index(str(message['To'])) < markup.index('Temporary password')
+    assert markup.index('Account') < markup.index(str(message['To'])) < markup.index('Temporary password')
     match = re.search(r'Temporary password:\s*(\S+)', body)
     assert match, 'temporary password missing from email'
     assert re.search(r'Temporary password:\s*'+re.escape(match.group(1))+r'\s*\n', body)

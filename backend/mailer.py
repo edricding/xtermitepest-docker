@@ -108,11 +108,11 @@ def _message(to_name, to_email, temporary, reset, config, site):
     subject = 'X Termite | ' + ('Your password was reset' if reset else 'Your dashboard account')
     instructions = 'Sign in with these details, then choose a new password. Keep your temporary password private.'
     plain = '\n'.join([action_en, '', f'Hi {to_name},', intro_en, '',
-                       f'Account email: {to_email}', f'Temporary password: {temporary}', '',
+                       f'Account: {to_email}', f'Temporary password: {temporary}', '',
                        instructions, f'Sign in: {login_url}'])
     fields = dict(title=action_en, category='DASHBOARD', greeting=f'Hi {to_name},',
                   preheader=intro_en, message=intro_en,
-                  detail_title='Account email', detail_text=to_email, detail_note='',
+                  detail_title='Account', detail_text=to_email, detail_note='',
                   detail_footer=temporary or '', instructions=instructions,
                   action_url=login_url, action_label='Sign in', closing='Kind regards,',
                   sender=company['name'], phone=company['phone'], contact=company['email'],

@@ -464,13 +464,15 @@ body:has(.photo-viewer[open]){overflow:hidden}
 /* Account dialog: target summary, password mode and Boron input groups. */
 .account-target-card{padding:12px 14px;border:1px solid var(--bs-border-color);border-left:4px solid #f0a23c;border-radius:9px;background:#f8f6f1}
 .account-password-mode{padding-top:4px}
-.account-password-mode .form-check{display:flex;align-items:center;gap:8px;min-height:28px}
+.account-password-mode .form-check{padding-left:0;display:flex;align-items:center;gap:8px;min-height:28px}
 .account-password-mode .form-check-input{margin:0}
 .account-password-mode .form-text{font-size:13px;line-height:1.5;margin-bottom:0!important}
 #editor .account-password-panel{display:grid;grid-template-rows:0fr;margin-top:0!important;opacity:0;pointer-events:none;transition:grid-template-rows .2s ease,opacity .16s ease,margin-top .2s ease}
 #editor .account-password-panel.open{grid-template-rows:1fr;margin-top:1rem!important;opacity:1;pointer-events:auto}
 .account-password-panel-inner{min-height:0;overflow:hidden}
-.account-password-panel-inner>.row{margin-bottom:-1px}
+.account-password-panel-inner>.row{margin-inline:0;padding-bottom:8px}
+.account-password-panel-inner>.row>.col-12{padding-inline:0}
+#editor .account-password-panel.open>.account-password-panel-inner{overflow:clip;overflow-clip-margin:5px}
 #editor .account-password-input .form-control{height:42px;min-height:42px;margin-top:0}
 .account-password-toggle{display:inline-grid;place-items:center;min-width:46px;min-height:42px;padding:0 12px;border-radius:0 var(--bs-border-radius) var(--bs-border-radius) 0}
 .account-password-toggle i{font-size:18px}
