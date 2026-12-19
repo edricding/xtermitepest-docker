@@ -2,7 +2,7 @@
 
 每次功能、权限、操作步骤或状态规则变更，同一提交同步更新 backend/handbook.json 的中文和英文、入口和排错提示。核对 /api/document 管理员权限及章节链接，手册版本由发布流程取 RELEASE_TITLE，不单独手填。
 
-每次发布前更新根目录 RELEASE_TITLE，单行格式为 v主版本.次版本.修订号 · 中文功能描述。新增功能升次版本，修复升修订号，重大升级升主版本。保留 deploy-<SHA> 标签和镜像命名。
+每次发布前更新根目录 RELEASE_TITLE，标题只写版本号和阶段，例如 v1.4.0 Stable（可选 Alpha、Beta、Stable）。在 docs/releases/v1.4.0-stable.md 这样的对应文件中写明功能变化、使用方法和注意事项，文件名中的阶段用小写。发布流程将正文用作 Release notes，Alpha 和 Beta 标为预发布。新增功能升次版本，修复升修订号，重大升级升主版本。保留 deploy-<SHA> 标签和镜像命名。
 
 
 首次接手或更换 AI 时先读 [AI_HANDOFF.md](AI_HANDOFF.md)，记录起始提交和验证结果。提交前按该指南的“提交前自查”逐项核对相关风险，交付时附精简的验收证据。

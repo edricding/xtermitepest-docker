@@ -28,11 +28,18 @@ jobs:
         name: Validate release title
         run: |
           title=$(cat RELEASE_TITLE)
-          pattern='^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*) · [^[:space:]].*$'
+          pattern='^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*) (Stable|Alpha|Beta)$'
           [[ "$title" =~ $pattern && "$title" != *[[:cntrl:]]* ]] || {
-            echo "::error::Expected RELEASE_TITLE format v1.2.3 · Feature description"
+            echo "::error::Expected RELEASE_TITLE format v1.2.3 Stable, Alpha or Beta"
             exit 1
           }
+          notes="docs/releases/${title%% *}-${title##* }"
+          notes="${notes,,}.md"
+          grep -q '[^[:space:]]' "$notes" || {
+            echo "::error::Missing or empty release notes: $notes"
+            exit 1
+          }
+          cp "$notes" release-notes.md
           echo "title=$title" >> "$GITHUB_OUTPUT"
       - run: |
           for name in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD DEV_PASSWORD; do
@@ -69,7 +76,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: images
-          path: images.tar.gz
+          path: |
+            images.tar.gz
+            release-notes.md
+          if-no-files-found: error
           retention-days: 1
           compression-level: 0
   release:
@@ -90,8 +100,13 @@ jobs:
           test -n "$RELEASE_TITLE"
           version=${RELEASE_TITLE%% *}
           previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].name')
-          if cut -d " " -f 1 <<< "$previous" | grep -Fx "$version" > /dev/null; then
+          if grep -Fx -e "$RELEASE_TITLE" -e "$version Stable" -e "$version" <<< "$previous" >/dev/null || grep -F "$version · " <<< "$previous" >/dev/null; then
             echo "::error::Release version already used. Update RELEASE_TITLE."
             exit 1
           fi
-          gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes "Tested Linux images"
+          test -s release-notes.md
+          flags=()
+          if [[ "$RELEASE_TITLE" != "$version Stable" ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file release-notes.md "${flags[@]}"

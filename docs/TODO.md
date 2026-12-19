@@ -34,7 +34,7 @@
 - [x] `customer_duplicates_test.py` 集成回归（标准化/权限/双匹配/审计/令牌绑定/失效/并发/留言竞争）及隔离旧库回填 SQL 验证；Edge 英文桌面、中文 390/375 和真实 API 通过。
 - [x] v1.4.0 完成 0020 至 0024 的迁移，切换 API 与 web。
 
-- [x] 每次发布前更新根目录 RELEASE_TITLE，单行格式为 v主版本.次版本.修订号 · 中文功能描述。新增功能升次版本，修复升修订号，重大升级升主版本。保留 deploy-<SHA> 标签和镜像命名。
+- [x] 每次发布前更新根目录 RELEASE_TITLE，标题只写版本号和阶段，例如 v1.4.0 Stable（可选 Alpha、Beta、Stable）。在 docs/releases/v1.4.0-stable.md 这样的对应文件中写明功能变化、使用方法和注意事项，文件名中的阶段用小写。发布流程将正文用作 Release notes，Alpha 和 Beta 标为预发布。新增功能升次版本，修复升修订号，重大升级升主版本。保留 deploy-<SHA> 标签和镜像命名。
 
 
 - [x] Gmail 加密认证、测试邮件 SMTP 接受、官方邮件模板及管理员邮件设置。详情见 [账号与邮件](accounts.md)。
