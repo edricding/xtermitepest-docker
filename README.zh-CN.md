@@ -17,6 +17,7 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 ## 后台操作流程
 
 1. **预约上门**。新客户先填写姓名、电话和地址。预约时选择客户、技术人员、虫害类型和上门时间。服务地址默认沿用客户地址，可单独修改。跟进单需关联前序订单，方便查看历次服务。
+   新建或编辑客户时自动按标准化电话或邮箱检查重复。潜在重复会在当前表单内显示供核对；家庭成员或同事共用联系方式时仍可填写简短原因并二次确认后建立独立档案。管理员也可以把客户留言关联到已有匹配客户，而不会覆盖已有资料。
 2. **初检与报价**。在委派任务中打开订单，填写检查结果、处理方案、付款方式和报价明细，上传处理前照片。客户可在手机上签名。签署后初检报告锁定，随后可以开票和验收。
 3. **开具发票**。系统带入已签署的报价明细，开票前可增删项目、调整数量和费用。发票保留开具时的公司信息，只有银行转账才显示收款账户。
 4. **验收与跟进**。填写处理结果，上传处理后照片。可以完结订单，也可以记录后续计划，再单独预约下一次服务。专业终检报告尚未开放导出。
@@ -38,4 +39,4 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 
 全部业务记录使用 MySQL。照片、已签署报告、发票 PDF、私有收付款与支出凭证使用私有归档：本地开发可使用目录，生产使用私有对象存储。不要把客户文件或环境配置提交到仓库。
 
-[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 前端验收](docs/v1.0-frontend-acceptance.md)
+[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [客户重复建档](docs/customer-duplicates.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 前端验收](docs/v1.0-frontend-acceptance.md)

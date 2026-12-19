@@ -890,3 +890,44 @@ body:has(.photo-viewer[open]){overflow:hidden}
  .finance-overview-long .finance-cash-figures{grid-template-columns:minmax(0,1fr)}
  .finance-overview-long .finance-cash-figure strong{font-size:15px}
 }
+
+/* Possible duplicate customers: a compact Boron warning inside the existing customer modal. */
+.customer-duplicate-checking,.customer-duplicate-check-error{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:9px 12px;border-radius:.45rem;font-size:12.5px;line-height:1.45}
+.customer-duplicate-checking{background:#f6f7f9;color:#5d6b7e}
+.customer-duplicate-checking .ti{animation:customer-duplicate-pulse 1.2s ease-in-out infinite}
+.customer-duplicate-check-error{background:#fff4e5;color:#8a5200}
+@keyframes customer-duplicate-pulse{50%{opacity:.35}}
+.customer-duplicate-card{padding:14px;border:1px solid #efcf9a;border-left:4px solid #f0a23c;border-radius:.55rem;background:#fff8eb;color:#18202e}
+.customer-duplicate-card .min-w-0{min-width:0}
+.customer-duplicate-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#ffe5b8;color:#945a05;font-size:19px}
+.customer-duplicate-title{font-size:15px;font-weight:650;line-height:1.35;margin:0 0 3px}
+.customer-duplicate-help{font-size:12.5px;line-height:1.55;color:#5f5140}
+.customer-duplicate-notice{margin-top:10px;padding:8px 10px;border-radius:.4rem;background:#fff;border:1px solid #efd9af;color:#725017;font-size:12.5px;line-height:1.5}
+.customer-duplicate-match{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border:1px solid #efd9af;border-radius:.45rem;background:#fff}
+.customer-duplicate-match+.customer-duplicate-match{margin-top:8px}
+.customer-duplicate-match>.avatar-md{width:42px;height:42px;object-fit:cover;border:1px solid #e7d9bd}
+.customer-duplicate-name{font-size:14px;line-height:1.4}
+.customer-duplicate-reasons .badge{font-size:11px;font-weight:600;padding:.3em .55em}
+.customer-duplicate-details{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:5px;color:#556170;font-size:12.5px;line-height:1.5}
+.customer-duplicate-details>span{display:inline-flex;align-items:flex-start;gap:5px;min-width:0;overflow-wrap:anywhere}
+.customer-duplicate-details .ti{flex-shrink:0;margin-top:3px;font-size:13px}
+.customer-duplicate-address{flex-basis:100%}
+.customer-duplicate-match-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:normal;text-align:left;line-height:1.3}
+.customer-duplicate-confirm{margin-top:12px;padding:12px 14px;border:1px solid #efd9af;border-radius:.45rem;background:rgba(255,255,255,.76)}
+.customer-duplicate-confirm h4{font-size:13.5px;font-weight:650;margin:0 0 5px}
+.customer-duplicate-confirm p{font-size:12.5px;line-height:1.55;color:#5a4a35}
+.customer-duplicate-confirm .form-label{font-size:12.5px;font-weight:600;margin-bottom:5px}
+.customer-duplicate-confirm textarea{min-height:68px;resize:vertical}
+.customer-duplicate-reason-error:empty{display:none}
+.customer-duplicate-card .btn-warning{--bs-btn-bg:#f0a23c;--bs-btn-border-color:#d98d24;--bs-btn-hover-bg:#dc8e25;--bs-btn-hover-border-color:#c17b1a;--bs-btn-active-bg:#cc811b;--bs-btn-active-border-color:#b36f15;color:#18202e}
+@media(max-width:575.98px){
+ .customer-duplicate-card{padding:11px}
+ .customer-duplicate-match{padding:10px;gap:9px}
+ .customer-duplicate-match>.avatar-md{width:38px;height:38px}
+ .customer-duplicate-details{gap:5px 12px}
+ .customer-duplicate-confirm{padding:11px}
+ .customer-duplicate-match-actions{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .customer-duplicate-checking .ti{animation:none}
+}

@@ -186,7 +186,7 @@ def main():
     assert len({a_id, b_id, c_id, admin_id, second_admin_id}) == 5
 
     customer = ok(manager.post('/api/customers', json=dict(
-        name=f'Notification Customer {run}', phone='0400000000',
+        name=f'Notification Customer {run}', phone='0412345678',
         address=f'{run} Test Street, Adelaide', notes='Notification test customer')), 201).json
     customer_id = customer['id']
     future = today + timedelta(days=30)

@@ -255,7 +255,9 @@ def main():
                 with db() as conn,conn.cursor() as cur:
                     cur.execute("SELECT resolved_at FROM notifications WHERE kind='contact.new' AND subject_id=%s",(eid,))
                     assert bool(cur.fetchone()[0])==(choice=='yes')
-            customer=dict(enquiryId=eid,name='Test',phone=enquiry['phone'],address='Test')
+            # Use a customer phone distinct from the shared dev fixture; public enquiry
+            # matching is independent of the phone the administrator saves for the customer.
+            customer=dict(enquiryId=eid,name='Test',phone='0412 987 654',address='Test')
             ok(custom_client.post('/api/customers',json=customer),403)
             ok(manager.post('/api/customers',json=customer),201)
             ok(manager.post('/api/customers',json=customer),409)

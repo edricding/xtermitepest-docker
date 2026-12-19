@@ -63,6 +63,10 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 
 工资凭证写既有私有归档的 `payroll/YYYY/MM/{工资ID}/` 前缀，年月取实际付款日期，生产使用 GCS 私有桶，不能设置 `XT_ARCHIVE_DIR`；本地开发用 uploads 目录。上线/回滚保留对象并核对 `payroll_records.voucher_key` 引用，不能挂到公开 web 根或整批删除；存储失败回滚已有测试，但对象删除、归档提交成功后数据库提交失败的孤立对象自动对账未实现。应用回滚保留新表；确需去结构先备份并按视图、调整、明细、主表顺序清理，`sequences` 的工资序列可保留，不能让旧应用读到公开工资数据。CI 在 `expenses_test.py` 后运行 `payroll_test.py`，再保留 `notifications_test.py` 和原账号/支出回归；详见[管理员工资](payroll.md)。
 
+## 客户重复建档上线
+
+迁移 `0020_customer_duplicate_columns.sql` 至 `0024_customer_duplicate_confirmations.sql` 只给 `customers` 加标准化可空列和普通索引，回填旧客户，并新增挑战表、确认审计表；不改既有客户 ID、原始电话/邮箱、订单/发票/报告外键，也不建立唯一索引。先备份并停止客户写入，执行 `python migrate.py` 核对原始行未变、标准化结果合理、两个索引非唯一，再配套切换 API 和新 web（`portal.js`、`customer-duplicates.js`、`portal.css` 的缓存版本同步更新）。旧前端不提交确认令牌，遇到重复只能在旧流程报错，因此 API 与前端应同时切换。回滚应用会保留新增只增列/表，旧代码忽略它们；如需回退结构须另行备份并确认保留审计，不在自动回滚中删表。隔离 CI 顺序在账号测试之后新增 `customer_duplicates_test.py`。完整规则、失败处理和验证见[客户重复建档](customer-duplicates.md)。
+
 ## V1.0 发布前检查
 
 - 浏览器回归只用独立、可销毁的本地 Compose 项目和空的 XT_DATA。先运行两遍 migrate.py，再在 api 容器执行 `docker compose exec -T -e XT_ENV=ci -e XT_CI_KEEP_FILES=1 -e DEV_PASSWORD api python dev.py`（沿用该隔离栈的项目名与 Compose 文件参数）。必须把 XT_ARCHIVE_DIR 挂到独立目录。运行 dev.py、notifications_test.py、expenses_test.py 和 payroll_test.py 时均传入同样的两个 CI 环境变量，让浏览器与 API 读取同一批测试归档。默认测试仍自动清理临时文件。运行其余集成测试后，按 [验收记录](v1.0-frontend-acceptance.md) 运行浏览器检查。测试完成后移除隔离栈和专属测试数据。

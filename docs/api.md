@@ -1,8 +1,16 @@
 # HTTP API
 
+## 客户重复建档（2026-12-19）
+
+管理员和员工均须登录。`POST /api/customers/duplicate-check` 接收 JSON 字符串 `phone`、`email`（选填）和编辑时的 `customerId`（选填 UUID）；按标准化电话或邮箱任一精确匹配，编辑排除自身。返回 `action`、`matches[]`（`id、name、phone、email、address、avatar、matched:["phone"|"email"]`）、`confirmationToken`、`expiresAt`；无匹配时后两项为空。响应 `private, no-store`；未登录 401，非法/不存在目标 400/404，超长标识 422。不得在 URL、日志或错误消息记录查询内容。详见[客户重复建档](customer-duplicates.md)。
+
+`POST /api/customers` 与 `PUT /api/customers/{uuid}` 新接收字符串 `duplicateConfirmationToken`、`duplicateReason`。保存时在命名锁和事务内重新匹配：有匹配但未带有效一次性挑战返回 **409 `duplicate_customers`** 及最新 `matches、confirmationToken、expiresAt、action`，不写客户；有效挑战但原因缺失/空白/超过 500 字符返回 **400 `duplicate_reason_required`**。原因合法且有匹配时在同一事务写客户/标准化列、消费挑战并记录操作人、时间、原因及匹配客户 ID。无匹配不需要挑战。旧修订版本客户冲突仍为 409，但响应不是 `duplicate_customers`；留言已关联 409 `enquiry_already_linked`。写入和检测均返回 `Cache-Control: private, no-store`；并发取得客户写锁超时 503 `customer_write_busy`。前端按钮、输入和双语提示映射见[重复建档文档](customer-duplicates.md)。
+
+`POST /api/enquiries/{uuid}/link` 仅管理员，JSON `customerId`、`confirm:"yes"`。二次确认且目标必须是该留言电话/邮箱当前匹配的客户，否则 400/403/404/409 `enquiry_match_changed` 或 `enquiry_already_linked`。成功 200 `{ok:true,customerId}`，只更新留言 `customer_id`；不改客户档案、留言处理人/处理时间/邮件投递状态。与建档同一事务锁，防止同一留言被并发关联到不同客户。
+
 ## 客户留言（2026-12-19）
 
-管理员 GET /api/enquiries 读取全部留言，PUT /api/enquiries/{id} 提交 handled 字符串 yes/no。POST /api/customers 可带 enquiryId，限管理员，新建和关联在同一事务中完成，重复关联返回 409。
+管理员 GET /api/enquiries 读取全部留言，PUT /api/enquiries/{id} 提交 handled 字符串 yes/no。POST /api/customers 可带 enquiryId，限管理员，新建和关联在同一事务中完成；重复关联返回 409 `enquiry_already_linked`，若同时命中已有客户还须按上文重复确认规则提交原因与有效挑战。
 
 公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。
 

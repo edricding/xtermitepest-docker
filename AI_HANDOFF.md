@@ -38,6 +38,7 @@ git ls-remote origin refs/heads/feature/customers
 |---|---|
 | 业务页面与弹窗 | frontend/public/dashboard/js/portal.js，按路由、函数名或接口字符串搜索。沿用 Boron、原有表单和中英文 tr()。不要改 vendor。 |
 | 账号和订单 | backend/xtapi.py 的 identity、directory、services、save_service、check_write 和 check_file_access。再读 [API](docs/api.md)。 |
+| 客户重复建档/留言关联 | `backend/customer_duplicates.py`、`xtapi.py` 的 `/api/customers/duplicate-check`、`save_customer`、`link_enquiry`；迁移 `0020` 至 `0024`、`frontend/public/dashboard/js/customer-duplicates.js` 与 portal 客户表单。规则、确认令牌、并发、审计和回滚见 [客户重复建档](docs/customer-duplicates.md)。 |
 | 签名和文件 | 同目录 inspection.js、documents.js 对应 backend/archive.py 和 xtapi.py 的 save_archive。 |
 | 金额和库存 | dashboard/js/billing.js、inventory.js 对应 backend/billing.py 和 /api/ledger。后端核价、锁行、复核版本，不能信任前端金额。 |
 | 官网和设置 | backend/site_config.py、frontend/public/assets/js 下 site.js、schedule.js、calendar.js。详见[设置](docs/settings.md)。 |
@@ -54,6 +55,7 @@ git ls-remote origin refs/heads/feature/customers
 - 按改动运行 node --check frontend/public/dashboard/js/portal.js 等检查。浏览器实测中英文、空数据、错误提示、刷新后持久化。使用管理员和两名员工验证本人、他人、未登录场景。区分真实接口与模拟响应。
 - V1.0 前端冒烟在 `frontend/tests/v1-smoke.cjs`，凭据、隔离地址和 Playwright 模块路径只由环境变量提供，不含密码或真实数据依赖；六尺寸矩阵、员工 403 和手机侧栏可重复执行。范围、夹具缺失归档的显式例外和未验证项见 [V1.0 前端验收](docs/v1.0-frontend-acceptance.md)。
 - 完整测试以 release.yml 的 test 作业为准。只在全新隔离 MySQL 和临时文件目录运行 CI 模式的 backend/dev.py，它会写入测试数据。不能指向日常开发库或生产库。PR 会触发测试，普通开发分支推送不等于 CI 已通过。不要为跑测试擅自发布。工资追加 `payroll_test.py`（CI 环境、管理员会话加真实 API/数据库）并用临时 `XT_ARCHIVE_DIR`，绝不接生产归档或日常数据库。
+- 客户重复检测回归为 `customer_duplicates_test.py`（CI 模式，真实隔离 API/MySQL，含并发与清理）。改客户 API、标准化、确认令牌、留言关联或迁移 `0020` 至 `0024` 时同时运行；旧库回填还须按运维文档在独立临时库演练。
 - 新迁移查最大编号后递增。每个 SQL 文件仅一条可重试语句，不能改已执行文件。空库和升级库都要验证，迁移跑两次，检查旧数据无重复、失败事务无残留。应用回滚不会撤销表结构。
 
 ## 已实现的站内通知

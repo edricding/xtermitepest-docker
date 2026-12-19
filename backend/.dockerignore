@@ -25,3 +25,5 @@
 !expenses_test.py
 !payroll.py
 !payroll_test.py
+!customer_duplicates.py
+!customer_duplicates_test.py

@@ -61,14 +61,56 @@ async function persistCustomer(id,data,fields){
  });
  if(response.status===401)location.replace('../login.html');
  if(response.status===409){
+  const body=await response.clone().json().catch(()=>null);
+  if(body?.error==='duplicate_customers'){
+   const error=Error(tr('Possible duplicate customer. Review the latest matches and confirm again.','发现可能的重复客户，请核对最新匹配结果后重新确认。'));
+   error.duplicate=body;
+   throw error;
+  }
+  if(body?.error==='enquiry_already_linked'){
+   await loadCustomers();
+   throw Error(tr('This enquiry has already been linked to a customer. Reload the enquiry list to view it.','该条留言已关联客户，请刷新留言列表查看。'));
+  }
   await loadCustomers();
   throw Error(tr('Another person updated this customer. Copy your changes and reopen the form.','客户资料已更新，请复制你的修改后重新打开表单。'));
+ }
+ if(response.status===400){
+  const body=await response.clone().json().catch(()=>null);
+  if(body?.error==='duplicate_reason_required')throw Error(tr('Enter a short reason for creating a separate customer record.','请填写保留独立客户档案的简短原因。'));
  }
  if(response.status===422)throw Error(tr('A field is too long. Notes can contain up to 2,000 characters.','字段过长，备注最多可填 2000 个字符。'));
  if(!response.ok)throw Error(tr('Could not save. Check the required fields and email address.','保存失败，请检查必填项和邮箱地址。'));
  const saved=await response.json();
  ++customerRequest;
  customerList=[saved,...customerList.filter(c=>c.id!==saved.id)];
+}
+
+async function linkEnquiryToCustomer(enquiryId,customerId){
+ let response;
+ try{
+  response=await fetch('/api/enquiries/'+encodeURIComponent(enquiryId)+'/link',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerId,confirm:'yes'})
+  });
+ }catch{throw Error(tr('Could not link this enquiry. Check the connection and try again.','无法关联该留言，请检查网络后重试。'))}
+ if(response.status===401){location.replace('../login.html');return}
+ const body=await response.json().catch(()=>null);
+ if(response.ok){
+  closeForm();render();
+  notify(tr('Enquiry linked to existing customer','留言已关联至已有客户'));
+  return;
+ }
+ if(response.status===403)throw Error(tr('Only administrators can link customer enquiries.','只有管理员可以关联客户留言。'));
+ if(body?.error==='enquiry_already_linked'){
+  const message=tr('This enquiry has already been linked to a customer. Reload the enquiry list to view it.','该条留言已关联客户，请刷新留言列表查看。');
+  closeForm();render();notify(message);
+  throw Error(message);
+ }
+ if(body?.error==='enquiry_match_changed'){
+  const error=Error(tr('Matching customers changed. Review the latest list before linking.','匹配客户已变化，请核对最新列表后再关联。'));
+  error.matches=Array.isArray(body.matches)?body.matches:[];throw error;
+ }
+ if(response.status===404)throw Error(tr('This enquiry no longer exists. Reload the list.','该条留言不存在，请刷新列表。'));
+ throw Error(tr('Could not link this enquiry. Try again or reload the list.','无法关联该留言，请重试或刷新列表。'));
 }
 
 let serviceList=[], serviceRequest=0;
@@ -1156,7 +1198,9 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
  }else if(kind==='customers'){
-  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
+  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+
+   `<div class="col-12" id="customer-duplicate-check" aria-live="polite"></div>`+
+   field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
   const available=pending(db).filter(v=>!customer||v.customer===customer);
@@ -1174,6 +1218,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
  <div class="modal-body" tabindex="0" role="region" aria-labelledby="editor-title"><div class="row g-3">${body}</div><div class="invalid-feedback" role="alert"></div></div>
  <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
  const form=editor.querySelector('form');
+ let duplicateUI=null;
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
  if(form.querySelector('#invoice-items')){
   const f=form.elements;
@@ -1295,7 +1340,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
   e.preventDefault();
   const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
   const error=text=>{
-    const alert=editor.querySelector('[role=alert]');
+   const alert=editor.querySelector('.modal-body > .invalid-feedback');
     alert.textContent=text;
     alert.classList.add('d-block','mt-2');
     alert.scrollIntoView({block:'nearest'});
@@ -1356,17 +1401,23 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    if(!form.isConnected)return;
    if(v.uploads===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
   }
-  if(kind==='customers'){
-   submit.disabled=true;
-   try{
-    await persistCustomer(id,data,prefill?{...v,enquiryId:prefill.enquiryId}:v);
-    if(form.isConnected)closeForm();
-    render();
-    notify(tr('Customer saved','客户已保存'));
-   }catch(err){error(err.message)}
-   finally{submit.disabled=false}
-   return;
+ if(kind==='customers'){
+  submit.disabled=true;
+  try{
+   if(duplicateUI&&!duplicateUI.canSubmit())return error(tr('Finish checking possible duplicates and confirm before saving.','请先完成重复客户检查并确认后再保存。'));
+   const body=prefill?{...v,enquiryId:prefill.enquiryId}:{...v};
+   const confirmation=duplicateUI?.getConfirmation();
+   if(confirmation){body.duplicateConfirmationToken=confirmation.token;body.duplicateReason=confirmation.reason}
+   await persistCustomer(id,data,body);
+   if(form.isConnected)closeForm();
+   render();
+   notify(tr('Customer saved','客户已保存'));
+  }catch(err){
+   if(!err.duplicate||!duplicateUI?.applyConflict(err.duplicate))error(err.message);
   }
+  finally{submit.disabled=false;duplicateUI?.sync()}
+  return;
+ }
   const latest=read();
   v.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
   const original=latest[kind].find(row=>row.id===id);
@@ -1444,6 +1495,12 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
  modal.show();
  enhanceSelects(editor);
  releasePickers=attachPickers(editor,form);
+ if(kind==='customers'){
+  duplicateUI=customerDuplicateUI.mount({
+   form,editor,customerId:id||null,enquiryId:prefill?.enquiryId||null,
+   onLink:match=>linkEnquiryToCustomer(prefill?.enquiryId,match.id)
+  });
+ }
  const savePhotos=['inspection','summary'].includes(stage)?editPhotos(form,data.photoSet):null;
 }
 function daySchedule(db,state){
@@ -2045,7 +2102,7 @@ async function renderEnquiries(selected){
      <td class="text-nowrap"><span class="text-${x.handled?'success':'warning'}">●</span> ${x.handled?tr('Handled','已处理'):tr('Open','待处理')}
      ${x.delivery==='accepted'?'':`<small class="d-block text-danger">${x.delivery==='failed'?tr('Email failed','邮件失败'):tr('Email pending','邮件待确认')}</small>`}</td>
      <td class="text-nowrap">${action('toggle',x.handled?'arrow-back-up':'circle-check',x.handled?tr('Reopen','改为待处理'):tr('Mark handled','标记已处理'))}
-     ${x.customer?`<a class="p-1" title="${labels.customers}" href="#customers/${encodeURIComponent(x.customer)}">${icon('user')}</a>`:action('create','user-plus',add.customers)}</td></tr>`
+     ${x.customer?`<a class="p-1" title="${tr('View customer','查看客户')}" aria-label="${tr('View customer','查看客户')}" href="#customers/${encodeURIComponent(x.customer)}">${icon('eye')}</a>`:action('create','user-plus',add.customers)}</td></tr>`
    }).join('')}</tbody></table></div>`:tr('No enquiries found.','暂无留言。');
  }
  search.oninput=draw;

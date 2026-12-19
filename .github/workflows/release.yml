@@ -49,6 +49,7 @@ jobs:
           docker compose exec -T api python migrate.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python dev.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python accounts_test.py
+          docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python customer_duplicates_test.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python expenses_test.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python payroll_test.py
           docker compose exec -T -e XT_ENV=ci -e DEV_PASSWORD api python notifications_test.py

@@ -17,6 +17,7 @@ Application records use MySQL, including accounts, customers, bookings, inspecti
 ## Dashboard workflow
 
 1. **Book a visit.** Create a customer with a name, phone number and address. Choose the customer, technician, pest type and appointment time. The service address defaults to the customer’s address. For a follow-up, select the previous service to keep the full history together.
+   New and edited customer profiles automatically check for the same normalized Australian phone or email. A possible duplicate stays inside the form for review; a family member or colleague can still be created after a short reason and an explicit second confirmation. Customer enquiries can instead be linked to an existing matched customer by an administrator.
 2. **Inspect and quote.** Open the booking in Assigned tasks. Record findings, before photos, proposed treatment, payment method and quote items. The customer can sign on a phone. Signing locks the report and enables invoicing and final review.
 3. **Issue an invoice.** Review the quoted items, adjust quantities or charges and check the total before issuing. The invoice keeps the company details used at issue. Bank details appear only for bank transfers.
 4. **Finish the visit.** Add the results and after photos. Close the job or record the next steps and book a separate follow-up. The professional final report is still planned.
@@ -38,4 +39,4 @@ Application records use MySQL, including accounts, customers, bookings, inspecti
 
 All application records use MySQL. Photos, signed reports, invoice PDFs and private payment or expense vouchers use a private archive: local development can use a directory, while production uses private object storage. Do not put customer files or environment configuration in the repository.
 
-[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 frontend acceptance](docs/v1.0-frontend-acceptance.md)
+[architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [customer duplicates](docs/customer-duplicates.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 frontend acceptance](docs/v1.0-frontend-acceptance.md)

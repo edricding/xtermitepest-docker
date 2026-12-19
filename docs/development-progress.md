@@ -1,5 +1,19 @@
 # 当前进度
 
+## 客户重复建档检测与留言关联（2026-12-19）
+
+起点 `733483a6ba0c36f0174f3c97bd7ff0c16e719a7b`（`Keep enquiry textareas full width with a three-line minimum`），开工工作区干净并与远端一致。`RELEASE_TITLE` 按新增功能升至 `v1.4.0 · 客户重复建档检测与留言关联`，未发布。新增 `customer_duplicates.py`、五个加法迁移 `0020` 至 `0024`、`customer_duplicates_test.py`、前端 `customer-duplicates.js` 及客户 Modal 接线；未改生产、权限原则、既有客户/订单/发票/报告关联或历史迁移，未合并 main。完整设计与接口见[客户重复建档](customer-duplicates.md)，上线步骤见[运维](operations.md)。
+
+业务规则：原始电话/邮箱保留供展示，标准化列只用于查询。邮箱 trim + 小写、空值为 NULL；电话忽略空格、括号、点、连字符，澳大利亚手机 `0433…/+61…/0061…` 归一为 `+61433123456`，固定电话 `(08)…/+61…` 归一为 `+61871234567`，并兼容 13/1300/1800；无效短值不参与、非澳国际号码保守归一，不新增拒绝输入的限制。手机或邮箱任一相同即匹配，多个匹配全返回并标注电话/邮箱命中；姓名、地址不参与，编辑排除自身。普通索引不是唯一索引。旧数据由 SQL 回填（`0021` 单个 CTE UPDATE），Python 与 SQL 对手机/邮箱同规则。
+
+后端重复检测 `POST /api/customers/duplicate-check` 需要登录，返回匹配客户原始字段与 15 分钟一次性挑战。客户创建/编辑在 `xt-customer-write` MySQL 命名锁内开启事务、重新查询并校验挑战：绑定操作人、动作、编辑目标、原始 trim 后电话/邮箱、标准化值与整组匹配摘要；有匹配但无有效挑战 409 `duplicate_customers` 并带最新匹配和新挑战，有效挑战缺/空白/超长原因 400，重放、他人、过期、仅改格式或新匹配均拒绝。合法原因最多 500 字，同事务写客户/标准化值、标记挑战已用并追加 `customer_duplicate_confirmations`（客户、动作、操作人、原因、时间、匹配 ID JSON）。普通员工和管理员均可确认建档；未登录401，无自动永久绕过。`POST /api/enquiries/{id}/link` 仅管理员，`confirm:"yes"` 且目标必须为当前匹配，同锁事务和留言行锁，只改 `enquiries.customer_id`，不改客户资料、handled/time/by 或 delivery，重复及并发关联失败返回409。新增表只存令牌 SHA-256，不存明文；响应 private,no-store，参数化 SQL。
+
+前端所有写客户入口仍经 `persistCustomer`：Customers 新增、Dashboard 快捷新增、客户留言一键预填和编辑。客户 Modal 内电话/邮箱约 400ms debounce，序号+AbortController 防旧响应覆盖，输入变化立即移除旧警告/原因/确认；警告展示匹配头像、原始名称/电话/邮箱/地址、电话匹配/邮箱匹配标签和带眼睛的查看链接（新标签）。普通/留言新建显示 Create anyway、编辑显示 Save anyway，需原因二次确认后才提交绑定的一次性令牌；主保存按钮在检测中/未确认匹配时禁用，服务端409更新列表并要求再次确认。留言每个匹配另有 Link existing customer → 确认关联；成功后留言行眼睛可进入客户档案，不改变处理状态。开发中隔离测试抓到并修复两处问题：编辑排除自身最初因 SQL OR/AND 优先级错误被自身命中；前端 `change` 在点击警告时重画区域导致首次点击链接/按钮被吞，现仅在实际标识值变化时重排、保留可点击性。
+
+2026-12-19 在全新一次性 Docker MySQL 8.4（临时归档目录）执行两次 `migrate.py`，`0001` 至 `0024` 各一次；`dev.py`、`accounts_test.py`、`expenses_test.py`、`payroll_test.py`、`notifications_test.py`、`reports_test.py`、新 `customer_duplicates_test.py` 全部 PASS。新测试覆盖标准化、匿名/两员工/管理员、手机/邮箱/两个不同客户命中、空邮箱、编辑排除自身、无令牌/原因/重放/过期/他人及仅改格式拒绝、确认后审计、确认后新增匹配再确认、并发未确认创建和两枚有效挑战创建仅一条、留言匹配/非匹配/已关联拒绝、客户与处理/投递状态不变、两管理员并发关联仅一个成功、新建留言客户同事务及清理。旧库到 `0019` 的独立临时库插入 6 条合成旧客户再执行 `0020` 至 `0024`，原始字段逐项不变，Python 与 SQL 标准化一致，普通索引非唯一，新审计表空；未在生产库尝试。
+
+Edge 159 / playwright-core 1.55：管理员真实登录+真实隔离 API，英文 1366 桌面通过约 375ms debounce、警告详情/头像/眼睛新标签打开、空白原因错误、确认新建并保留所选头像、Dashboard 两不同匹配、编辑排除自身和 Save anyway、Cancel 不新增、修改手机清除旧确认并按新匹配确认、迟到旧响应不覆盖新响应、检测网络失败可重试或交服务端；中文 390/375 通过两匹配警告无横向溢出、仍然新建/仍然保存/确认并保存、编辑取消；中文留言预填立即检测、Link existing customer 二次确认后关联、页面跳转和客户/处理/投递状态不变，以及仍然新建填写原因后将新客户与留言同事务关联。最终从工作树重建 API/web 镜像的新库按 CI 顺序复跑迁移两次及 `dev.py`、`accounts_test.py`、`customer_duplicates_test.py`、`expenses_test.py`、`payroll_test.py`、`notifications_test.py`、`reports_test.py` 全部 PASS。既有通用 `v1-smoke.cjs` 另跑 344 项，仅 3 个 `dev.py` 合成旧服务引用已删除测试临时归档时本既有归档层返回 503，非本功能接口或前端回归；未把它记为全绿。真实 GCS、生产旧库/备份恢复、真实客户数据和其他浏览器/真机未验证，不把开发分支验证当作生产上线。
+
 ## 留言框尺寸（起点 f902e10）
 
 官网留言框宽度跟随容器，仅允许纵向调整，最小高度为三行加内边距及边框。Edge 测试容器宽 260px 和 500px 时宽度均匹配。无接口或数据变化。

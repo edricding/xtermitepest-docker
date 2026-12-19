@@ -7,6 +7,7 @@ import expenses
 import payroll
 import finance
 import reports
+import customer_duplicates as customer_identity
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
 class PasswordChangeRequired(Exception): pass
@@ -228,11 +229,24 @@ def manage(action):
 
 # Customers are shared by authenticated staff and administrators.
 CUSTOMER_COLUMNS = 'id,name,phone,email,address,notes,avatar'
+CUSTOMER_WRITE_LOCK = 'xt-customer-write'
+CUSTOMER_NO_STORE = {'Cache-Control': 'private, no-store'}
 
 def customer_record(row):
     record = dict(zip(CUSTOMER_COLUMNS.split(','), (v or '' for v in row)))
     record['revision'] = digest(app.json.dumps(record)).hex()
     return record
+
+def customer_write_lock(cur):
+    cur.execute('SELECT GET_LOCK(%s,10)', (CUSTOMER_WRITE_LOCK,))
+    return cur.fetchone()[0] == 1
+
+def release_customer_write_lock(cur):
+    try:
+        cur.execute('SELECT RELEASE_LOCK(%s)', (CUSTOMER_WRITE_LOCK,))
+        cur.fetchone()
+    except Exception:
+        pass
 
 @app.get('/api/customers')
 def customers():
@@ -243,49 +257,124 @@ def customers():
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 
+@app.post('/api/customers/duplicate-check')
+def check_customer_duplicates():
+    with db() as conn, conn.cursor() as cur:
+        conn.begin()
+        actor,role = identity(cur)
+        data = payload()
+        target = data.get('customerId', '').strip() or None
+        if target:
+            try:
+                target = str(uuid.UUID(target))
+            except (ValueError, AttributeError):
+                abort(400)
+            cur.execute('SELECT id FROM customers WHERE id=%s', (target,))
+            if not cur.fetchone():
+                abort(404)
+        phone_raw, email_raw = data.get('phone', '').strip(), data.get('email', '').strip()
+        if len(phone_raw) > 50 or len(email_raw) > 254:
+            abort(422)
+        phone_normalized = customer_identity.normalize_phone(phone_raw)
+        email_normalized = customer_identity.normalize_email(email_raw)
+        matches = customer_identity.find_matches(
+            cur, phone_normalized, email_normalized, exclude_id=target)
+        action = 'edit' if target else 'create'
+        token = expires_at = None
+        if matches:
+            token, expires_at = customer_identity.issue_challenge(
+                cur, actor, action, target, phone_normalized, email_normalized, matches,
+                phone_raw, email_raw)
+        conn.commit()
+        return {'action': action, 'matches': matches, 'confirmationToken': token,
+                'expiresAt': expires_at}, CUSTOMER_NO_STORE
+
 @app.post('/api/customers')
 @app.put('/api/customers/<uuid:customer_id>')
 def save_customer(customer_id=None):
     with db() as conn, conn.cursor() as cur:
-        conn.begin()
-        actor,role=identity(cur)
-        data = payload()
-        source=data.get('enquiryId')
-        if source:
-            if role!='admin': abort(403)
-            if customer_id: abort(400)
-            cur.execute('SELECT customer_id FROM enquiries WHERE id=%s FOR UPDATE',(source,))
-            linked=cur.fetchone()
-            if not linked: abort(404)
-            if linked[0]: abort(409)
-        limits = dict(name=160,phone=50,email=254,address=500,notes=2000,avatar=32)
-        values = {k:data.get(k,'').strip() for k in limits}
-        if any(len(values[k])>limit for k,limit in limits.items()):
-            abort(422)
-        if not all(values[k] for k in ('name','phone','address')):
-            abort(400)
-        if values['email'] and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',values['email']):
-            abort(400)
-        values['avatar'] = values['avatar'] or 'default'
-        if not re.fullmatch('default|(male|female)-(young|middle|senior)',values['avatar']):
-            abort(400)
-        uid = str(customer_id or uuid.uuid4())
-        if customer_id:
-            cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers WHERE id=%s FOR UPDATE',(uid,))
-            row = cur.fetchone()
-            if not row:
-                abort(404)
-            if customer_record(row)['revision'] != data.get('revision'):
-                abort(409)
-            cur.execute('UPDATE customers SET name=%s,phone=%s,email=%s,address=%s,notes=%s,avatar=%s WHERE id=%s',
-                        (*values.values(),uid))
-        else:
-            cur.execute(f'INSERT INTO customers ({CUSTOMER_COLUMNS}) VALUES (%s,%s,%s,%s,%s,%s,%s)',
-                        (uid,*values.values()))
-        if source:
-            cur.execute('UPDATE enquiries SET customer_id=%s WHERE id=%s',(uid,source))
-        conn.commit()
-        return customer_record((uid,*values.values())), 200 if customer_id else 201
+        if not customer_write_lock(cur):
+            return {'error': 'customer_write_busy'}, 503, CUSTOMER_NO_STORE
+        try:
+            conn.begin()
+            actor,role=identity(cur)
+            data = payload()
+            source=data.get('enquiryId')
+            if source:
+                if role!='admin': abort(403)
+                if customer_id: abort(400)
+                cur.execute('SELECT customer_id FROM enquiries WHERE id=%s FOR UPDATE',(source,))
+                linked=cur.fetchone()
+                if not linked: abort(404)
+                if linked[0]:
+                    conn.rollback()
+                    return {'error':'enquiry_already_linked','customerId':linked[0]},409,CUSTOMER_NO_STORE
+            limits = dict(name=160,phone=50,email=254,address=500,notes=2000,avatar=32)
+            values = {k:data.get(k,'').strip() for k in limits}
+            if any(len(values[k])>limit for k,limit in limits.items()):
+                abort(422)
+            if not all(values[k] for k in ('name','phone','address')):
+                abort(400)
+            if values['email'] and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',values['email']):
+                abort(400)
+            values['avatar'] = values['avatar'] or 'default'
+            if not re.fullmatch('default|(male|female)-(young|middle|senior)',values['avatar']):
+                abort(400)
+            uid = str(customer_id or uuid.uuid4())
+            action = 'edit' if customer_id else 'create'
+            target = uid if customer_id else None
+            if customer_id:
+                cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers WHERE id=%s FOR UPDATE',(uid,))
+                row = cur.fetchone()
+                if not row:
+                    abort(404)
+                if customer_record(row)['revision'] != data.get('revision'):
+                    abort(409)
+            phone_normalized = customer_identity.normalize_phone(values['phone'])
+            email_normalized = customer_identity.normalize_email(values['email'])
+            # Customer mutations are serialized by the named lock. Re-read the matches as
+            # a locking read so a token can never authorize an earlier/stale result set.
+            matches = customer_identity.find_matches(
+                cur, phone_normalized, email_normalized, exclude_id=target, lock=True)
+            confirmed = False
+            reason = ''
+            if matches:
+                token = data.get('duplicateConfirmationToken', '')
+                reason = data.get('duplicateReason', '').strip()
+                if not customer_identity.valid_confirmation(
+                        cur, token, actor, action, target,
+                        phone_normalized, email_normalized, matches, values['phone'], values['email']):
+                    conn.rollback()
+                    return customer_identity.duplicate_payload(
+                        cur, actor, action, target, phone_normalized, email_normalized, matches,
+                        values['phone'], values['email']),409,CUSTOMER_NO_STORE
+                if not reason or len(reason) > customer_identity.REASON_MAX:
+                    conn.rollback()
+                    return {'error':'duplicate_reason_required'},400,CUSTOMER_NO_STORE
+                confirmed = True
+            if customer_id:
+                cur.execute('''UPDATE customers SET name=%s,phone=%s,email=%s,address=%s,notes=%s,avatar=%s,
+                               phone_normalized=%s,email_normalized=%s WHERE id=%s''',
+                            (*values.values(),phone_normalized,email_normalized,uid))
+            else:
+                cur.execute(f'''INSERT INTO customers ({CUSTOMER_COLUMNS},phone_normalized,email_normalized)
+                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
+                            (uid,*values.values(),phone_normalized,email_normalized))
+            if confirmed and not customer_identity.record_confirmation(
+                    cur, token, uid, actor, action, reason, matches):
+                raise RuntimeError('Customer duplicate confirmation was consumed unexpectedly')
+            if source:
+                cur.execute('UPDATE enquiries SET customer_id=%s WHERE id=%s AND customer_id IS NULL',(uid,source))
+                if cur.rowcount != 1:
+                    conn.rollback()
+                    return {'error':'enquiry_already_linked'},409,CUSTOMER_NO_STORE
+            conn.commit()
+            return customer_record((uid,*values.values())), 200 if customer_id else 201, CUSTOMER_NO_STORE
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            release_customer_write_lock(cur)
 
 
 from datetime import datetime, timedelta
@@ -820,6 +909,46 @@ def handle_enquiry(eid):
                 cur.execute("UPDATE notifications SET resolved_at=NULL WHERE kind='contact.new' AND subject_id=%s",(str(eid),))
         conn.commit()
     return {'ok':True}
+
+@app.post('/api/enquiries/<uuid:eid>/link')
+def link_enquiry(eid):
+    with db() as conn, conn.cursor() as cur:
+        if not customer_write_lock(cur):
+            return {'error':'customer_write_busy'},503,CUSTOMER_NO_STORE
+        try:
+            conn.begin()
+            actor,role=identity(cur)
+            if role!='admin': abort(403)
+            data=payload()
+            if data.get('confirm')!='yes': abort(400)
+            try:
+                customer_id=str(uuid.UUID(data.get('customerId','')))
+            except (ValueError,AttributeError):
+                abort(400)
+            cur.execute('SELECT customer_id,phone,email FROM enquiries WHERE id=%s FOR UPDATE',(str(eid),))
+            row=cur.fetchone()
+            if not row: abort(404)
+            if row[0]:
+                conn.rollback()
+                return {'error':'enquiry_already_linked','customerId':row[0]},409,CUSTOMER_NO_STORE
+            matches=customer_identity.find_matches(
+                cur,customer_identity.normalize_phone(row[1]),customer_identity.normalize_email(row[2]),lock=True)
+            if not any(match['id']==customer_id for match in matches):
+                conn.rollback()
+                return {'error':'enquiry_match_changed','matches':matches},409,CUSTOMER_NO_STORE
+            cur.execute('UPDATE enquiries SET customer_id=%s WHERE id=%s AND customer_id IS NULL',
+                        (customer_id,str(eid)))
+            if cur.rowcount!=1:
+                conn.rollback()
+                return {'error':'enquiry_already_linked'},409,CUSTOMER_NO_STORE
+            # Only the enquiry link changes. Customer fields and handled_at/handled_by stay untouched.
+            conn.commit()
+            return {'ok':True,'customerId':customer_id},200,CUSTOMER_NO_STORE
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            release_customer_write_lock(cur)
 
 
 @app.post('/api/settings/email/test')

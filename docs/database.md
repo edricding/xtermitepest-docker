@@ -1,5 +1,13 @@
 # 后台数据字典与迁移清单
 
+## 客户重复建档（2026-12-19）
+
+`0020_customer_duplicate_columns.sql` 给 `customers` 增加可空 `phone_normalized VARCHAR(32)`、`email_normalized VARCHAR(254)`；原始 `phone/email` 仍是展示值，不覆盖。`0021_customer_duplicate_backfill.sql` 单条 CTE `UPDATE` 回填旧行：邮箱 `NULLIF(LOWER(TRIM(email)),'')`，电话 Python/SQL 同规则的澳大利亚 E.164 等价值（国家码 `+61/0061`、本地手机/固定电话及 `+61 (0)`，13/1300/1800），其他 `+` 国际号或 8–15 位纯数字保守保留，无效/过短为 NULL。`0022_customer_duplicate_indexes.sql` 只加普通索引 `ix_customers_phone_normalized(phone_normalized)`、`ix_customers_email_normalized(email_normalized)`，明确不唯一，允许确认后的共用标识。
+
+`0023_customer_duplicate_challenges.sql` 新增 `customer_duplicate_challenges`：`token_hash BINARY(32) PRIMARY KEY`（不存明文令牌）、`actor_id`（用户外键）、`action ENUM('create','edit')`、`target_id`（编辑目标客户，可空；客户外键）、`phone_normalized/email_normalized`（可空）、`match_digest CHAR(64)`（整组匹配快照摘要）、`input_digest CHAR(64)`（原始 trim 后电话/邮箱摘要）、`created_at/expires_at/used_at`。短期 15 分钟、一次使用，仅由受保护检测/冲突写入，确认事务消费。
+
+`0024_customer_duplicate_confirmations.sql` 新增只追加审计 `customer_duplicate_confirmations`：`id`、`customer_id`（新/编辑客户）、`action`、`actor_id`、`reason VARCHAR(500)`、`matched_customer_ids JSON`（匹配客户 ID 数组）、`confirmed_at`。供下阶段接入操作日志，不存令牌或多余个人信息；不删改已有客户关联。旧库需备份后先执行 `0020` 至 `0024` 再切新应用；回滚应用保留新列/表。规则与回滚详见[客户重复建档](customer-duplicates.md)。
+
 ## 客户留言（2026-12-19）
 
 0019_enquiries.sql 新增 enquiries。id 为 UUID，记录称呼、电话、邮箱、地址、留言、创建时间、处理时间与处理人 ID，customer_id 关联 customers.id。delivery 为 pending、accepted 或 failed。通知 payload 只含 enquiryId。时间为 UTC。
