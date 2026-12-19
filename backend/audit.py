@@ -134,7 +134,24 @@ SCHEMAS = {
 }
 
 
+def validate_schema(schema):
+    """Catch accidental secret fields, including nested line items, before serving."""
+    if isinstance(schema, list):
+        for child in schema:
+            validate_schema(child)
+    elif isinstance(schema, dict):
+        for key, child in schema.items():
+            if key not in {'password_mode', 'password_changed', 'must_change_password',
+                           'password_email_sent', 'smtp_credentials_updated', 'bank_number_last4',
+                           'bank_account_changed', 'sessions_revoked'}:
+                compact = re.sub('[^a-z0-9]', '', key.lower())
+                if re.search('password|secret|token|apikey|cookie|session|credential|signature|banknumber|accountnumber|signedurl|privateurl|objectkey|authorization|requestbody|pdf|hash', compact):
+                    raise ValueError('Unsafe audit schema field: ' + key)
+            validate_schema(child)
+
+
 def init_app(app):
+    validate_schema(SCHEMAS)
     @app.before_request
     def begin_audit_correlation():
         _correlation.set(str(uuid.uuid4()))
@@ -211,7 +228,7 @@ def _local_day(value, label):
         parsed = date.fromisoformat(value)
     except (ValueError, TypeError):
         abort(400)
-    if parsed.isoformat() != value or parsed.year < 1000:
+    if parsed.isoformat() != value or parsed.year < 1000 or parsed == date.max:
         abort(400)
     return parsed
 

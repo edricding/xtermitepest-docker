@@ -51,6 +51,14 @@ def scalar(sql, params=()):
 
 def main():
     manager = login('admin@example.invalid', password)
+    from audit import validate_schema
+    for field in ('smtpPassword', 'bank_number', 'access_token', 'objectKey'):
+        try:
+            validate_schema({'items': [{field: None}]})
+        except ValueError:
+            continue
+        raise AssertionError(field)
+    ok(manager.get('/api/audit-logs?to=9999-12-31'), 400)
     anonymous = app.test_client()
     ok(anonymous.get('/api/audit-logs'), 401)
     ok(anonymous.get('/api/audit-logs/1'), 401)

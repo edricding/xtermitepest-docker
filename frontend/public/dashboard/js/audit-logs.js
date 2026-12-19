@@ -229,7 +229,12 @@ async function auditOpenDetail(id){
  if(!editor)return;
  const serial=++auditDetailSerial;
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl"><div class="modal-content audit-detail-modal"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon('history')}</span>${tr('Audit log detail','操作日志详情')}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div><div class="modal-body"><div class="d-flex align-items-center gap-2" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>${tr('Loading audit log…','正在加载操作日志…')}</div></div></div></div>`;
- modal=new bootstrap.Modal(editor);modal.show();
+ // A retry stays in the open dialog. Invalidate pending reads when it closes.
+ if(!editor.classList.contains('show')){
+  editor.addEventListener('hide.bs.modal',()=>{auditDetailSerial++},{once:true});
+  modal=new bootstrap.Modal(editor);
+  modal.show();
+ }
  let response;try{response=await fetch('/api/audit-logs/'+encodeURIComponent(id),{cache:'no-store'})}catch{if(serial!==auditDetailSerial||!editor.classList.contains('show'))return;editor.querySelector('.modal-body').innerHTML=`<div class="text-danger" role="alert">${tr('Unable to connect. Try again.','网络连接失败，请重试。')}</div><button type="button" class="btn btn-outline-primary mt-3" data-audit-detail-retry="${esc(id)}">${icon('refresh')} ${tr('Try again','重试')}</button>`;editor.querySelector('[data-audit-detail-retry]')?.addEventListener('click',()=>auditOpenDetail(id));return}
  if(serial!==auditDetailSerial)return;
  if(response.status===401){location.replace('../login.html');return}
@@ -237,5 +242,4 @@ async function auditOpenDetail(id){
  let item;try{item=await response.json()}catch{item=null}if(serial!==auditDetailSerial)return;
  if(!item){editor.querySelector('.modal-body').innerHTML=`<div class="text-danger" role="alert">${tr('Unable to load audit log. Try again.','无法加载操作日志，请重试。')}</div>`;return}
  editor.querySelector('.modal-body').innerHTML=auditDetailMarkup(item);
- editor.querySelector('[data-audit-detail-retry]')?.addEventListener('click',()=>auditOpenDetail(id));
 }

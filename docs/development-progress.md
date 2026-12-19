@@ -1,5 +1,11 @@
 # 当前进度
 
+## 2026-12-19 客户查重和操作日志复核
+
+从干净且与远端一致的 `feature/customers` 分支 `dd41abf6b87385187d3157231cd75ce21edaa5f8` 开始，复核 `733483a..dd41abf`。修复邮箱重音误匹配、标准化后超长、非 ASCII 电话数字、日志日期上限、详情重试和关闭后的响应覆盖。审计字段新增启动检查。没有新增迁移、接口或事件，沿用现有 CI。
+
+隔离 MySQL 8.4 临时库从 schema 执行至 0025，再执行一次迁移。accounts、customer_duplicates、expenses、payroll、notifications、reports、audit 七组串行通过，审计测试主动注入的写入异常用于验证回滚。Python 编译、非 vendor JS 语法、Node 模拟弹窗重试及迟到响应、git diff --check 通过。未复跑真实浏览器与 v1-smoke，旧样例归档 503 仍待独立验证。未合并或发布。
+
 ## 管理员操作日志 Audit logs（2026-12-19）
 
 起点 `7a3254d840850be674d6198ec5f77a76521451eb`，分支 `feature/customers`，开工干净并与远端一致。按本次用户要求不改根目录 `RELEASE_TITLE`（仍为 `v1.4.0 · 客户重复建档检测与留言关联`），未合并 main、未部署、未推送发布标签或创建 Release。新增迁移 `0025_audit_logs.sql`、公共 `backend/audit.py`、`backend/audit_test.py`、独立只读页面 `frontend/public/dashboard/js/audit-logs.js`，并把记录接入账号、客户（含重复确认）、留言、服务/初检/签署/验收、发票/收退款/作废、库存/自动出库回补、支出、工资、全部设置实际写入口。AGENTS 已要求以后每条重要业务写入先评估并接入审计；表、字段白名单、事件、未覆盖原因、接入步骤及外部副作用边界见[操作日志](audit-logs.md)。

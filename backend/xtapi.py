@@ -330,6 +330,8 @@ def check_customer_duplicates():
             abort(422)
         phone_normalized = customer_identity.normalize_phone(phone_raw)
         email_normalized = customer_identity.normalize_email(email_raw)
+        if email_normalized and len(email_normalized) > 254:
+            abort(422)
         matches = customer_identity.find_matches(
             cur, phone_normalized, email_normalized, exclude_id=target)
         action = 'edit' if target else 'create'
@@ -368,6 +370,8 @@ def save_customer(customer_id=None):
                 abort(422)
             if not all(values[k] for k in ('name','phone','address')):
                 abort(400)
+            if len(values['email'].lower()) > 254:
+                abort(422)
             if values['email'] and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',values['email']):
                 abort(400)
             values['avatar'] = values['avatar'] or 'default'

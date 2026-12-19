@@ -37,7 +37,7 @@ def normalize_phone(value):
     """
     text = (value or '').strip()
     compact = _PHONE_FORMATTING.sub('', text)
-    if not compact or len(compact) > 17:
+    if not compact or not compact.isascii() or len(compact) > 17:
         return None
     if compact.startswith('+'):
         digits = compact[1:]
@@ -93,6 +93,9 @@ def find_matches(cur, phone_normalized, email_normalized, exclude_id=None, lock=
             reasons.append('phone')
         if email_normalized and stored_email == email_normalized:
             reasons.append('email')
+        # MySQL may compare accents as equal. Only exact normalized keys count.
+        if not reasons:
+            continue
         matches.append(dict(id=uid, name=name, phone=phone, email=email or '',
                             address=address, avatar=avatar or 'default', matched=reasons))
     return matches

@@ -94,7 +94,7 @@ def main():
         assert normalize_phone(raw) == '+61871234567', raw
     assert normalize_phone('+1 (415) 555-2671') == '+14155552671'
     assert normalize_phone('1300 123 456') == '+611300123456'
-    for raw in ('', '   ', 'abc', '12345', '+61 123', '04 12'):
+    for raw in ('', '   ', 'abc', '12345', '+61 123', '04 12', '+1²³456789', '041234567８'):
         assert normalize_phone(raw) is None, raw
     assert normalize_email('  Case.User@Example.Invalid  ') == 'case.user@example.invalid'
     assert normalize_email('  ') is None
@@ -131,6 +131,8 @@ def main():
         assert normalized_phone == '+61' + a_phone[1:]
         assert normalized_email == a_email.lower()
 
+    assert not check_phone(staff, '', a_email.replace('Case', 'Casé'))['matches']
+    ok(staff.post('/api/customers/duplicate-check', json={'email': 'İ'*246+'@a.test'}), 422)
     for raw in (a_phone, variant_intl(a_phone), '+61' + a_phone[1:], f'({a_phone[:2]}) {a_phone[2:6]} {a_phone[6:]}'):
         result = check_phone(staff, raw, '')
         assert [m['id'] for m in result['matches']] == [a['id']], raw
