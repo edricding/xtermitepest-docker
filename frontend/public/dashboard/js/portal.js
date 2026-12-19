@@ -194,7 +194,7 @@ function read(){
  return {...settings,nextInvoice:ledgerData.nextInvoice,inventory,movements,voidInvoices,accounts:directory.accounts,customers:customerList,visits};
 }
 const labels={inventory:tr('Inventory','库存'),
- enquiries:tr('Customer enquiries','客户留言'),home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),customers:tr('Customers','客户管理'),
+ enquiries:tr('Customer enquiries','客户留言'),home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),'audit-logs':tr('Audit logs','操作日志'),customers:tr('Customers','客户管理'),
  invoices:tr('Invoices','发票管理'),tasks:tr('Assigned tasks','委派任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款'),payroll:tr('Payroll','工资管理'),'finance-overview':tr('Financial overview','财务概览'),'finance-reports':tr('Financial reports','财务报表')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
@@ -264,7 +264,7 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
- <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${link('customers','address-book')}${isAdmin()?link('enquiries','message-circle'):''}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+settingsMenu():''}
+ <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Services','业务')}</li>${link('accounts','users-group')}${isAdmin()?link('audit-logs','history'):''}${link('customers','address-book')}${isAdmin()?link('enquiries','message-circle'):''}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+settingsMenu():''}
  <li class="side-nav-title">${tr('Staff','普通员工')}</li>${link('tasks','clipboard-check')}</ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -1567,7 +1567,7 @@ function render(){
 }
 function validDashboardRoute(name,parts){
  const rest=parts.slice(1);
- if(['home','notifications','accounts','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))return rest.length===0;
+ if(['home','notifications','accounts','audit-logs','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))return rest.length===0;
  if(name==='enquiries')return rest.length===0||rest.length===1&&/^[a-f0-9-]{36}$/.test(rest[0]);
  if(name==='customers')return rest.length<=1;
  if(name==='tasks')return rest.length===0||(rest.length===1&&rest[0]==='pending')||
@@ -1610,6 +1610,7 @@ function drawPortal(db){
  rangePicker?.destroy();
  rangePicker=null;
  paymentCleanup?.();paymentCleanup=null;
+ auditTeardownPage();
  expenseTeardownPage();
  payrollTeardownPage();
  financeViewsTeardownPage();
@@ -1643,6 +1644,7 @@ function drawPortal(db){
   return;
  }
  if(page==='enquiries'){renderEnquiries(section);return}
+ if(page==='audit-logs'){auditLogsPage();return}
  if(page==='notifications'){
   document.title=labels.notifications+' · X Termite';
   window.xtNotifications.openPage();
@@ -1959,7 +1961,7 @@ function route(event){
  const parts=location.hash.slice(1).split('?')[0].split('/'),name=parts[0]||'home',id=parts[1];
  let target='home';
  if(!Object.hasOwn(labels,name))target='notFound';
- else if(!isAdmin()&&['enquiries','inventory','settings','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))target='forbidden';
+ else if(!isAdmin()&&['audit-logs','enquiries','inventory','settings','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))target='forbidden';
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;
  if(target==='notFound'||target==='forbidden'){

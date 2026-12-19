@@ -27,3 +27,5 @@
 !payroll_test.py
 !customer_duplicates.py
 !customer_duplicates_test.py
+!audit.py
+!audit_test.py

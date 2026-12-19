@@ -17,6 +17,7 @@ from flask import abort
 
 import archive
 import expenses
+import audit
 
 
 LOCAL = ZoneInfo('Australia/Adelaide')
@@ -334,6 +335,21 @@ def _one(cur, where, params=(), lock=False, include_items=True):
 def get_record(cur, payroll_id, lock=False):
     return _one(cur, ' WHERE r.id=%s', (payroll_id,), lock=lock)
 
+def audit_fields(item):
+    return {'payroll_id':item['id'],'number':item['number'],'kind':item['kind'],
+            'employee_id':item['employeeId'],'employee_name':item['employeeName'],'employee_no':item['employeeNo'],
+            'period_start':item['periodStart'],'period_end':item['periodEnd'],
+            'payable_cents':item['payableCents'],'paid_cents':item['paidCents'],'status':item['status'],
+            'notes_recorded':bool(item['notes']),
+            'items':[{'kind':part['kind'],'amount_cents':part['amountCents'],'hours':part.get('hours'),
+                      'hourly_rate_cents':part.get('hourlyRateCents')} for part in item.get('items',[])],
+            'payment_date':item.get('paymentDate'),'payment_method':item.get('paymentMethod'),
+            'payment_reference_recorded':bool(item.get('paymentReference')),
+            'voucher_present':item.get('attachment') is not None}
+
+def audit_money(cents):
+    return f"${cents/100:.2f}"
+
 
 def _lock_state(cur, payroll_id):
     """Lock only the payroll row; joined display names must not widen the lock set."""
@@ -464,13 +480,19 @@ def create_record(cur, conn, actor, data):
         return get_record(cur, prior[0]), False
     payroll_id = cur.lastrowid
     _insert_items(cur, payroll_id, values['items'])
-    return get_record(cur, payroll_id), True
+    result=get_record(cur,payroll_id)
+    audit.record(cur,actor,'payroll','created','payroll',str(payroll_id),result['number'],
+                 f"Created payroll {result['number']} for {result['employeeName']} · {audit_money(result['payableCents'])}",
+                 f"创建工资记录 {result['number']}（{result['employeeName']}）· {audit_money(result['payableCents'])}",
+                 after=audit_fields(result))
+    return result, True
 
 
 def update_record(cur, actor, payroll_id, data):
     target_employee = _text(data.get('employeeId'), 64, True)
     _employee(cur, target_employee, require_active=False)
     current = _lock_state(cur, payroll_id)
+    before_record=get_record(cur,payroll_id)
     if current['status'] != 'unpaid':
         abort(409)
     if _version(data.get('version')) != current['version']:
@@ -488,11 +510,20 @@ def update_record(cur, actor, payroll_id, data):
                  values['notes'], actor, payroll_id))
     cur.execute('DELETE FROM payroll_items WHERE parent_id=%s', (payroll_id,))
     _insert_items(cur, payroll_id, values['items'])
-    return get_record(cur, payroll_id)
+    updated=get_record(cur,payroll_id)
+    before_fields,after_fields=audit_fields(before_record),audit_fields(updated)
+    if before_record['notes']!=updated['notes']:
+        after_fields['notes_changed']=True
+    audit.record(cur,actor,'payroll','updated','payroll',str(payroll_id),updated['number'],
+                 f"Updated payroll {updated['number']} · {audit_money(updated['payableCents'])}",
+                 f"修改工资记录 {updated['number']} · {audit_money(updated['payableCents'])}",
+                 before=before_fields,after=after_fields)
+    return updated
 
 
 def void_record(cur, actor, payroll_id, data):
     current = _lock_state(cur, payroll_id)
+    before_record=get_record(cur,payroll_id)
     if current['status'] != 'unpaid':
         abort(409)
     if _version(data.get('version')) != current['version']:
@@ -501,11 +532,16 @@ def void_record(cur, actor, payroll_id, data):
     cur.execute("""UPDATE payroll_records SET status='voided',voided_at=UTC_TIMESTAMP(),voided_by=%s,
         void_reason=%s,updated_by=%s,updated_at=UTC_TIMESTAMP(),version=version+1 WHERE id=%s""",
                 (actor, reason, actor, payroll_id))
-    return get_record(cur, payroll_id)
+    updated=get_record(cur,payroll_id)
+    audit.record(cur,actor,'payroll','voided','payroll',str(payroll_id),updated['number'],
+                 f"Voided payroll {updated['number']}",f"作废工资记录 {updated['number']}",
+                 before=audit_fields(before_record),after=audit_fields(updated),reason=reason)
+    return updated
 
 
 def pay_record(cur, actor, payroll_id, data, voucher):
     current = _lock_state(cur, payroll_id)
+    before_record=get_record(cur,payroll_id)
     if current['status'] != 'unpaid':
         abort(409)
     if _version(data.get('version')) != current['version']:
@@ -534,11 +570,17 @@ def pay_record(cur, actor, payroll_id, data, voucher):
         updated_by=%s,updated_at=UTC_TIMESTAMP(),version=version+1 WHERE id=%s""",
                 (actor, pay_date, method, reference, voucher_key, voucher_name, voucher_mime,
                  voucher_size, voucher_digest, actor, payroll_id))
-    return get_record(cur, payroll_id)
+    updated=get_record(cur,payroll_id)
+    audit.record(cur,actor,'payroll','paid','payroll',str(payroll_id),updated['number'],
+                 f"Paid payroll {updated['number']} to {updated['employeeName']} · {audit_money(updated['payableCents'])}",
+                 f"确认支付工资 {updated['number']}（{updated['employeeName']}）· {audit_money(updated['payableCents'])}",
+                 before=audit_fields(before_record),after=audit_fields(updated))
+    return updated
 
 
 def reverse_record(cur, actor, payroll_id, data):
     current = _lock_state(cur, payroll_id)
+    before_record=get_record(cur,payroll_id)
     if current['status'] != 'paid':
         abort(409)
     if _version(data.get('version')) != current['version']:
@@ -549,7 +591,14 @@ def reverse_record(cur, actor, payroll_id, data):
     cur.execute("""UPDATE payroll_records SET status='reversed',reversed_at=UTC_TIMESTAMP(),reversed_by=%s,
         reversed_reason=%s,updated_by=%s,updated_at=UTC_TIMESTAMP(),version=version+1 WHERE id=%s""",
                 (actor, reason, actor, payroll_id))
-    return get_record(cur, payroll_id)
+    updated=get_record(cur,payroll_id)
+    after_fields=audit_fields(updated)
+    after_fields['adjustment_amount_cents']=-before_record['payableCents']
+    audit.record(cur,actor,'payroll','reversed','payroll',str(payroll_id),updated['number'],
+                 f"Reversed payroll {updated['number']} · adjustment {audit_money(-before_record['payableCents'])}",
+                 f"冲销工资记录 {updated['number']} · 调整 {audit_money(-before_record['payableCents'])}",
+                 before=audit_fields(before_record),after=after_fields,reason=reason)
+    return updated
 
 
 def voucher(cur, payroll_id):

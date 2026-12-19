@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from flask import abort
 from billing import money, text
 import notifications
+import audit
 
 LOCAL = ZoneInfo("Australia/Adelaide")
 
@@ -86,12 +87,12 @@ def record(cur, actor, data):
     except ValueError:
         abort(400)
     fingerprint = hashlib.sha256(json.dumps([actor,data], sort_keys=True).encode()).digest()
-    cur.execute("""SELECT id,status,total_cents,paid_cents,issued_at FROM invoices
+    cur.execute("""SELECT id,status,total_cents,paid_cents,issued_at,service_id FROM invoices
                    WHERE number=%s FOR UPDATE""", (number,))
     invoice = cur.fetchone()
     if not invoice:
         abort(404)
-    uid, status, total, paid, issued = invoice
+    uid, status, total, paid, issued, service_id = invoice
     cur.execute("SELECT id,request_hash FROM payments WHERE invoice_id=%s AND request_key=%s",
                 (uid,key))
     prior = cur.fetchone()
@@ -136,4 +137,21 @@ def record(cur, actor, data):
          business_date,memo,request_key,request_hash)
         VALUES(%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP(),%s,%s,%s,%s,%s)""",
         (event_id,uid,kind,amount,method,reference,actor,occurred,memo,key,fingerprint))
+    if kind=='receipt':
+        after_status='paid' if settled else 'open'
+        audit.record(cur,actor,'invoices','payment_received','invoice',uid,number,
+                     f"Recorded receipt of ${amount/100:.2f} for invoice {number}",
+                     f"登记发票 {number} 收款 ${amount/100:.2f}",
+                     before={'status':status,'paid_cents':paid,'refunded_cents':refunded},
+                     after={'status':after_status,'paid_cents':paid+amount,'refunded_cents':refunded,
+                            'amount_cents':amount,'payment_method':method,'business_date':occurred.isoformat(),
+                            'service_id':service_id,'invoice_id':uid,'invoice_number':number},reason=memo or None)
+    else:
+        audit.record(cur,actor,'invoices','payment_refunded','invoice',uid,number,
+                     f"Recorded refund of ${amount/100:.2f} for invoice {number}",
+                     f"登记发票 {number} 退款 ${amount/100:.2f}",
+                     before={'status':status,'paid_cents':paid,'refunded_cents':refunded},
+                     after={'status':status,'paid_cents':paid,'refunded_cents':refunded+amount,
+                            'amount_cents':amount,'payment_method':method,'business_date':occurred.isoformat(),
+                            'service_id':service_id,'invoice_id':uid,'invoice_number':number},reason=memo or None)
     return dict(id=event_id), True

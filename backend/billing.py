@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from flask import abort, request
 import archive
 import notifications
+import audit
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -44,6 +45,16 @@ def locked(cur,uid):
     cur.execute(PRODUCTS+' WHERE id=%s FOR UPDATE',(uid,))
     return product(cur.fetchone())
 
+def audit_product(item):
+    return {'product_id':item['id'],'name':item['name'],'brand':item.get('brand') or '',
+            'notes_recorded':bool(item.get('notes')),'category':item['type'],'unit':item['unit'],
+            'sale_price_cents':int(item['price']),'unit_cost_cents':int(item['cost']),
+            'stock_value_cents':int(item['value']),'quantity':int(item['qty']),
+            'low_stock_threshold':item.get('lowStockThreshold'),'archived':bool(item['archived'])}
+
+def audit_money(cents):
+    return f"${cents/100:.2f}"
+
 def move(cur,x,actor,kind,delta,cost,bill=None,sale=None,net=None):
     balance=x['qty']+delta
     value=x['value']+(-cost if delta<0 else cost)
@@ -57,11 +68,41 @@ def move(cur,x,actor,kind,delta,cost,bill=None,sale=None,net=None):
     if bill:
         event.update(visitId=bill['id'],code=bill['code'],staff=bill['technician'],
                      invoice=bill['invoiceNo'],staffId=bill['staff'])
+    movement_id=uuid.uuid4().hex
     cur.execute("""INSERT INTO stock_movements(id,product_id,service_id,invoice_id,actor,kind,delta,
         balance,cost_cents,revenue_cents,snapshot) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-        (uuid.uuid4().hex,x['id'],event.get('visitId'),(bill or {}).get('invoiceId'),actor,kind,
+        (movement_id,x['id'],event.get('visitId'),(bill or {}).get('invoiceId'),actor,kind,
          delta,balance,cost,net,json.dumps(event)))
     notifications.sync_product(cur,x['id'])
+    action={'receive':'stock_received','issue':'stock_issued','reverse':'stock_returned',
+            'consumed':'stock_consumed','archive':'stock_written_off'}.get(kind,'stock_adjusted')
+    before={'product_id':x['id'],'quantity':x['qty'],'stock_value_cents':x['value'],
+            'unit_cost_cents':rounded(x['value'],x['qty']),'archived':bool(x['archived'])}
+    after={'product_id':x['id'],'quantity':balance,'stock_value_cents':value,
+           'unit_cost_cents':rounded(value,balance),'archived':kind=='archive' or (kind=='consumed' and x['archived']),
+           'movement_type':kind,'quantity_delta':delta,'cost_cents':cost,'stock_value_change_cents':value-x['value'],
+           'movement_id':movement_id,'unit_price_cents':x['price']}
+    if sale is not None:
+        after['sale_unit_cents']=sale
+    if net is not None:
+        after['revenue_cents']=net
+    if bill:
+        after.update(invoice_id=bill['invoiceId'],invoice_number=bill['invoiceNo'],
+                     service_id=bill['id'],service_code=bill['code'])
+    name=x['name']
+    if kind=='receive':
+        en=f"Stock received: {delta} × {name} at {audit_money(cost)}"; zh=f"库存入库：{name} {delta}，成本 {audit_money(cost)}"
+    elif kind=='issue':
+        en=f"Stock issued: {-delta} × {name} for invoice {bill['invoiceNo']}"; zh=f"库存出库：{name} {-delta}，对应发票 {bill['invoiceNo']}"
+    elif kind=='reverse':
+        en=f"Stock returned: {abs(delta)} × {name} for void invoice {bill['invoiceNo']}"; zh=f"退回库存：{name} {abs(delta)}，作废发票 {bill['invoiceNo']} 回补"
+    elif kind=='consumed':
+        en=f"Stock not returned for void invoice {bill['invoiceNo']}"; zh=f"作废发票 {bill['invoiceNo']} 未回补库存，记录为耗用"
+    elif kind=='archive':
+        en=f"Stock written off for deleted product {name}"; zh=f"删除商品 {name}，库存作废"
+    else:
+        en=f"Stock adjusted: {name} ({delta})"; zh=f"库存调整：{name}（{delta}）"
+    audit.record(cur,actor,'inventory',action,'product',x['id'],name,en,zh,before=before,after=after)
 
 def low_threshold(value):
     if value is None:return None
@@ -76,9 +117,13 @@ def change_product(cur,actor,d):
     # Serialize catalogue changes, including concurrent attempts to add the same product.
     cur.execute("INSERT INTO sequences VALUES('catalogue',1) ON DUPLICATE KEY UPDATE last_number=last_number+1")
     uid=uuid.uuid4().hex if op=='new' else text(d.get('id'),64)
+    before_product=None
+    before_notes=''
     if op!='new':
         x=locked(cur,uid)
         if x['archived'] or x['revision']!=d.get('revision'): abort(409)
+        before_product=audit_product(x)
+        before_notes=x.get('notes') or ''
     if op in ('new','edit'):
         fields=(text(d.get('name')),text(d.get('brand',''),160,True),text(d.get('notes',''),4000,True),money(d.get('price')))
         cur.execute('SELECT id FROM products WHERE name=%s AND brand=%s AND id<>%s AND archived=0',(*fields[:2],uid))
@@ -96,12 +141,28 @@ def change_product(cur,actor,d):
             cur.execute('UPDATE products SET name=%s,brand=%s,notes=%s,sale_price=%s,low_stock_threshold=%s WHERE id=%s',
                         (*fields,threshold,uid))
         x=locked(cur,uid)
+        if op=='new':
+            created=audit_product(x)
+            created.update(notes_recorded=bool(fields[2]))
+            audit.record(cur,actor,'inventory','created','product',uid,x['name'],
+                         f"Created product {x['name']}",f"创建商品 {x['name']}",after=created)
+        else:
+            after_product=audit_product(x)
+            # Raw notes are never copied; record that they changed only when their values differ.
+            if before_notes!=fields[2]:
+                after_product['notes_changed']=True
+            audit.record(cur,actor,'inventory','updated','product',uid,x['name'],
+                         f"Updated product {x['name']}",f"修改商品 {x['name']}",
+                         before=before_product,after=after_product)
     if op in ('new','receive'):
         qty=quantity(d.get('qty'),0 if op=='new' else 1)
         cost=money(d.get('cost'))
         if qty: move(cur,x,actor,'receive',qty,qty*cost)
     if op=='archive':
         move(cur,x,actor,'archive',-x['qty'],x['value'])
+        audit.record(cur,actor,'inventory','deleted','product',uid,x['name'],
+                     f"Deleted product {x['name']}",f"删除商品 {x['name']}",
+                     before=audit_product(x),after={'archived':True})
     notifications.sync_product(cur,uid)
     return dict(id=uid)
 
@@ -198,6 +259,23 @@ def issue(cur,b,actor,report,document,key,checksum):
     for x,item in lines:
         move(cur,x,actor,'issue',-item['qty'],rounded(x['value']*item['qty'],x['qty']),b,item['price'],item['net'])
     payment(cur,b,actor,b['paidCents'])
+    audit.record(cur,actor,'invoices','created','invoice',b['invoiceId'],b['invoiceNo'],
+                 f"Issued invoice {b['invoiceNo']} for {audit_money(b['cents'])}",
+                 f"开具发票 {b['invoiceNo']}，金额 {audit_money(b['cents'])}",
+                 after={'invoice_id':b['invoiceId'],'invoice_number':b['invoiceNo'],
+                        'service_id':b['id'],'service_code':b['code'],'customer_name':b.get('billTo',''),
+                        'issued_on':b['issuedOn'],'pay_by':b['payBy'],'status':b['paymentState'],
+                        'total_cents':b['cents'],'paid_cents':b['paidCents'],'refunded_cents':0,
+                        'discount_cents':money(b['discount']),'payment_method':b['invoicePayment'],
+                        'initial_paid':b['paidCents']>0},reason=b.get('reason') or None)
+    if b['paidCents']>0:
+        audit.record(cur,actor,'invoices','payment_received','invoice',b['invoiceId'],b['invoiceNo'],
+                     f"Received {audit_money(b['paidCents'])} at invoice issue for {b['invoiceNo']}",
+                     f"开票时收取 {b['invoiceNo']} 款项 {audit_money(b['paidCents'])}",
+                     before={'status':'open','paid_cents':0},
+                     after={'status':b['paymentState'],'paid_cents':b['paidCents'],
+                            'amount_cents':b['paidCents'],'payment_method':b['invoicePayment'],
+                            'invoice_id':b['invoiceId'],'invoice_number':b['invoiceNo'],'service_id':b['id']})
 
 def change_status(cur,actor,role,d):
     cur.execute("SELECT status,snapshot,paid_cents FROM invoices WHERE number=%s FOR UPDATE",(text(d.get('number'),64),))
@@ -214,6 +292,13 @@ def change_status(cur,actor,role,d):
         if b['invoicePayment'] not in ('cash','transfer'): abort(400)
         payment(cur,b,actor,b['cents']-paid)
         cur.execute("UPDATE invoices SET status='paid',paid_at=UTC_TIMESTAMP(),paid_cents=total_cents WHERE id=%s",(b['invoiceId'],))
+        audit.record(cur,actor,'invoices','payment_received','invoice',b['invoiceId'],b['invoiceNo'],
+                     f"Confirmed receipt of {audit_money(b['cents']-paid)} for invoice {b['invoiceNo']}",
+                     f"确认发票 {b['invoiceNo']} 收款 {audit_money(b['cents']-paid)}",
+                     before={'status':status,'paid_cents':paid,'refunded_cents':refunded},
+                     after={'status':'paid','paid_cents':b['cents'],'amount_cents':b['cents']-paid,
+                            'payment_method':b['invoicePayment'],'refunded_cents':refunded,
+                            'invoice_id':b['invoiceId'],'invoice_number':b['invoiceNo'],'service_id':b['id']})
     elif d.get('state')=='cancelled':
         if d.get('restock') not in ('yes','no'): abort(400)
         if paid!=refunded: abort(409)
@@ -226,5 +311,12 @@ def change_status(cur,actor,role,d):
                  -m['delta'] if restock else 0,m['amount'] if restock else 0,b,m['saleUnit'],-m['revenue'])
         cur.execute("UPDATE invoices SET status='cancelled',voided_at=UTC_TIMESTAMP() WHERE id=%s",(b['invoiceId'],))
         cur.execute("UPDATE documents SET status='cancelled' WHERE id=%s",(b['invoicePdf'].split('/')[-1],))
+        audit.record(cur,actor,'invoices','voided','invoice',b['invoiceId'],b['invoiceNo'],
+                     f"Voided invoice {b['invoiceNo']} · stock returned: {'yes' if restock else 'no'}",
+                     f"作废发票 {b['invoiceNo']} · 回补库存：{'是' if restock else '否'}",
+                     before={'status':status,'paid_cents':paid,'refunded_cents':refunded},
+                     after={'status':'cancelled','restocked':restock,'total_cents':b['cents'],
+                            'paid_cents':paid,'refunded_cents':refunded,'invoice_id':b['invoiceId'],
+                            'invoice_number':b['invoiceNo'],'service_id':b['id']})
     else: abort(400)
     notifications.resolve_subject(cur,'invoice.overdue',b['invoiceId'])

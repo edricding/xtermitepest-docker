@@ -1,5 +1,9 @@
 # HTTP API
 
+## 管理员操作日志（2026-12-19）
+
+`GET /api/audit-logs`、`GET /api/audit-logs/<int:id>` 只读且仅管理员；匿名 401，普通员工 403，响应 `Cache-Control: private, no-store`。没有 POST/PUT/PATCH/DELETE 写日志、清空或业务补偿接口。列表支持 `q`（≤160 字）、`actor`（账号 ID，或 `system`）、`modules=a,b`、`actions=x,y`、`from/to=YYYY-MM-DD`、`page`、`limit=20|50|100`；关键字/多选/日期全部服务端参数化过滤，固定 `occurred_at DESC,id DESC`，默认 20 条。`from/to` 按 Australia/Adelaide 自然日且含首尾，服务端转 UTC 半开边界（含夏令时）；不是浏览器时区或 UTC 日期。响应 `items/page/limit/pages/total/actors/modules/actions`；列表项只含表格元数据，眼睛点开详情才取 `beforeData/afterData/reason/correlationId`。非管理员直访路由和 API 均拒绝。详见[操作日志](audit-logs.md)。
+
 ## 客户重复建档（2026-12-19）
 
 管理员和员工均须登录。`POST /api/customers/duplicate-check` 接收 JSON 字符串 `phone`、`email`（选填）和编辑时的 `customerId`（选填 UUID）；按标准化电话或邮箱任一精确匹配，编辑排除自身。返回 `action`、`matches[]`（`id、name、phone、email、address、avatar、matched:["phone"|"email"]`）、`confirmationToken`、`expiresAt`；无匹配时后两项为空。响应 `private, no-store`；未登录 401，非法/不存在目标 400/404，超长标识 422。不得在 URL、日志或错误消息记录查询内容。详见[客户重复建档](customer-duplicates.md)。

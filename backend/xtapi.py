@@ -8,8 +8,10 @@ import payroll
 import finance
 import reports
 import customer_duplicates as customer_identity
+import audit
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=16384
+audit.init_app(app)
 class PasswordChangeRequired(Exception): pass
 @app.errorhandler(PasswordChangeRequired)
 def password_change_required(_):
@@ -38,6 +40,9 @@ def login():
   token=secrets.token_urlsafe(32)
   c.execute('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()')
   c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',(digest(token),user[0]))
+  who=audit.actor_snapshot(c,user[0])
+  audit.record(c,user[0],'accounts','logged_in','session',user[0],who['name'],
+               f"Signed in: {who['name']}",f"登录后台：{who['name']}")
   conn.commit()
  res=make_response('',204)
  res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=28800)
@@ -58,7 +63,15 @@ def auth():
 def logout():
  if not request.is_json:abort(400)
  with db() as conn,conn.cursor() as c:
+  conn.begin()
+  c.execute("""SELECT u.id,u.name FROM sessions s JOIN users u ON u.id=s.user_id
+               WHERE s.token_hash=%s FOR UPDATE""",(digest(request.cookies.get('__Host-xt','')),))
+  row=c.fetchone()
   c.execute('DELETE FROM sessions WHERE token_hash=%s',(digest(request.cookies.get('__Host-xt','')),))
+  if row:
+   audit.record(c,row[0],'accounts','logged_out','session',row[0],row[1],
+                f"Signed out: {row[1]}",f"退出后台：{row[1]}")
+  conn.commit()
  res=make_response('',204)
  res.delete_cookie('__Host-xt',secure=True)
  return res
@@ -133,6 +146,11 @@ def manage(action):
             cur.execute('UPDATE users SET password_hash=%s,must_change_password=0 WHERE id=%s',
                         (hash_password(password),uid))
             cur.execute('DELETE FROM sessions WHERE user_id=%s',(uid,))
+            audit.record(cur,uid,'accounts','password_changed','user',uid,
+                         audit.actor_snapshot(cur,uid)['name'],
+                         'Completed the required password change',
+                         '完成首次登录后的必需密码修改',
+                         after={'password_changed':True,'must_change_password':False,'sessions_revoked':True})
             conn.commit()
             return '',204
         if action != 'change' and role != 'admin':
@@ -140,11 +158,12 @@ def manage(action):
         target = uid if action=='change' else data.get('id','')
         target_name=target_email=None
         if action != 'create':
-            cur.execute('SELECT id,role,password_hash,name,email FROM users WHERE id=%s AND password_hash IS NOT NULL FOR UPDATE',(target,))
+            cur.execute('''SELECT id,role,password_hash,name,email,avatar,employee_no,active
+                           FROM users WHERE id=%s AND password_hash IS NOT NULL FOR UPDATE''',(target,))
             row = cur.fetchone()
             if not row:
                 abort(404)
-            target, target_role, old_hash, target_name, target_email = row
+            target, target_role, old_hash, target_name, target_email, target_avatar, target_employee_no, target_active = row
         revoke = False
         pending_email = None
         if action in ('change','reset'):
@@ -167,6 +186,17 @@ def manage(action):
                     pending_email=(target_name,target_email,temporary,True)
             cur.execute('UPDATE users SET password_hash=%s,must_change_password=%s WHERE id=%s',(hash_value,must_change,target))
             revoke = True
+            if action=='change':
+                audit.record(cur,uid,'accounts','password_changed','user',target,target_name,
+                             'Changed own password','修改本人密码',
+                             after={'password_changed':True,'must_change_password':False,'sessions_revoked':True})
+            else:
+                audit.record(cur,uid,'accounts','password_reset','user',target,target_name,
+                             f"Reset password for {target_name}",f"重置 {target_name} 的密码",
+                             after={'target_name':target_name,'target_role':target_role,
+                                    'target_employee_no':target_employee_no,'password_changed':True,
+                                    'must_change_password':bool(must_change),'sessions_revoked':True,
+                                    'password_email_sent':pending_email is not None})
         elif action=='delete':
             if target_role!='staff' or target==uid:
                 abort(403)
@@ -174,11 +204,22 @@ def manage(action):
             cur.execute("""UPDATE users SET active=0,password_hash=NULL,
                         email=CONCAT(UUID(),'@deleted.invalid'),must_change_password=0 WHERE id=%s""",(target,))
             revoke = True
+            audit.record(cur,uid,'accounts','deleted','user',target,target_name,
+                         f"Deleted account {target_name}",f"删除账号 {target_name}",
+                         before={'name':target_name,'email':target_email,'role':target_role,
+                                 'employee_no':target_employee_no,'active':bool(target_active),'avatar':target_avatar},
+                         after={'active':False,'deleted':True,'sessions_revoked':True})
         elif action=='status':
             if target_role!='staff' or data.get('active') not in ('yes','no'):
                 abort(403)
             revoke = data['active']=='no'
             cur.execute('UPDATE users SET active=%s WHERE id=%s',(not revoke,target))
+            enabled=not revoke
+            if bool(target_active)!=enabled:
+                audit.record(cur,uid,'accounts','enabled' if enabled else 'disabled','user',target,target_name,
+                             ('Enabled' if enabled else 'Disabled')+f" account {target_name}",
+                             ('启用' if enabled else '停用')+f"账号 {target_name}",
+                             before={'active':bool(target_active)},after={'active':enabled})
         elif action in ('create','edit'):
             name = data.get('name','').strip()
             email = data.get('email','').strip().lower()
@@ -208,13 +249,25 @@ def manage(action):
                                 FROM users ON DUPLICATE KEY UPDATE last_number=sequences.last_number+1""")
                     cur.execute("SELECT last_number FROM sequences WHERE name='employee'")
                     code = 'XT%03d' % cur.fetchone()[0]
+                    new_id = str(uuid.uuid4())
                     cur.execute("""INSERT INTO users(id,name,email,avatar,role,employee_no,password_hash,must_change_password)
                                 VALUES(%s,%s,%s,%s,'staff',%s,%s,%s)""",
-                                (str(uuid.uuid4()),name,email,avatar,code,hash_value,must_change))
+                                (new_id,name,email,avatar,code,hash_value,must_change))
                     if mode=='default':
                         pending_email=(name,email,temporary,False)
+                    audit.record(cur,uid,'accounts','created','user',new_id,name,
+                                 f"Created account {name} ({code})",f"创建账号 {name}（{code}）",
+                                 after={'name':name,'email':email,'role':'staff','employee_no':code,
+                                        'active':True,'avatar':avatar,
+                                        'password_mode':'temporary_email' if mode=='default' else 'custom',
+                                        'must_change_password':bool(must_change),
+                                        'password_email_sent':mode=='default'})
                 else:
                     cur.execute('UPDATE users SET name=%s,email=%s,avatar=%s WHERE id=%s',(name,email,avatar,target))
+                    audit.record(cur,uid,'accounts','updated','user',target,target_name,
+                                 f"Updated account {target_name}",f"修改账号 {target_name}",
+                                 before={'name':target_name,'email':target_email,'avatar':target_avatar},
+                                 after={'name':name,'email':email,'avatar':avatar})
             except pymysql.err.IntegrityError:
                 abort(409)
         else:
@@ -303,7 +356,7 @@ def save_customer(customer_id=None):
             if source:
                 if role!='admin': abort(403)
                 if customer_id: abort(400)
-                cur.execute('SELECT customer_id FROM enquiries WHERE id=%s FOR UPDATE',(source,))
+                cur.execute('SELECT customer_id,title FROM enquiries WHERE id=%s FOR UPDATE',(source,))
                 linked=cur.fetchone()
                 if not linked: abort(404)
                 if linked[0]:
@@ -330,6 +383,7 @@ def save_customer(customer_id=None):
                     abort(404)
                 if customer_record(row)['revision'] != data.get('revision'):
                     abort(409)
+                previous_customer = dict(zip(CUSTOMER_COLUMNS.split(','), row))
             phone_normalized = customer_identity.normalize_phone(values['phone'])
             email_normalized = customer_identity.normalize_email(values['email'])
             # Customer mutations are serialized by the named lock. Re-read the matches as
@@ -368,6 +422,31 @@ def save_customer(customer_id=None):
                 if cur.rowcount != 1:
                     conn.rollback()
                     return {'error':'enquiry_already_linked'},409,CUSTOMER_NO_STORE
+            after_fields={key:values[key] for key in ('name','phone','email','address','avatar')}
+            after_fields['notes_recorded']=bool(values['notes'])
+            if confirmed:
+                after_fields.update(duplicate_confirmed=True,matched_customer_ids=[m['id'] for m in matches])
+            if source:
+                after_fields['source_enquiry_id']=source
+            if customer_id:
+                before_fields={key:previous_customer[key] for key in ('name','phone','email','address','avatar')}
+                before_fields['notes_recorded']=bool(previous_customer['notes'])
+                if previous_customer['notes'] != values['notes']:
+                    after_fields['notes_changed']=True
+                if any(previous_customer[key]!=values[key] for key in ('name','phone','email','address','avatar','notes')):
+                    audit.record(cur,actor,'customers','updated','customer',uid,values['name'],
+                                 f"Updated customer {values['name']}"+(' after duplicate confirmation' if confirmed else ''),
+                                 f"修改客户 {values['name']}"+('（重复确认）' if confirmed else ''),
+                                 before=before_fields,after=after_fields,reason=reason if confirmed else None)
+            else:
+                audit.record(cur,actor,'customers','created','customer',uid,values['name'],
+                             f"Created customer {values['name']}"+(' after duplicate confirmation' if confirmed else ''),
+                             f"创建客户 {values['name']}"+('（重复确认）' if confirmed else ''),
+                             after=after_fields,reason=reason if confirmed else None)
+            if source:
+                audit.record(cur,actor,'enquiries','customer_created','enquiry',source,linked[1],
+                             f"Created customer {values['name']} from enquiry",f"从客户留言创建客户 {values['name']}",
+                             before={'customer_id':None},after={'customer_id':uid,'customer_name':values['name']})
             conn.commit()
             return customer_record((uid,*values.values())), 200 if customer_id else 201, CUSTOMER_NO_STORE
         except Exception:
@@ -403,6 +482,39 @@ def service_row(row):
                 issue=issue or '',stage=stage,result=result or '',plan=plan or '',
                 revision=hashlib.sha256(repr(row).encode()).hexdigest())
 
+def service_audit_fields(cur,service):
+    """Whitelisted service snapshot for audit; booking notes are represented by presence only."""
+    cur.execute('SELECT name FROM customers WHERE id=%s',(service['customer'],))
+    customer_row=cur.fetchone()
+    cur.execute('SELECT name,employee_no FROM users WHERE id=%s',(service['staff'],))
+    staff_row=cur.fetchone()
+    parent_code=None
+    if service.get('parentVisitId'):
+        cur.execute('SELECT code FROM services WHERE id=%s',(service['parentVisitId'],))
+        parent_row=cur.fetchone()
+        parent_code=parent_row[0] if parent_row else None
+    return {'code':service['code'],'customer_id':service['customer'],
+            'customer_name':customer_row[0] if customer_row else '',
+            'staff_id':service['staff'],'staff_name':staff_row[0] if staff_row else '',
+            'staff_employee_no':staff_row[1] if staff_row else None,
+            'day':service['day'],'time':service['time'],'place':service['place'],'pest':service['pest'],
+            'notes_recorded':bool(service.get('issue')),'stage':service['stage'],
+            'parent_id':service.get('parentVisitId') or None,'parent_code':parent_code}
+
+def inspection_audit_fields(report,stage,photo_count=0,photos_updated=False):
+    if not report:
+        return {'stage':stage,'before_photos':photo_count}
+    fields={'stage':stage,'diagnosis':report.get('diagnosis',''),'work':report.get('work',''),
+            'payment_method':report.get('payment',''),'quote_cents':billing.money(str(report.get('quote','0'))),
+            'items':[{'description':item.get('description',''),'qty':int(item.get('qty',0)),
+                      'unit_price_cents':billing.money(str(item.get('unit','0'))),
+                      'stock_id':item.get('stockId')}
+                     for item in report.get('items',[]) if isinstance(item,dict)],
+            'before_photos':photo_count}
+    if photos_updated:
+        fields['before_photos_updated']=True
+    return fields
+
 @app.get('/api/services')
 def services():
     with db() as conn, conn.cursor() as cur:
@@ -431,12 +543,14 @@ def save_service(service_id=None):
         actor,role = identity(cur)
         current = None
         child = None
+        previous_service = None
         if service_id:
             cur.execute(SERVICE_SELECT+' WHERE s.id=%s FOR UPDATE',(uid,))
             row = cur.fetchone()
             if not row: abort(404)
             if role!='admin' and row[3]!=actor: abort(403)
             current = with_media(cur,service_row(row))
+            previous_service = service_audit_fields(cur,current)
             if data.get('revision') != current['revision']: abort(409)
             cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
             child = cur.fetchone()
@@ -495,6 +609,37 @@ def save_service(service_id=None):
         else: abort(400)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
         saved = service_row(cur.fetchone())
+        new_service = service_audit_fields(cur,saved)
+        if not current:
+            action='follow_up_created' if saved['parentVisitId'] else 'created'
+            parent_text=(f" for {new_service['parent_code']}" if saved['parentVisitId'] else '')
+            parent_text_zh=(f"，关联前序订单 {new_service['parent_code']}" if saved['parentVisitId'] else '')
+            audit.record(cur,actor,'services',action,'service',uid,saved['code'],
+                         f"Created service {saved['code']}"+(' as follow-up'+parent_text if saved['parentVisitId'] else ''),
+                         f"创建服务订单 {saved['code']}"+('（后续订单'+parent_text_zh+'）' if saved['parentVisitId'] else ''),
+                         after=new_service)
+        else:
+            if previous_service['staff_id']!=new_service['staff_id']:
+                audit.record(cur,actor,'services','reassigned','service',uid,saved['code'],
+                             f"Reassigned service {saved['code']} from {previous_service['staff_name']} to {new_service['staff_name']}",
+                             f"改派服务订单 {saved['code']}：{previous_service['staff_name']} → {new_service['staff_name']}",
+                             before={k:previous_service[k] for k in ('staff_id','staff_name','staff_employee_no')},
+                             after={k:new_service[k] for k in ('staff_id','staff_name','staff_employee_no')})
+            if previous_service['day']!=new_service['day'] or previous_service['time']!=new_service['time']:
+                audit.record(cur,actor,'services','rescheduled','service',uid,saved['code'],
+                             f"Rescheduled service {saved['code']} from {previous_service['day']} {previous_service['time']} to {new_service['day']} {new_service['time']}",
+                             f"修改服务订单 {saved['code']} 的预约时间：{previous_service['day']} {previous_service['time']} → {new_service['day']} {new_service['time']}",
+                             before={'day':previous_service['day'],'time':previous_service['time']},
+                             after={'day':new_service['day'],'time':new_service['time']})
+            excluded={'staff_id','staff_name','staff_employee_no','day','time'}
+            before_other={k:v for k,v in previous_service.items() if k not in excluded and new_service.get(k)!=v}
+            after_other={k:new_service[k] for k in new_service if k not in excluded and previous_service.get(k)!=new_service[k]}
+            if current['issue']!=saved['issue']:
+                after_other['notes_changed']=True
+            if before_other or after_other:
+                audit.record(cur,actor,'services','updated','service',uid,saved['code'],
+                             f"Updated service {saved['code']}",f"修改服务订单 {saved['code']}",
+                             before=before_other,after=after_other)
         conn.commit()
         return saved,200 if current else 201
 
@@ -628,7 +773,11 @@ def save_archive(service_id,action):
         photos=archive.photos(service,phase,request.files.getlist('photos'))
     with db() as conn,conn.cursor() as cur:
         conn.begin()
-        check_write(cur,uid,data)
+        actor,role=identity(cur)
+        service=check_write(cur,uid,data)
+        before_inspection=(inspection_audit_fields(service.get('inspectionReport'),service['stage'],
+                             len(service.get('photoUrls',{}).get('before',[]))) if action=='inspection' else None)
+        before_after_count=len(service.get('photoUrls',{}).get('after',[]))
         version=uuid.uuid4().hex
         if action=='inspection':
             cur.execute('SELECT COALESCE(MAX(revision),0)+1 FROM inspections WHERE service_id=%s',(uid,))
@@ -657,6 +806,32 @@ def save_archive(service_id,action):
             cur.execute("UPDATE photos SET phase=CONCAT('old-',phase) WHERE service_id=%s AND phase=%s",(uid,phase))
             cur.executemany('INSERT INTO photos(id,service_id,phase,object_key) VALUES(%s,%s,%s,%s)',photos)
         cur.execute('UPDATE services SET stage=%s WHERE id=%s',(stage,uid))
+        if action=='inspection':
+            previous_photos=len(service.get('photoUrls',{}).get('before',[]))
+            audit.record(cur,actor,'services','inspection_saved','service',uid,service['code'],
+                         f"Saved initial inspection report for {service['code']}",
+                         f"保存初检报告 {service['code']}",
+                         before=before_inspection,
+                         after=inspection_audit_fields(report,stage,len(photos),previous_photos>0))
+        elif action=='approve':
+            cur.execute('SELECT signed_at FROM approvals WHERE inspection_id=%s',
+                        (service['inspectionReport']['revision'],))
+            signed_at=cur.fetchone()[0]
+            audit.record(cur,actor,'services','inspection_signed','service',uid,service['code'],
+                         f"Recorded customer signature on initial inspection {service['code']} (signer: {name})",
+                         f"客户电子签署初检报告 {service['code']}（签署人：{name}）",
+                         before={'stage':'unsigned'},
+                         after={'stage':'inspected','signer_name':name,'signer_role':'customer','signed_at':signed_at})
+        else:
+            after_review={'stage':stage,'result':data['result'],'next_steps':data.get('plan',''),
+                          'after_photos':len(photos)}
+            if before_after_count>0:
+                after_review['after_photos_updated']=True
+            audit.record(cur,actor,'services','review_saved','service',uid,service['code'],
+                         f"Saved final review for {service['code']}",f"保存最终验收 {service['code']}",
+                         before={'stage':service['stage'],'result':service.get('result',''),
+                                 'next_steps':service.get('plan',''),'after_photos':before_after_count},
+                         after=after_review)
         if action=='approve':
             notifications.inspection_signed(cur,uid,service['inspectionReport']['revision'])
         elif action=='summary':
@@ -867,6 +1042,11 @@ def contact_send():
                     (eid, data['title'], phone, data.get('email',''), data.get('address',''), data.get('message','')))
         for admin in notifications._active_admins(cur):
             notifications._insert(cur,admin,'contact.new','contact.new:'+eid,eid,json.dumps({'enquiryId':eid}))
+        audit.record(cur,None,'enquiries','received','enquiry',eid,data['title'],
+                     'New website enquiry received','收到新的官网客户留言',
+                     after={'title':data['title'],'phone_provided':bool(phone),
+                            'email_provided':bool(data.get('email')),'address_provided':bool(data.get('address')),
+                            'message_length':len(data.get('message','')),'delivery':'pending','source':'website'})
         conn.commit()
     try:
         mailer.contact_message(site,data)
@@ -897,7 +1077,7 @@ def handle_enquiry(eid):
         if role!='admin': abort(403)
         state=payload().get('handled')
         if state not in ('yes','no'): abort(400)
-        cur.execute('SELECT handled_at FROM enquiries WHERE id=%s FOR UPDATE',(str(eid),))
+        cur.execute('SELECT handled_at,title FROM enquiries WHERE id=%s FOR UPDATE',(str(eid),))
         row=cur.fetchone()
         if not row: abort(404)
         if bool(row[0])!=(state=='yes'):
@@ -907,6 +1087,14 @@ def handle_enquiry(eid):
             else:
                 cur.execute('UPDATE enquiries SET handled_at=NULL,handled_by=NULL WHERE id=%s',(str(eid),))
                 cur.execute("UPDATE notifications SET resolved_at=NULL WHERE kind='contact.new' AND subject_id=%s",(str(eid),))
+            if state=='yes':
+                audit.record(cur,actor,'enquiries','handled','enquiry',str(eid),row[1],
+                             'Marked enquiry as handled','将客户留言标记为已处理',
+                             before={'handled':False},after={'handled':True})
+            else:
+                audit.record(cur,actor,'enquiries','reopened','enquiry',str(eid),row[1],
+                             'Reopened enquiry','将客户留言重新打开',
+                             before={'handled':True},after={'handled':False})
         conn.commit()
     return {'ok':True}
 
@@ -925,7 +1113,7 @@ def link_enquiry(eid):
                 customer_id=str(uuid.UUID(data.get('customerId','')))
             except (ValueError,AttributeError):
                 abort(400)
-            cur.execute('SELECT customer_id,phone,email FROM enquiries WHERE id=%s FOR UPDATE',(str(eid),))
+            cur.execute('SELECT customer_id,phone,email,title FROM enquiries WHERE id=%s FOR UPDATE',(str(eid),))
             row=cur.fetchone()
             if not row: abort(404)
             if row[0]:
@@ -933,7 +1121,8 @@ def link_enquiry(eid):
                 return {'error':'enquiry_already_linked','customerId':row[0]},409,CUSTOMER_NO_STORE
             matches=customer_identity.find_matches(
                 cur,customer_identity.normalize_phone(row[1]),customer_identity.normalize_email(row[2]),lock=True)
-            if not any(match['id']==customer_id for match in matches):
+            target_match=next((match for match in matches if match['id']==customer_id),None)
+            if not target_match:
                 conn.rollback()
                 return {'error':'enquiry_match_changed','matches':matches},409,CUSTOMER_NO_STORE
             cur.execute('UPDATE enquiries SET customer_id=%s WHERE id=%s AND customer_id IS NULL',
@@ -942,6 +1131,11 @@ def link_enquiry(eid):
                 conn.rollback()
                 return {'error':'enquiry_already_linked'},409,CUSTOMER_NO_STORE
             # Only the enquiry link changes. Customer fields and handled_at/handled_by stay untouched.
+            audit.record(cur,actor,'enquiries','customer_linked','enquiry',str(eid),row[3],
+                         f"Linked enquiry to existing customer {target_match['name']}",
+                         f"将客户留言关联至已有客户 {target_match['name']}",
+                         before={'customer_id':None},
+                         after={'customer_id':customer_id,'customer_name':target_match['name']})
             conn.commit()
             return {'ok':True,'customerId':customer_id},200,CUSTOMER_NO_STORE
         except Exception:
@@ -977,10 +1171,55 @@ def get_settings():
 def update_settings(section):
     with db() as conn,conn.cursor() as cur:
         conn.begin()
-        _,role=identity(cur)
+        actor,role=identity(cur)
         if role!='admin': abort(403)
-        cfg=site_config.write(cur,section,payload())
-        cfg['emailSettings']=mailer.preferences(cfg)
+        data=payload()
+        before=site_config.read(cur)
+        before_prefs=mailer.preferences(before) if section=='email' else None
+        cfg=site_config.write(cur,section,data)
+        after_prefs=mailer.preferences(cfg) if section=='email' else None
+        if section=='home':
+            key=data.get('module'); old=bool(before.get('modules',{}).get(key)); new=cfg['modules'].get(key)
+            if old!=new:
+                audit.record(cur,actor,'settings','homepage_updated','settings','home','home',
+                             f"Homepage module {key}: {'shown' if new else 'hidden'}",
+                             f"官网模块 {key}：{'显示' if new else '隐藏'}",
+                             before={'module':key,'enabled':old},after={'module':key,'enabled':new})
+        elif section=='company':
+            old={'name':before.get('company',{}).get('name'),'abn':before.get('company',{}).get('abn'),
+                 'phone':before.get('company',{}).get('phone'),'email':before.get('company',{}).get('email'),
+                 'invoice_terms':before.get('invoiceTerms')}
+            new={'name':cfg.get('company',{}).get('name'),'abn':cfg.get('company',{}).get('abn'),
+                 'phone':cfg.get('company',{}).get('phone'),'email':cfg.get('company',{}).get('email'),
+                 'invoice_terms':cfg.get('invoiceTerms')}
+            audit.record(cur,actor,'settings','company_updated','settings','company','company',
+                         'Updated company and invoicing settings','修改公司与开票设置',before=old,after=new)
+        elif section=='bank':
+            old_bank=before.get('bank') or {}; new_bank=cfg.get('bank') or {}
+            old_number=str(old_bank.get('bankNumber') or ''); new_number=str(new_bank.get('bankNumber') or '')
+            old={'bank_name':old_bank.get('bankName') or '','bsb':old_bank.get('bsb') or '',
+                 'bank_number_last4':old_number[-4:] if old_number else None}
+            new={'bank_name':new_bank.get('bankName') or '','bsb':new_bank.get('bsb') or '',
+                 'bank_number_last4':new_number[-4:] if new_number else None}
+            if old_number!=new_number:
+                new['bank_account_changed']=True
+            audit.record(cur,actor,'settings','bank_updated','settings','bank','bank',
+                         'Updated bank payment settings','修改银行收款设置',before=old,after=new)
+        elif section=='email':
+            def safe_transport(prefs):
+                return {'smtp_name':prefs.get('name') or '','smtp_reply':prefs.get('reply') or '',
+                        'smtp_recipient':prefs.get('recipient') or '','smtp_host':prefs.get('host') or '',
+                        'smtp_port':str(prefs.get('port') or ''),'smtp_username':prefs.get('username') or '',
+                        'smtp_sender':prefs.get('sender') or ''}
+            old=safe_transport(before_prefs); new=safe_transport(after_prefs)
+            credentials_updated=bool(data.get('password')) or bool(before_prefs.get('hasPassword'))!=bool(after_prefs.get('hasPassword'))
+            if credentials_updated:
+                new['smtp_credentials_updated']=True
+            audit.record(cur,actor,'settings','email_updated','settings','email','email',
+                         'Updated email and SMTP settings'+(' · SMTP credentials updated' if credentials_updated else ''),
+                         '修改邮箱与 SMTP 设置'+(' · SMTP 凭据已更新' if credentials_updated else ''),
+                         before=old,after=new)
+        cfg['emailSettings']=after_prefs if section=='email' else mailer.preferences(cfg)
         conn.commit()
         return cfg,{'Cache-Control':'private, no-store'}
 
@@ -1239,3 +1478,19 @@ def financial_report(details):
         result=reports.report(conn,request.args,details)
         conn.commit()
         return result,200,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/audit-logs')
+def audit_logs():
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        result=audit.list_logs(cur,request.args)
+    return result,200,{'Cache-Control':'private, no-store'}
+
+@app.get('/api/audit-logs/<int:audit_id>')
+def audit_log_detail(audit_id):
+    with db() as conn,conn.cursor() as cur:
+        _,role=identity(cur)
+        if role!='admin': abort(403)
+        result=audit.get_log(cur,audit_id)
+    return result,200,{'Cache-Control':'private, no-store'}

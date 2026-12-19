@@ -1,5 +1,11 @@
 # 后台数据字典与迁移清单
 
+## 管理员操作日志（2026-12-19）
+
+`0025_audit_logs.sql` 新建只追加 `audit_logs`：自增 `id`、UTC `occurred_at`、操作者快照（`actor_id` 可空、姓名、员工编号、角色及额外头像 `actor_avatar`）、`module/action`、`entity_type/entity_id/entity_label`、英文 `summary` 与额外中文 `summary_zh`、可空 JSON `before_data/after_data`、可空 `reason`、请求 `correlation_id`。操作者/业务对象均不设外键，账号删除、商品归档或以后删业务对象不会级联丢历史。JSON 只存白名单安全字段（金额整数澳分、备注仅存在/变更布尔、银行仅末 4 位、SMTP 凭据仅更新标记），不存凭据、令牌、文件、签名、完整银行账号或请求原文。
+
+索引：`(occurred_at,id)`、`(actor_id,occurred_at)`、`(module,action,occurred_at)`、`(entity_type,entity_id,occurred_at)` 及 `correlation_id`。`occurred_at` 由数据库 `UTC_TIMESTAMP()` 生成，显示/日期筛选按 Adelaide 本地时区处理。记录使用业务同一连接与事务，失败随业务回滚；日志表不使用级联或触发器，不改既有业务表、金额、库存、归档或历史迁移。旧库应用 `0025` 仅增加空表；删除该迁移记录重跑只执行这一条 `CREATE TABLE`，应用回滚可保留日志表。结构以 `backend/migrations/0025_audit_logs.sql` 为准，事件与 API 见[操作日志](audit-logs.md)。
+
 ## 客户重复建档（2026-12-19）
 
 `0020_customer_duplicate_columns.sql` 给 `customers` 增加可空 `phone_normalized VARCHAR(32)`、`email_normalized VARCHAR(254)`；原始 `phone/email` 仍是展示值，不覆盖。`0021_customer_duplicate_backfill.sql` 单条 CTE `UPDATE` 回填旧行：邮箱 `NULLIF(LOWER(TRIM(email)),'')`，电话 Python/SQL 同规则的澳大利亚 E.164 等价值（国家码 `+61/0061`、本地手机/固定电话及 `+61 (0)`，13/1300/1800），其他 `+` 国际号或 8–15 位纯数字保守保留，无效/过短为 NULL。`0022_customer_duplicate_indexes.sql` 只加普通索引 `ix_customers_phone_normalized(phone_normalized)`、`ix_customers_email_normalized(email_normalized)`，明确不唯一，允许确认后的共用标识。

@@ -13,6 +13,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 import pymysql
+import audit
 from flask import abort
 from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
@@ -315,6 +316,16 @@ def record(row):
         'version': int(data['version'] or 0)
     }, data
 
+def audit_fields(item):
+    return {'expense_id':item['id'],'category':item['category'],'amount_cents':item['amountCents'],
+            'incurred':item['incurred'],'paid':item['paid'],'status':item['status'],
+            'employee_id':item['employeeId'],'employee_name':item['employeeName'],
+            'service_id':item['serviceId'],'service_code':item['serviceCode'],
+            'notes_recorded':bool(item['notes']),'attachment_present':item['attachment'] is not None}
+
+def audit_money(cents):
+    return f"${cents/100:.2f}"
+
 
 def _row(cur, expense_id, lock=False):
     cur.execute(EXPENSE_SELECT + ' WHERE e.id=%s' + (' FOR UPDATE' if lock else ''), (expense_id,))
@@ -445,7 +456,12 @@ def create_expense(cur, conn, actor, data, receipt):
     expense_id = cur.lastrowid
     if receipt:
         _insert_attachment(cur, expense_id, values['incurred'], receipt)
-    return get_expense(cur, expense_id), True
+    result=get_expense(cur,expense_id)
+    audit.record(cur,actor,'expenses','created','expense',str(expense_id),result['category'],
+                 f"Created {result['category']} expense for {audit_money(result['amountCents'])}",
+                 f"新增{result['category']}支出 {audit_money(result['amountCents'])}",
+                 after=audit_fields(result))
+    return result, True
 
 
 def update_expense(cur, actor, expense_id, data, receipt):
@@ -470,7 +486,16 @@ def update_expense(cur, actor, expense_id, data, receipt):
         incurred=%s,paid=%s,notes=%s,updated_by=%s,updated_at=UTC_TIMESTAMP(),version=version+1 WHERE id=%s""",
                 (values['category'], values['employee_id'], values['service_id'], values['amount_cents'],
                  values['incurred'], values['paid'], values['notes'], actor, expense_id))
-    return get_expense(cur, expense_id)
+    updated=get_expense(cur,expense_id)
+    before_fields,after_fields=audit_fields(current),audit_fields(updated)
+    if raw['notes']!=updated['notes']:
+        after_fields['notes_changed']=True
+    if receipt or remove:
+        after_fields['attachment_changed']=True
+    audit.record(cur,actor,'expenses','updated','expense',str(expense_id),updated['category'],
+                 f"Updated expense {audit_money(updated['amountCents'])}",f"修改支出 {audit_money(updated['amountCents'])}",
+                 before=before_fields,after=after_fields)
+    return updated
 
 
 def void_expense(cur, actor, expense_id, data):
@@ -483,7 +508,11 @@ def void_expense(cur, actor, expense_id, data):
     cur.execute("""UPDATE expenses SET voided_at=UTC_TIMESTAMP(),voided_by=%s,void_reason=%s,
         updated_by=%s,updated_at=UTC_TIMESTAMP(),version=version+1 WHERE id=%s""",
                 (actor, reason, actor, expense_id))
-    return get_expense(cur, expense_id)
+    updated=get_expense(cur,expense_id)
+    audit.record(cur,actor,'expenses','voided','expense',str(expense_id),updated['category'],
+                 f"Voided expense {audit_money(updated['amountCents'])}",f"作废支出 {audit_money(updated['amountCents'])}",
+                 before=audit_fields(current),after=audit_fields(updated),reason=reason)
+    return updated
 
 
 def attachment(cur, expense_id):

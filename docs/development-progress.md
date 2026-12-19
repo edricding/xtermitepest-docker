@@ -1,5 +1,17 @@
 # 当前进度
 
+## 管理员操作日志 Audit logs（2026-12-19）
+
+起点 `7a3254d840850be674d6198ec5f77a76521451eb`，分支 `feature/customers`，开工干净并与远端一致。按本次用户要求不改根目录 `RELEASE_TITLE`（仍为 `v1.4.0 · 客户重复建档检测与留言关联`），未合并 main、未部署、未推送发布标签或创建 Release。新增迁移 `0025_audit_logs.sql`、公共 `backend/audit.py`、`backend/audit_test.py`、独立只读页面 `frontend/public/dashboard/js/audit-logs.js`，并把记录接入账号、客户（含重复确认）、留言、服务/初检/签署/验收、发票/收退款/作废、库存/自动出库回补、支出、工资、全部设置实际写入口。AGENTS 已要求以后每条重要业务写入先评估并接入审计；表、字段白名单、事件、未覆盖原因、接入步骤及外部副作用边界见[操作日志](audit-logs.md)。
+
+`audit_logs` 不设业务/账号外键，保存 UTC 时间、操作者姓名/员工编号/角色/头像快照、模块/动作、对象类型/编号/标签、英中摘要、白名单 JSON before/after、可选原因和请求 correlation；普通索引覆盖时间倒序、员工、模块/动作、对象及关联 ID。`audit.record` 用真实登录 `actor` ID 回查账号快照，只有明确自动事件用 System；客户签署操作者仍是触发员工，after 另记实际签署人和 `customer` 身份。字段采用正向白名单递归投影，未知键直接丢弃，不是先写整个对象再删除敏感键；备注只记存在/变化布尔，密码事件只记布尔/目标元数据，银行只记末 4 位，SMTP 凭据只记“更新”，敏感嵌套、图片/PDF/URL/令牌/哈希/请求原文被排除。更新同时提供两侧时只保存实际变化；幂等重放和无变化更新不追加。所有事件与原业务同连接同事务，审计插入失败连同业务回滚；外部 SMTP/归档已产生且不可回滚时明确记录边界，不重发或假装成功。同请求事件共享服务端 correlation，测试验证发票 `created` 与自动 `stock_issued` 的操作者、关联 ID 和发票 ID 对应。
+
+API `GET /api/audit-logs`、`GET /api/audit-logs/<id>` 只读且仅管理员，匿名 401、普通员工 403，响应 private/no-store，无修改/删除/清空或业务写接口。服务端参数化关键字、员工快照 ID、模块多选、动作多选、日期范围和默认 `occurred_at DESC,id DESC`；`limit` 仅 20/50/100，默认 20，真实 `COUNT + LIMIT/OFFSET`，不加载全量到浏览器。`from/to` 将 Adelaide 当地自然日转换 UTC 半开区间，`zoneinfo` 正确处理夏令时。前端为管理员专属侧栏 **Audit logs / 操作日志**、Boron/Select2 多选/Flatpickr/原有表格分页与 `editor` 弹窗；眼睛才取详情并显示操作时间、真实操作人、模块/动作、对象、原因、关联号和 `Field | Before | After` 表，金额为 AUD，备注/银行卡脱敏。筛选同步 URL、序号+AbortController 防迟到覆盖，离页销毁控件与请求；桌面固定列宽，窄容器表格内部滚动，手机卡片和单列筛选。
+
+最终验证：在全新一次性 Docker MySQL 8.4、临时归档目录重建 API/web，`migrate.py` 连续两次成功，第二轮无新迁移；按 release.yml 顺序 `dev.py`、`accounts_test.py`、`customer_duplicates_test.py`、`expenses_test.py`、`payroll_test.py`、`notifications_test.py`、`reports_test.py`、`audit_test.py` 全部退出 0。最终 329 条隔离日志覆盖九模块：accounts 74、customers 23、enquiries 9、services 58、invoices 32、inventory 24、expenses 43、payroll 60、settings 6；已产生所有实际动作（商品通用 `stock_adjusted` 仅保留回退，当前无手工调整接口）。新审计测试验证权限、白名单/嵌套脱敏、审计插入失败业务回滚、SMTP 失败账号与草稿日志共同回滚、无变化/重放抑制、删除员工后旧快照/筛选、多模块/动作、20/50/100 分页与倒序、Adelaide DST 日界、发票/库存关联，并扫描所有已保存 before/after 无黑名单键或本轮测试密码、客户备注、完整银行号。
+
+另在带数据的临时库移除 0025 记录并删审计表后重跑迁移，只应用 `0025`，既有 8 个账号、4 个客户计数未变、审计表为空且 `actor_avatar` 列存在；再次迁移无操作，旧库升级路径通过。Edge（playwright-core 1.55）真实登录+隔离 API：英文/中文 1440 桌面和 390px 手机通过管理员侧栏/路由、关键词/员工/模块/动作多选/日期/清空、翻页与 20/50/100、眼睛详情字段与脱敏、中英字段摘要、无横向溢出；详情“打开对象”实测从客户更新日志进入客户档案、从发票收款日志进入发票详情。临时创建的真实 Staff 账号没有 Audit logs 导航，直访 `#audit-logs` 无权，列表/详情 API 均 403，匿名 API 401；验证后删除临时账号。未调用生产、真实客户、真实 SMTP/GCS，未验证其他浏览器/真机或生产旧库；本次为开发分支提交，不等同上线。
+
 ## 客户重复建档检测与留言关联（2026-12-19）
 
 起点 `733483a6ba0c36f0174f3c97bd7ff0c16e719a7b`（`Keep enquiry textareas full width with a three-line minimum`），开工工作区干净并与远端一致。`RELEASE_TITLE` 按新增功能升至 `v1.4.0 · 客户重复建档检测与留言关联`，未发布。新增 `customer_duplicates.py`、五个加法迁移 `0020` 至 `0024`、`customer_duplicates_test.py`、前端 `customer-duplicates.js` 及客户 Modal 接线；未改生产、权限原则、既有客户/订单/发票/报告关联或历史迁移，未合并 main。完整设计与接口见[客户重复建档](customer-duplicates.md)，上线步骤见[运维](operations.md)。

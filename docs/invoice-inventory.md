@@ -27,3 +27,7 @@ services/2026/12/17/XT00120261217001/invoices/INV-20261217-0001/<文档ID>.pdf
 invoices.snapshot.invoicePdf 指向 /api/services/{uuid}/files/{文档ID}，documents.kind 为 invoice。查看文档与打印读取开具时的原件，后续付款、作废不重写文件。状态请以后台为准。文件上传失败不会扣库存。上传后数据库冲突可能遗留无引用对象，须核对 documents.object_key 后人工处理。
 
 本机使用临时 MySQL 表和临时文件测试，Edge 使用模拟接口验证长发票画面及作废选择。上线前核对 VM 容器配置、私有桶写入和读取、跨设备状态、签名与原件。服务器按[设置](settings.md)核对开票资料，PDF 画面仍由客户端生成，后续需增加服务端渲染。
+
+## 操作日志
+
+商品新建/编辑/删除、每次真实入库/出库/退回/耗用/删除核销，以及发票开具、收款、退款、作废接入[管理员操作日志](audit-logs.md)。库存日志由原 `billing.move` 同事务追加，不改扣料/加权成本/编号规则；after 记安全金额分、数量、余额、成本/价值变化、销售价/收入和相关发票/订单编号。一次开票的 `invoices.created` 与自动 `inventory.stock_issued`（可能多条）共享服务端 correlation 和真实操作者，可按关联号追到订单、发票；作废 `invoices.voided` 与 `stock_returned` 或 `stock_consumed` 同理。日志不复制发票完整快照、银行、对象键、PDF/二维码或签名 URL；审计失败回滚数据库，已上传外部归档的孤立对象仍由原人工核对流程处理，不重复上传。
