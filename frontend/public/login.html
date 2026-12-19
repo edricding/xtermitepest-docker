@@ -8,8 +8,8 @@
 <title>Log in | X Termite &amp; Pest Control</title>
 <link rel="icon" href="assets/images/icons/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
-<link rel="stylesheet" href="assets/css/login.css?v=accounts-1">
-<script defer src="assets/js/login.js?v=accounts-1"></script>
+<link rel="stylesheet" href="assets/css/login.css?v=login-2">
+<script defer src="assets/js/login.js?v=login-2"></script>
 <script defer src="assets/js/login-scenes.js"></script>
 <link rel="stylesheet" href="/assets/css/scrollbar.css">
 <script defer src="/assets/js/scrollbar.js"></script>
@@ -42,6 +42,7 @@
        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
       </button>
     </div>
+    <label class="remember-account"><input type="checkbox" id="remember-email">Remember me</label>
     <div class="login-error-slot">
       <div class="login-error" id="login-error" role="alert" aria-live="assertive" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
@@ -55,10 +56,11 @@
 </main>
 <dialog id="password-dialog" class="password-dialog" aria-labelledby="password-dialog-title">
 <form id="password-dialog-form" class="password-dialog-card" method="dialog" novalidate>
-  <div class="dialog-brand"><img src="assets/images/brand/logo-light.svg" width="34" height="34" alt=""><span>TERMITE<small>&amp; PEST CONTROL</small></span></div>
+  <header class="reset-heading">
   <span class="section-label">Account security</span>
   <h2 id="password-dialog-title">Set a new password</h2>
-  <p class="dialog-lead">Your temporary password has been accepted. Choose a new password before continuing to the dashboard.</p>
+  <p class="dialog-lead">Use 12–128 characters. Choose a password different from your temporary one.</p>
+  </header>
   <label for="new-password">New password</label>
   <div class="password">
     <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="At least 12 characters">
@@ -82,6 +84,11 @@
   <button type="submit" id="password-dialog-submit">Save new password <span>→</span></button>
   <button type="button" class="dialog-signout" id="dialog-signout">Sign out</button>
 </form>
+<div id="reset-success" tabindex="-1" role="status" hidden>
+  <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="29" fill="#f0a23c"/><path d="m17 29 8 8 16-17" fill="none" stroke="#141d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2 id="reset-success-title">Password updated</h2>
+  <p>Opening your dashboard in <strong>3</strong> seconds.</p>
+</div>
 </dialog>
 <script defer src="assets/js/site.js"></script>
 </body></html>

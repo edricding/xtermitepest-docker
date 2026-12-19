@@ -103,42 +103,29 @@ def _message(to_name, to_email, temporary, reset, config, site):
     company = site['company']
     login_url = config['origin'] + '/login.html'
     action_en = 'Your password was reset.' if reset else 'Your X Termite dashboard account is ready.'
-    action_zh = '您的密码已重置。' if reset else '您的 X Termite 后台账号已创建。'
-    intro_en = ('An administrator reset the password for your account. Use this temporary password to sign in.'
-                if reset else 'An administrator created a dashboard account for you.')
-    intro_zh = ('管理员已重置您账号的密码。请使用下面的临时密码登录。'
-                if reset else '管理员已为您创建后台账号。')
-    subject = ('X Termite | Your password was reset / 密码已重置' if reset
-               else 'X Termite | Your temporary password / 临时密码')
-    plain = '\n'.join([
-        'X Termite & Pest Control', '',
-        f'Hi {to_name},', action_en, intro_en, '',
-        f'Email: {to_email}', f'Temporary password: {temporary}', '',
-        f'Sign in: {login_url}',
-        'For your security, you must set a new password before using the dashboard.', '',
-        '----------------------------------------', '',
-        f'您好，{to_name}：', action_zh, intro_zh, '',
-        f'邮箱：{to_email}', f'临时密码：{temporary}', '',
-        f'登录地址：{login_url}',
-        '为保障账号安全，登录后必须先设置新密码，才能使用后台。', '',
-        'X Termite & Pest Control · Adelaide, South Australia'
-    ])
+    intro_en = ('An administrator reset your password.' if reset
+                else 'An administrator created a dashboard account for you.')
+    subject = 'X Termite | ' + ('Your password was reset' if reset else 'Your dashboard account')
+    instructions = 'Sign in with these details, then choose a new password. Keep your temporary password private.'
+    plain = '\n'.join([action_en, '', f'Hi {to_name},', intro_en, '',
+                       f'Account email: {to_email}', f'Temporary password: {temporary}', '',
+                       instructions, f'Sign in: {login_url}'])
     fields = dict(title=action_en, category='DASHBOARD', greeting=f'Hi {to_name},',
-                  preheader=intro_en, message=intro_en+' '+action_zh+intro_zh,
-                  detail_title='Temporary password / 临时密码', detail_text=temporary,
-                  detail_note='', detail_footer=to_email,
-                  instructions='Set a new password when you first sign in. 首次登录需设置新密码。',
-                  action_url=login_url, action_label='Sign in / 登录', closing='Kind regards,',
+                  preheader=intro_en, message=intro_en,
+                  detail_title='Account email', detail_text=to_email, detail_note='',
+                  detail_footer=temporary or '', instructions=instructions,
+                  action_url=login_url, action_label='Sign in', closing='Kind regards,',
                   sender=company['name'], phone=company['phone'], contact=company['email'],
                   origin=config['origin'], host=urlsplit(config['origin']).netloc)
     if temporary is None:
-        subject='X Termite | Email delivery test / 邮件测试'
+        subject='X Termite | Email delivery test'
         fields.update(title='Email delivery test', preheader='Your email settings are working.',
-                      message='This is a test from your dashboard. 这是一封来自后台的测试邮件。',
-                      detail_title='Sender / 发件人', detail_text=config['sender'],
-                      instructions='No action is needed. 无需操作。')
+                      message='This is a test from your dashboard.',
+                      detail_title='Sender', detail_text=config['sender'], detail_footer='Delivered to '+to_email,
+                      category='EMAIL SETTINGS',
+                      instructions='No action is needed.')
         plain=subject+'\n'+fields['message']+'\n'+login_url
-    return _render(config, prefs, fields, subject, plain, to_email)
+    return _render(config, prefs, fields, subject, plain, to_email, credentials=temporary is not None)
 
 
 def contact_message(site, data):
@@ -162,9 +149,13 @@ def contact_message(site, data):
     _deliver(config,message)
 
 
-def _render(config, prefs, fields, subject, plain, to_email):
+def _render(config, prefs, fields, subject, plain, to_email, *, credentials=False):
     folder=Path(__file__).parent/'template'/'email'
     source=(folder/'template.html').read_text(encoding='utf8')
+    if credentials:
+        start = source.index('<!-- details -->')
+        end = source.index('<!-- /details -->')
+        source = source[:start] + (folder/'credentials.html').read_text(encoding='utf8') + source[end:]
     body=re.sub(r'{{(\w+)}}',lambda match:html.escape(fields[match[1]]).replace('\n','<br>'),source)
     message = EmailMessage()
     message['Subject'] = subject

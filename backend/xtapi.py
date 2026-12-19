@@ -28,6 +28,12 @@ def expense_receipt_storage_failed(_):
 def db():
  return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
 def digest(s):return hashlib.sha256(s.encode()).digest()
+def session_response(token):
+ res=make_response('',204)
+ res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=28800)
+ res.headers['Cache-Control']='private, no-store'
+ return res
+
 @app.post('/api/login')
 def login():
  if not request.is_json:abort(400)
@@ -44,9 +50,7 @@ def login():
   audit.record(c,user[0],'accounts','logged_in','session',user[0],who['name'],
                f"Signed in: {who['name']}",f"登录后台：{who['name']}")
   conn.commit()
- res=make_response('',204)
- res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=28800)
- res.headers['Cache-Control']='private, no-store'
+ res=session_response(token)
  if user[2]:res.headers['X-Password-Change-Required']='1'
  return res
 @app.get('/api/auth')
@@ -151,8 +155,11 @@ def manage(action):
                          'Completed the required password change',
                          '完成首次登录后的必需密码修改',
                          after={'password_changed':True,'must_change_password':False,'sessions_revoked':True})
+            token=secrets.token_urlsafe(32)
+            cur.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',
+                        (digest(token),uid))
             conn.commit()
-            return '',204
+            return session_response(token)
         if action != 'change' and role != 'admin':
             abort(403)
         target = uid if action=='change' else data.get('id','')

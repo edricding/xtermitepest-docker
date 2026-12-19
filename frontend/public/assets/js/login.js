@@ -115,7 +115,7 @@ if (dialogForm) {
       showDialogFieldError(dialogConfirm, dialogConfirmError, messages.mismatch);
       return;
     }
-    dialogSubmit.disabled = true;
+    dialogSignout.disabled = dialogSubmit.disabled = true;
     try {
       let response;
       try {
@@ -128,8 +128,7 @@ if (dialogForm) {
         return;
       }
       if (response.status === 204) {
-        dialog.close();
-        location.replace((chinese ? 'login-zh.html' : 'login.html') + '?passwordChanged=1');
+        showPasswordSuccess();
         return;
       }
       if (response.status === 401) {
@@ -144,13 +143,13 @@ if (dialogForm) {
       }
       showDialogError(response.status === 400 ? messages.policy : messages.server);
     } finally {
-      dialogSubmit.disabled = false;
+      dialogSignout.disabled = dialogSubmit.disabled = false;
     }
   };
 }
 if (dialogSignout) {
   dialogSignout.onclick = async () => {
-    dialogSignout.disabled = true;
+    dialogSubmit.disabled = dialogSignout.disabled = true;
     try {
       await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
     } catch {}
@@ -166,19 +165,47 @@ async function checkPendingPasswordReset() {
   } catch {}
 }
 
-const query = new URLSearchParams(location.search);
-if (query.get('passwordChanged') === '1') {
-  errorText.textContent = chinese ? '密码已更新，请使用新密码登录。' : 'Password updated. Sign in with your new password.';
-  errorBox.classList.add('login-success');
-  errorBox.hidden = false;
-  history.replaceState(null, '', location.pathname);
+function showPasswordSuccess() {
+  const success = document.querySelector('#reset-success');
+  dialogForm.reset();
+  dialogForm.hidden = true;
+  dialog.setAttribute('aria-labelledby', 'reset-success-title');
+  success.hidden = false;
+  success.focus();
+  const seconds = success.querySelector('strong');
+  let remaining = 3;
+  const timer = setInterval(() => {
+    if (--remaining === 0) {
+      clearInterval(timer);
+      location.replace('/dashboard/?lang=' + (chinese ? 'zh' : 'en'));
+    } else {
+      seconds.textContent = remaining;
+      if (!chinese && remaining === 1) seconds.nextSibling.textContent = ' second.';
+    }
+  }, 1000);
 }
+
+const remember = document.querySelector('#remember-email');
+const emailKey = 'xt.login.email';
+try {
+  const saved = localStorage.getItem(emailKey);
+  if (saved) {
+    email.value = saved;
+    remember.checked = true;
+  }
+} catch {}
+remember.addEventListener('change', () => {
+  if (!remember.checked) {
+    try { localStorage.removeItem(emailKey); } catch {}
+  }
+});
 checkPendingPasswordReset();
 
 submit.disabled = false;
 form.onsubmit = async event => {
   event.preventDefault();
   if (submit.disabled) return;
+  const account = email.value.trim();
   submit.disabled = true;
   form.setAttribute('aria-busy', 'true');
   clearError();
@@ -187,13 +214,17 @@ form.onsubmit = async event => {
     try {
       response = await fetch('/api/login', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({email:email.value.trim(), password:password.value})
+        body: JSON.stringify({email:account, password:password.value})
       });
     } catch {
       showError(messages.network);
       return;
     }
     if (response.status === 204) {
+      try {
+        if (remember.checked) localStorage.setItem(emailKey, account);
+        else localStorage.removeItem(emailKey);
+      } catch {}
       if (response.headers.get('X-Password-Change-Required') === '1') {
         openPasswordDialog();
         return;

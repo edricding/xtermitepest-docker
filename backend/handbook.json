@@ -7,8 +7,8 @@
         "Your first booking"
       ],
       [
-        "用邮件里的临时密码登录，按提示输入两次新密码，保存后重新登录。右上角国旗切换中英文，头像菜单可改密码或退出。",
-        "Sign in with the temporary password from your email. Enter your new password twice, save and sign in again. Use the flag for language and the profile menu to change your password or sign out."
+        "英文邮件中 Account email 是登录账号，Temporary password 是临时密码。在私人设备上可勾选“记住账号”，只保存成功登录的邮箱，取消勾选即可清除。首次登录输入两次新密码，保存成功 3 秒后自动进入后台。右上角国旗切换中英文，头像菜单可改密码或退出。",
+        "Use the account email and temporary password in your email. On a private device, select Remember me to save only the email after a successful login. Clear the checkbox to forget it. Enter your new password twice and save. The dashboard opens after three seconds. Use the flag for language and the profile menu to change your password or sign out."
       ],
       [
         "每天先看铃铛、待跟进和近期服务。发票卡默认只看待收款和逾期，展开状态筛选可多选。表格每页最多十条，找旧记录可从卡片菜单进入完整列表。",

@@ -94,6 +94,9 @@ def messages_for(address):
 
 def temporary_from(message):
     body = message.get_body(preferencelist=('plain',)).get_content()
+    markup = message.get_body(preferencelist=('html',)).get_content()
+    assert not re.search(r'[一-龥]', str(message['Subject']) + body + markup)
+    assert markup.index('Account email') < markup.index(str(message['To'])) < markup.index('Temporary password')
     match = re.search(r'Temporary password:\s*(\S+)', body)
     assert match, 'temporary password missing from email'
     assert re.search(r'Temporary password:\s*'+re.escape(match.group(1))+r'\s*\n', body)
@@ -285,9 +288,11 @@ def main():
         assert reused.json['error'] == 'temporary_password_reused'
         ok(forced.get('/api/directory'), 403)
         final_password = '  Final Forced Password 123  '
+        sibling, _ = login(default_email, temporary)
         ok(forced.post('/api/accounts/complete-reset', json=dict(
             password=final_password, confirm=final_password)), 204)
-        ok(forced.get('/api/directory'), 401)
+        ok(sibling.get('/api/directory'), 401)
+        ok(forced.get('/api/directory'), 200)
         ok(app.test_client().post('/api/login', json=dict(email=default_email, password=temporary)), 401)
         normal, normal_login = login(default_email, final_password)
         assert normal_login.headers.get('X-Password-Change-Required') is None
