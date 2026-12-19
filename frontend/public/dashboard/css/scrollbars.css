@@ -1,0 +1,37 @@
+/* Reuse the site rail on the document. Nested controls keep their own
+   scroll contexts so Bootstrap focus, Select2 and touch gestures still work. */
+body.modal-open > .xt-rail,
+body:has(.offcanvas.show) > .xt-rail { display:none }
+
+@media screen and (forced-colors:none) {
+  @supports selector(::-webkit-scrollbar) {
+    body, body * { scrollbar-width:auto; scrollbar-color:auto }
+    body::-webkit-scrollbar, body *::-webkit-scrollbar {
+      width:14px;
+      height:14px;
+      background:transparent;
+    }
+    body ::-webkit-scrollbar-button, body::-webkit-scrollbar-button { display:none }
+    body ::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner { background:transparent }
+    body ::-webkit-scrollbar-track, body::-webkit-scrollbar-track,
+    body ::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
+      border:5px solid transparent;
+      border-radius:20px;
+      background:#2b3748 padding-box;
+    }
+    body ::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
+      background-color:#f2a33c;
+      min-height:32px;
+      min-width:32px;
+    }
+    body ::-webkit-scrollbar-thumb:is(:hover,:active),
+    body::-webkit-scrollbar-thumb:is(:hover,:active) {
+      border-width:4px;
+      background-color:#ffb756;
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    body, body * { scrollbar-color:#f2a33c #2b3748; scrollbar-width:thin }
+  }
+}
+@media print { body > .xt-rail { display:none!important } }

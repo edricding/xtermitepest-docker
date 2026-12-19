@@ -1,5 +1,9 @@
 # 当前进度
 
+## 后台滚动条（起点 b4cb60a）
+
+后台页面复用官网 scrollbar.js 和 scrollbar.css，弹窗打开和打印时隐藏背景轨道。嵌套区域用 dashboard/css/scrollbars.css 统一纵横滚动条，保留 Bootstrap、Select2 和触屏滚动行为。Firefox 使用细滚动条配色，高对比度模式跟随系统。Edge 隔离页面加载实际 Boron 和项目 CSS，侧栏、弹窗、文本框纵向及表格横向均滚动 45px，滑块为 #f2a33c。未改接口和数据。
+
 ## 官网滚动条（起点 cada19e）
 
 八个公开 HTML 入口共用 assets/css/scrollbar.css 和 assets/js/scrollbar.js。主页面、留言弹窗、留言文本框及首次改密窗口各自计算滚动位置。仅增强显示和拖动，保留浏览器滚动容器和键盘操作。无数据库、后台或服务器配置变更。
