@@ -28,5 +28,10 @@ html[lang="zh-Hans"] #enquiry .section-title{letter-spacing:0;line-height:1.24}
 }
 #enquiry>.xt-rail{top:62px;bottom:22px}
 .xt-message-pane{display:block;position:relative;margin-top:6px}
-#enquiry .xt-message-pane textarea{margin:0;padding-right:20px;resize:vertical}
+#enquiry .xt-message-pane textarea{
+  box-sizing:border-box;width:100%;min-width:100%;max-width:100%;
+  margin:0;padding-right:20px;resize:vertical;
+  min-height:calc(4.2em + 22px);
+  min-height:calc(3lh + 22px);
+}
 .xt-message-pane>.xt-rail{top:7px;bottom:14px}
