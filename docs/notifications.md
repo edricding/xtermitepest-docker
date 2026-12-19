@@ -135,3 +135,23 @@ JSON 对象 `{}`。将当前账号当前可见且未读/未解除的通知全部
 ## 与管理操作日志的分工
 
 通知是派生的提醒，不另写入[管理员操作日志](audit-logs.md)：生成、去重/解除、单条或全部已读以及 `notifications.py check` 补偿均不假装是人工业务操作。导致通知的原始重要写入（如开票/自动出库、收款、作废、指派、签署、客户/支出/工资修改）由业务本身记录真实操作者；管理员不能把通知已读当作业务已处理。以后若新增直接修改通知模板/规则等持久业务配置，应另行接入并审计，当前不存在此接口。
+
+## 主机告警（开发分支，尚未安装到生产）
+
+`server/xt-cron` 每 5 分钟以 root 运行 `server/monitor.py`，主机使用 Python 3、curl、docker-compose，无需云密钥或开放端口。通过 `images.yml` 和 `.current` 执行 `python notifications.py monitor`，仅从标准输入接收本机事件，不提供 HTTP 写入口。沿用 notifications 表、铃铛、通知列表、筛选和已读接口。仅活动管理员接收，员工查询时也受角色限制。没有邮件和短信。
+
+| 事件 | 判定和恢复 |
+| --- | --- |
+| ops.server | 通过本机 443 验证现有 IP 证书和站点，login.html 应为 200，匿名 /api/directory 应为 401（经过数据库会话检查）。单项失败重试一次，两项都正常才解除。换域名时同步修改 ORIGIN 和 curl 连接映射。 |
+| ops.disk | 根分区已用至少 85% 告警，低于 80% 解除。仅监控根分区，独立数据盘需另配。 |
+| ops.backup | 每日检查是否满 14 天。备份失败留下 .backup-failed，成功上传后原子更新 .last 并清除失败标记。没有有效时间、未来时间或超过 15 天未成功也告警。仅证明上传命令成功，不保证可恢复。 |
+| ops.recovered | 恢复时解决并标已读旧告警，另发一次未读恢复通知。超过 15 分钟未采样，恢复运行时标明监控中断，不据此判定网站故障。 |
+
+同一故障使用稳定的事件编号，每名管理员只收一次，持续故障保留已读状态。主机目录下 .monitor.json 保存未恢复及待补发事件，.monitor-lock 防重入。API、数据库或 Docker 断开时保留记录，恢复后重放并按事件编号去重。不要覆盖这些运行文件。根盘已满、主机停机或 cron 停止期间不能保证记录与实时通知。公网 DNS、防火墙和外部访问需独立探测。
+
+### 上线及回滚
+
+1. 先备份现有主机脚本与 cron。部署包含 monitor 子命令的 API 和对应前端，确认 .current 和 images.yml 指向运行版本。发布镜像不会同步主机文件。
+2. 核对 /opt/xt/server 的脚本、.last、.env、.current 和镜像配置，仅 root 可写。同步 monitor.py 与 backup.sh，保留原有运行数据。检查 curl、Python 3、磁盘挂载和 root 的 GCS 上传权限。
+3. 手动执行 python3 /opt/xt/server/monitor.py，核对退出状态、.monitor.json 和后台通知。合并 xt-cron 的任务至现有 /etc/cron.d 配置，避免重复。观察两轮，检查系统 cron 日志。不要在生产填满磁盘或停库测试。
+4. 回退旧镜像之前先停用监控任务，恢复原脚本和计划，保留待投递状态。离线测试运行 python3 server/monitor_test.py 和隔离库 notifications_test.py。

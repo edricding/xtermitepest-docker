@@ -12,9 +12,9 @@ from zoneinfo import ZoneInfo
 from flask import abort
 
 ADELAIDE = ZoneInfo('Australia/Adelaide')
-KINDS = ('service.assigned', 'inspection.signed', 'followup.required', 'invoice.overdue', 'stock.low','contact.new')
-ACTIONABLE_KINDS = ('followup.required', 'invoice.overdue', 'stock.low','contact.new')
-KIND_SQL = "('service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new')"
+KINDS = ('ops.recovered', 'service.assigned', 'inspection.signed', 'followup.required', 'invoice.overdue', 'stock.low','contact.new','ops.server','ops.backup','ops.disk')
+ACTIONABLE_KINDS = ('followup.required', 'invoice.overdue', 'stock.low','contact.new','ops.server','ops.backup','ops.disk')
+KIND_SQL = "('ops.recovered','service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new','ops.server','ops.backup','ops.disk')"
 SERVICE_KIND_SQL = "('service.assigned','inspection.signed','followup.required')"
 LOCK_NAME = 'xt-notifications'
 
@@ -364,11 +364,11 @@ def list_notifications(cur, uid, role, args):
         abort(400)
     status = (args.get('state') or 'all').strip()
     if status == 'pending':
-        where += " AND n.resolved_at IS NULL AND n.kind IN ('followup.required','invoice.overdue','stock.low','contact.new')"
+        where += " AND n.resolved_at IS NULL AND n.kind IN ('followup.required','invoice.overdue','stock.low','contact.new','ops.server','ops.backup','ops.disk')"
     elif status == 'resolved':
         where += ' AND n.resolved_at IS NOT NULL'
     elif status == 'info':
-        where += " AND n.resolved_at IS NULL AND n.kind IN ('service.assigned','inspection.signed')"
+        where += " AND n.resolved_at IS NULL AND n.kind IN ('service.assigned','inspection.signed','ops.recovered')"
     elif status != 'all':
         abort(400)
     limits = {}
@@ -464,14 +464,45 @@ def run_checks(conn=None):
             conn.close()
 
 
+def monitor_events(cur, events):
+    """Trusted host CLI only. Each completed interval can be replayed after an outage."""
+    admins = _active_admins(cur)
+    for event in events:
+        issue, incident = event['issue'], event['incident']
+        if issue not in ('server', 'backup', 'disk') or not re.fullmatch('[0-9a-f]{32}', incident):
+            raise ValueError('Invalid monitor event')
+        kind = 'ops.' + issue
+        payload = dict(issue=issue, startedAt=_iso(datetime.fromtimestamp(event['started'], timezone.utc)))
+        if issue == 'server' and event.get('gap') is True:
+            payload['monitorGap'] = True
+        if issue == 'disk':
+            payload['usedPercent'] = int(event['value'])
+        for uid in admins:
+            _insert(cur, uid, kind, kind + ':' + incident, incident, _json(payload), update_pending=True)
+        if 'ended' in event:
+            resolve_subject(cur, kind, incident)
+            payload['endedAt'] = _iso(datetime.fromtimestamp(event['ended'], timezone.utc))
+            for uid in admins:
+                _insert(cur, uid, 'ops.recovered', 'ops.recovered:' + incident, incident, _json(payload))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='X Termite notification checks')
     commands = parser.add_subparsers(dest='action', required=True)
+    commands.add_parser('monitor', help='consume local VM incidents on stdin')
     commands.add_parser('check', help='run one idempotent reconciliation pass')
     watch = commands.add_parser('watch', help='repeat the check in a lightweight loop')
     watch.add_argument('--interval', type=int,
                        default=int(os.environ.get('XT_NOTIFICATIONS_INTERVAL', '300')))
     args = parser.parse_args(argv)
+    if args.action == 'monitor':
+        from xtapi import db
+        with db() as conn, conn.cursor() as cur:
+            conn.begin()
+            monitor_events(cur, json.load(sys.stdin))
+            conn.commit()
+        print('OK')
+        return 0
     if args.action == 'check':
         result = run_checks()
         if result.get('skipped'):

@@ -42,6 +42,8 @@ jobs:
           node --check frontend/public/dashboard/js/portal.js
           node --check frontend/public/assets/js/login.js
           bash -n server/deploy.sh
+          bash -n server/backup.sh
+          python3 server/monitor_test.py
       - run: |
           echo "$GITHUB_SHA" > frontend/public/version.txt
           docker compose up --build --wait

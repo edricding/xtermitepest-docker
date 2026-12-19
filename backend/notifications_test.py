@@ -692,6 +692,28 @@ def main():
     ok(manager.get('/api/notifications?to=9999-12-31'), 400)
     ok(manager.get('/api/notifications?from=0001-01-01'), 400)
 
+    # Host outage replay, duplicate delivery and staff isolation.
+    events = [dict(issue=k, started=1750000000, incident=uuid.uuid4().hex, value=88)
+              for k in ('server', 'backup', 'disk')]
+    def deliver():
+        with db() as conn, conn.cursor() as cur:
+            conn.begin()
+            notifications.monitor_events(cur, events)
+            conn.commit()
+    deliver()
+    deliver()
+    for event in events:
+        kind = 'ops.' + event['issue']
+        assert len(pending_for(manager, kind, 'issue', event['issue'])) == 1
+        assert not all_notifications(a, types=kind)
+        event['ended'] = 1750000300
+    deliver()
+    deliver()
+    for event in events:
+        assert not pending_for(manager, 'ops.' + event['issue'], 'issue', event['issue'])
+        assert len(unread_for(manager, 'ops.recovered', 'issue', event['issue'])) == 1
+    assert not all_notifications(a, types='ops.recovered')
+
     # Existing product/stock permissions remain unchanged: staff cannot list movement details.
     staff_ledger = ok(a.get('/api/ledger'), 200).json
     assert staff_ledger['movements'] == []

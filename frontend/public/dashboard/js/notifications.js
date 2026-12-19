@@ -1,7 +1,11 @@
 'use strict';
 (() => {
- const TYPES=['service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new'];
+ const TYPES=['service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new','ops.server','ops.backup','ops.disk','ops.recovered'];
  const META={
+  'ops.server':{icon:'server',tone:'stock',en:'Service check failed',zh:'服务器检查异常'},
+  'ops.backup':{icon:'database',tone:'stock',en:'Backup failed or overdue',zh:'备份失败或超期'},
+  'ops.disk':{icon:'alert-triangle',tone:'stock',en:'Low disk space',zh:'磁盘空间不足'},
+  'ops.recovered':{icon:'circle-check',tone:'assigned',en:'System recovery',zh:'系统恢复'},
   'contact.new':{icon:'message-circle',tone:'assigned',en:'New website enquiry',zh:'官网新留言',shortEn:'Enquiry',shortZh:'客户留言'},
   'service.assigned':{icon:'clipboard-plus',tone:'assigned',en:'New service assigned',zh:'新订单指派',shortEn:'Assignment',shortZh:'订单指派'},
   'inspection.signed':{icon:'writing-sign',tone:'signed',en:'Inspection report signed',zh:'初检报告已签署',shortEn:'Signature',shortZh:'客户签名'},
@@ -9,7 +13,7 @@
   'invoice.overdue':{icon:'receipt',tone:'overdue',en:'Invoice overdue',zh:'发票已逾期',shortEn:'Overdue',shortZh:'逾期发票'},
   'stock.low':{icon:'alert-triangle',tone:'stock',en:'Low stock alert',zh:'库存不足',shortEn:'Low stock',shortZh:'库存预警'}
  };
- const infoTypes=new Set(['service.assigned','inspection.signed']);
+ const infoTypes=new Set(['service.assigned','inspection.signed','ops.recovered']);
  const state={
   summary:{unread:0,recent:[]},summaryLoaded:false,summaryLoading:true,summaryError:false,
   page:{items:[],page:1,pages:1,limit:10,total:0,unread:0,loading:false,loaded:false,error:false},
@@ -58,6 +62,18 @@
  }
  function summaryFor(item){
   const p=item.payload||{};
+  if(item.type.startsWith('ops.')){
+   const since=stamp(p.startedAt);
+   const label={disk:tr('Disk space','磁盘空间'),server:tr('Website and API','网站及接口'),backup:tr('Database backup','数据库备份')}[p.issue];
+   if(p.monitorGap)return since+' – '+stamp(p.endedAt);
+   if(p.endedAt)return [label,since+' – '+stamp(p.endedAt)].join(' · ');
+   const help={
+    disk:tr(p.usedPercent+'% used. Check disk usage.', '磁盘已用 '+p.usedPercent+'%，请检查空间占用。'),
+    server:tr('Check HTTPS, the API and MySQL.', '请检查 HTTPS、接口和数据库。'),
+    backup:tr('Check the backup job and Cloud Storage.', '请检查备份任务和云存储。')
+   };
+   return [since,help[p.issue]].join(' · ');
+  }
   if(item.type==='service.assigned'){
    return [p.code,p.customerName,serviceWhen(p.day,p.time),p.pest].map(text).filter(Boolean).join(' · ');
   }
@@ -113,7 +129,7 @@
    <span class="d-flex align-items-start gap-3">
     <span class="position-relative flex-shrink-0">${iconMarkup(item)}${unread?'<span class="notification-unread-dot notification-avatar-dot" aria-hidden="true"></span>':''}</span>
     <span class="flex-grow-1 notification-compact-copy">
-     <span class="d-block notification-title">${esc(typeLabel(item.type))}</span>
+     <span class="d-block notification-title">${esc(item.payload?.monitorGap?tr('Monitoring gap','监控中断'):typeLabel(item.type))}</span>
      <span class="d-block notification-summary">${esc(summaryFor(item))}</span>
      <span class="d-block notification-time fs-12">${esc(relativeTime(item.createdAt))}</span>
     </span>
@@ -278,10 +294,10 @@
  function tableMarkup(){
   const headers=[tr('Type','类型'),tr('Notification','通知'),tr('Received','接收时间'),tr('Status','状态'),tr('Actions','操作')];
   const rows=state.page.items.map(item=>{
-   const unread=!item.readAt,link=notificationLink(item),title=typeLabel(item.type);
+   const unread=!item.readAt,link=notificationLink(item),title=item.payload?.monitorGap?tr('Monitoring gap','监控中断'):typeLabel(item.type);
    const viewLabel=tr('View details','查看详情');
    return `<tr class="notification-row${unread?' notification-unread':''}">
-    <td data-label="${headers[0]}"><span class="notification-type-label">${iconMarkup(item)}<span class="notification-type-text">${esc(shortTypeLabel(item.type))}</span></span></td>
+    <td data-label="${headers[0]}"><span class="notification-type-label">${iconMarkup(item)}<span class="notification-type-text">${esc(item.payload?.monitorGap?tr('Monitoring gap','监控中断'):shortTypeLabel(item.type))}</span></span></td>
     <td data-label="${headers[1]}" class="wrap"><div class="notification-copy">${unread?'<span class="notification-unread-dot" aria-hidden="true"></span>':''}<div><strong class="notification-title">${esc(title)}</strong><div class="notification-summary">${esc(summaryFor(item))}</div></div></div></td>
     <td data-label="${headers[2]}"><span>${esc(relativeTime(item.createdAt))}</span><small>${esc(stamp(item.createdAt))}</small></td>
     <td data-label="${headers[3]}">${statusMarkup(item)}</td>
