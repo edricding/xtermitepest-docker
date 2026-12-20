@@ -36,8 +36,8 @@
         "Verify the address before resetting a password from Actions. This signs the user out. Check spam and Email settings if delivery fails. Keep passwords out of customer notes."
       ],
       [
-        "管理员负责客户建档、查重和预约。员工在所有用户下打开设置，点击修改密码。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
-        "Admins manage customers, duplicate checks and bookings. Staff can change their password under All users → Settings. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
+        "管理员负责客户建档、查重和预约。员工在所有用户下展开设置，进入修改密码页，填写当前密码并输入两次新密码。管理员设置也在所有用户下。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
+        "Admins manage customers, duplicate checks and bookings. Under All users, staff open Settings → Change password and enter their current password and the new password twice. Admin settings are also under All users. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
       ]
     ]
   },

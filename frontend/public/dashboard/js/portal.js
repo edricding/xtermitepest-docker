@@ -201,7 +201,7 @@ function read(){
 }
 const labels={inventory:tr('Inventory','库存'),
  document:tr('Document','操作手册'),enquiries:tr('Customer enquiries','客户留言'),home:tr('Dashboard','工作台'),notifications:tr('Notifications','通知'),accounts:tr('Accounts','账号管理'),'audit-logs':tr('Audit logs','操作日志'),customers:tr('Customers','客户管理'),
- invoices:tr('Invoices','发票管理'),personal:tr('Settings','设置'),tasks:tr('Current tasks','当前任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款'),payroll:tr('Payroll','工资管理'),'finance-overview':tr('Financial overview','财务概览'),'finance-reports':tr('Financial reports','财务报表')
+ invoices:tr('Invoices','发票管理'),personal:tr('Change password','修改密码'),tasks:tr('Current tasks','当前任务'),visits:tr('Service records','服务记录'),calendar:tr('Availability','预约日历'),settings:tr('Settings','设置'),expenses:tr('Expenses','支出'),payments:tr('Payments & refunds','收款与退款'),payroll:tr('Payroll','工资管理'),'finance-overview':tr('Financial overview','财务概览'),'finance-reports':tr('Financial reports','财务报表')
 };
 const roles={admin:tr('Administrator','管理员'),staff:tr('Staff','普通员工'),customer:tr('Customer','客户')};
 const add={accounts:tr('New account','新建账号'),customers:tr('New customer','新增客户'),visits:tr('Book service','预约派单'),expenses:tr('New expense','新增支出')};
@@ -251,16 +251,16 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
 window.addEventListener('resize',closePop);
 function quickbar(db,user){
- const links=!isAdmin()?[['tasks','clipboard-check'],['visits','clipboard-list'],['calendar','calendar-event'],['personal','settings']]:[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
+ const links=!isAdmin()?[['tasks','clipboard-check'],['visits','clipboard-list'],['calendar','calendar-event']]:[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${window.xtNotifications.bell()}
- ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),(isAdmin()?`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`:'')+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link'))}
+ ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),(isAdmin()?`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`:'')+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+(isAdmin()?`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`:item('#personal',changeLabel,'key'))+item(site,tr('Website','官网'),'external-link'))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
    item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')):''}
- ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,(isAdmin()?item('#accounts',labels.accounts,'user'):item('#personal',labels.personal,'settings'))+`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
+ ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,(isAdmin()?item('#accounts',labels.accounts,'user'):'')+(isAdmin()?`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`:item('#personal',changeLabel,'key'))+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
 function shell(db){
@@ -270,10 +270,10 @@ function shell(db){
  $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
- ${!isAdmin()?link('personal','settings'):''}
+ ${settingsMenu()}
  <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Staff services','员工服务')}</li>
  ${isAdmin()?link('accounts','users-group')+link('audit-logs','history')+link('customers','address-book')+link('enquiries','message-circle'):''}
- ${link('tasks','clipboard-check')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+settingsMenu()+link('document','book'):''}
+ ${link('tasks','clipboard-check')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+link('document','book'):''}
  </ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -752,11 +752,11 @@ function inventoryMenu(){
  </li>`;
 }
 function settingsMenu(){
- const open=page==='settings';
- const items=Object.entries(settingsPages).map(([id,label])=>{
-  const current=open&&id===settingsSection();
+ const open=isAdmin()?page==='settings':page==='personal';
+ const items=Object.entries(isAdmin()?settingsPages:{personal:changeLabel}).map(([id,label])=>{
+  const current=open&&(!isAdmin()||id===settingsSection());
   return `<li class="side-nav-item ${current?'active':''}">
-   <a class="side-nav-link ${current?'active':''}" href="#settings/${id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
+   <a class="side-nav-link ${current?'active':''}" href="#${isAdmin()?'settings/'+id:id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
   </li>`;
  }).join('');
  return `<li class="side-nav-item ${open?'active':''}">
@@ -1562,7 +1562,7 @@ function calendar(state,db){
  <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===max?'disabled':''}>${icon('chevron-right')}</button></div>`;
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
  <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state))}
- ${card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible))}</div></div>`;
+ ${isAdmin()?card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible)):''}</div></div>`;
 }
 let renderVersion=0;
 function render(){
@@ -1669,7 +1669,7 @@ function drawPortal(db){
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&isAdmin()?create(page):'';
  if(page==='home'){view=dashboard(db,state);if(isAdmin())action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
- else if(page==='personal')view=`<section class="card"><div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3"><div><h2 class="card-title mb-1">${tr('Account security','账号安全')}</h2><span class="text-muted text-break">${esc(myAccount().email)}</span></div><button class="btn btn-outline-primary" data-account-op="change">${icon('key')} ${changeLabel}</button></div></section>`;
+ else if(page==='personal')view='<div class="row"><div class="col-12 col-lg-8 col-xxl-6" id="personal-password"></div></div>';
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
    const record=location.hash.split('/')[2];
    if(record){
@@ -1696,6 +1696,7 @@ function drawPortal(db){
  }
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):page==='inventory'&&location.hash.split('/')[1]==='item'?tr('Inventory item','库存商品'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
+ if(page==='personal')accountDialog('change',directory.me,$('#personal-password'));
  if($('#mail-test'))$('#mail-test').onclick=sendMailTest;
  for(const form of document.querySelectorAll('#bank-form,#company-form,#email-form'))form.onsubmit=saveSettings;
  showPhotos();
@@ -1809,7 +1810,7 @@ function accountActions(a){
  if(!isAdmin())return button('change',changeLabel,'key');
  return button('edit',edit,'pencil')+button('reset',resetLabel,'key')+(a.role==='staff'?button('delete',deleteLabel,'trash'):'');
 }
-function accountDialog(op,id){
+function accountDialog(op,id,container){
  if(op!=='change'&&!isAdmin())return;
  const a=directory.accounts.find(row=>row.id===id)||{};
  const profile=['create','edit'].includes(op);
@@ -1842,13 +1843,18 @@ function accountDialog(op,id){
    ${passwordInput('password',tr('New password','新密码'),'new-password')}${passwordInput('confirm',tr('Confirm password','确认密码'),'new-password')}
   </div></div></div>`;
  if(op==='reset'||op==='change') body+=`<div class="col-12 text-muted">${tr('This account will be signed out on all devices.','该账号将在所有设备上退出登录。')}</div>`;
- editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
+ const host=container||editor;
+ host.innerHTML=container?`<form class="card" novalidate>
+  <div class="card-body"><div class="row g-3">${body}</div>
+  <div role="alert" class="text-danger mt-2" data-account-error></div></div>
+  <div class="card-footer text-end"><button type="submit" class="btn btn-secondary">${save}</button></div>
+ </form>`:`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
  <div class="modal-header bg-light"><h2 id="editor-title" class="modal-title">${title}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body"><div class="row g-3">
  ${body}
  </div><div role="alert" class="text-danger mt-2" data-account-error></div></div>
  <div class="modal-footer gap-2"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button><button type="submit" class="btn ${op==='delete'?'btn-danger':'btn-secondary'}">${op==='delete'?deleteLabel:save}</button></div></form></div>`;
- const form=editor.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[data-account-error]');
+ const form=host.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[data-account-error]');
  const modeToggle=form.querySelector('#acc-use-custom'),passwordPanel=form.querySelector('#acc-password-panel'),passwordHint=form.querySelector('#acc-password-hint');
  const newPassword=form.querySelector('#acc-password'),confirmPassword=form.querySelector('#acc-confirm');
  const fieldError=(key,message)=>{
@@ -1944,6 +1950,7 @@ function accountDialog(op,id){
   }catch(err){if(form.isConnected)error.textContent=err.message;else notify(err.message)}
   finally{form.removeAttribute("aria-busy");submit.textContent=originalLabel;submit.disabled=false}
  };
+ if(container)return;
  modal=new bootstrap.Modal(editor);
  modal.show();
  enhanceSelects(editor);
