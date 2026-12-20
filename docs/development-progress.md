@@ -1,6 +1,8 @@
 # 当前进度
 
-## v1.6.1 Stable
+## v1.6.1 Stable 已上线
+
+[Actions 50585896250](https://github.com/edricding/xtermitepest-docker/actions/runs/50585896250) 通过。生产 version.txt 两次返回 71cc25c054d1a32dd07403b057b5671a3e8b8d71。按部署脚本，激活前必须通过数据库备份回读校验，本次未单独读取主机日志和备份对象名。线上四个 HTML、共享 CSS 和 JS、五个 SVG 与发布提交逐字节一致。官网和登录页 200，匿名后台 302，匿名目录接口 401。
 
 [错误页改版说明](releases/v1.6.1-stable.md)。本地 Chrome 预览覆盖模拟员工访问受限页面、四个独立页面和手机布局。后台和独立页同步更新资源缓存版本。沿用 v1.6.0 自动备份、回读校验和激活失败回退流程，无新增迁移。
 
