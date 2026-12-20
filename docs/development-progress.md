@@ -1,5 +1,9 @@
 # 当前进度
 
+## 开发分支 · 图文手册
+
+22 章中英文正文仍由管理员接口提供。新增章节或调整顺序时同步检查 dashboard/js/handbook.js 的分组、步骤标题、示例和配图索引。截图仅用本地模拟数据，按 assets/images/guide/{模块}-{en,zh}.png 保存，禁止使用真实客户或收款资料。运行 node frontend/tests/handbook.cjs，检查手机目录、章节跳转和图片放大。
+
 ## v1.6.3 Stable
 
 [导航分组和留言开关](releases/v1.6.3-stable.md)。本地 Chrome 模拟两种角色和中英文官网开关往返，后端 dev.py 覆盖关闭后的接口拒绝。

@@ -27,6 +27,10 @@ async function check(zh){
   const parts=c.route.split('/');
   assert(ctx.validDashboardRoute(parts[0],parts),c.route);
   $('#guide').onclick({target:{closest:selector=>selector==='[data-topic]'?{dataset:{topic:i}}:null}});
+  const html=$('#guide-reader').innerHTML;
+  assert.equal((html.match(/data-jump=/g)||[]).length,c.steps.length-1);
+  assert(html.includes('guide-figure')||html.includes('guide-example')||html.includes('guide-tip'));
+  for(const [,src] of html.matchAll(/src="\.\.\/(assets\/images\/guide\/[^"]+)"/g))assert(fs.existsSync('frontend/public/'+src));
   assert($('#guide-reader').innerHTML.includes('href="#'+c.route+'"'));
   assert($('#guide-reader').innerHTML.includes(c.steps[0][zh?0:1]));
  }
