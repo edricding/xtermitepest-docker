@@ -36,8 +36,8 @@
         "Verify the address before resetting a password from Actions. This signs the user out. Check spam and Email settings if delivery fails. Keep passwords out of customer notes."
       ],
       [
-        "管理员负责客户建档、查重和预约。管理员和员工都可在所有用户下展开设置，或从右上角账户菜单进入修改密码页。填写当前密码并输入两次新密码，保存后重新登录。管理员专用页面和操作手册在管理员分组，当前任务、服务记录、发票和预约日历在员工分组。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
-        "Admins manage customers, duplicate checks and bookings. Admins and staff can open Change password from Settings under All users or from the account menu. Enter your current password, enter the new password twice, save and sign in again. Admin includes the handbook and other admin-only pages. Staff groups current tasks, service records, invoices and availability. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
+        "管理员负责客户建档、查重和预约。管理员和员工都可在所有用户下展开设置，或从右上角账户菜单进入修改密码页。填写当前密码并输入两次新密码，保存后重新登录。仅管理员可从帮助分组或顶部语言按钮右侧的书本图标打开操作手册。当前任务、服务记录、发票和预约日历在员工分组。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
+        "Admins manage customers, duplicate checks and bookings. Admins and staff can open Change password from Settings under All users or from the account menu. Enter your current password, enter the new password twice, save and sign in again. Only admins can open Document from Help or the book icon next to the language selector. Staff groups current tasks, service records, invoices and availability. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
       ]
     ]
   },
@@ -108,8 +108,8 @@
         "Bookings and follow-ups"
       ],
       [
-        "从工作台或服务记录点预约，选新订单和客户。地址默认来自档案，异地上门时改本单地址。填虫害、日期、时间和技术员，补充门禁等说明后保存。",
-        "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Enter pest, date, time, technician and access notes, then save."
+        "从工作台或服务记录点预约，选新订单和客户。地址默认来自档案，异地上门时改本单地址。选择虫害类型。选其他虫害时必须填写名称。填写日期、时间和技术员，补充门禁等说明后保存。",
+        "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Select a pest type. If you choose Other pest, enter its name. Add the date, time, technician and access notes, then save."
       ],
       [
         "按服务编号、日期和状态找单。眼睛打开详情，铅笔编辑。只有管理员能新建和编辑预约。签署前由管理员改派，修改后复核未签报告。",

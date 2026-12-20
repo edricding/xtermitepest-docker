@@ -254,6 +254,7 @@ function quickbar(db,user){
  const links=!isAdmin()?[['tasks','clipboard-check'],['visits','clipboard-list'],['calendar','calendar-event']]:[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
+ ${isAdmin()?`<div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#document" aria-label="${labels.document}" title="${labels.document}">${icon('book')}</a></div>`:''}
  ${window.xtNotifications.bell()}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),(isAdmin()?`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`:'')+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item('#personal',changeLabel,'key')+item(site,tr('Website','官网'),'external-link'))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
@@ -273,9 +274,10 @@ function shell(db){
  ${settingsMenu()}
  ${isAdmin()?`<li class="side-nav-title">${tr('Admin','管理员')}</li>
  ${link('accounts','users-group')}${link('audit-logs','history')}${link('customers','address-book')}${link('enquiries','message-circle')}
- ${financeMenu()}${inventoryMenu()}${link('document','book')}`:''}
+ ${financeMenu()}${inventoryMenu()}`:''}
  <li class="side-nav-title">${isAdmin()?tr('Staff','员工'):tr('Staff services','员工服务')}</li>
  ${link('tasks','clipboard-check')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}
+ ${isAdmin()?`<li class="side-nav-title">${tr('Help','帮助')}</li>${link('document','book')}`:''}
  </ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -596,6 +598,19 @@ function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
 }
 const inspection=tr('Initial inspection','现场初检'),summary=tr('Final review','验收与总结');
+const pestTypes=[
+ ['Termites','白蚁','termite'],['Spiders','蜘蛛','spider'],
+ ['Rodents (rats and mice)','鼠类（大鼠和小鼠）','老鼠','鼠类','rodents','rats','mice'],
+ ['Moths','飞蛾','moth'],['Cockroaches','蟑螂','cockroach'],['Ants','蚂蚁','ant'],
+ ['Wasps','黄蜂','wasp'],['Bed bugs','臭虫','床虱','bed bug'],
+ ['Fleas','跳蚤','flea'],['Silverfish','衣鱼','蠹鱼']
+];
+const pestChoices={'':tr('Select a pest type','请选择虫害类型'),
+ ...Object.fromEntries(pestTypes.map(([en,cn])=>[en,tr(en,cn)])),other:tr('Other pest','其他虫害')};
+function pestSelection(value){
+ const key=value.trim().toLowerCase();
+ return key?pestTypes.find(names=>names.some(name=>name.toLowerCase()===key))?.[0]||'other':'';
+}
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
 const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
@@ -1103,7 +1118,7 @@ document.addEventListener('click',event=>{
 });
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','expense-filter-employee','payroll-filter-employee','finance-explore-metric'].includes(el.id);
+   const searchable=['pest','customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','expense-filter-employee','payroll-filter-employee','finance-explore-metric'].includes(el.id);
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
@@ -1239,7 +1254,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
   field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>id&&!isAdmin()?a.id===data.staff:(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
-  field('pest',pestLabel,'text',true,data.issue||'')+field('issue',tr('Booking notes','预约备注'),'area',false);
+  field('pest',pestLabel,pestChoices)+field('otherPest',tr('Specify the pest','请填写其他虫害名称'),'text',false)+field('issue',tr('Booking notes','预约备注'),'area',false);
  }
  const stageTitle=stage==='invoice'?register(data):stage==='inspection'?inspection:stage==='summary'?summary:'';
   editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${stageTitle|| (id?edit+' · '+labels[kind]:add[kind])}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
@@ -1325,6 +1340,19 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    previousPlace=address;
   });
   const f=form.elements;
+  const syncPest=()=>{
+   const other=f.pest.value==='other';
+   f.otherPest.closest('.col-sm-6').hidden=f.otherPest.disabled=!other;
+   f.otherPest.required=other;
+  };
+  f.otherPest.labels[0].insertAdjacentHTML('beforeend',' <span class="text-danger">*</span>');
+  jq(f.pest).on('change.portal',syncPest);
+  const setPest=value=>{
+   const key=pestSelection(value);
+   f.otherPest.value=key==='other'?value:'';
+   jq(f.pest).val(key).trigger('change');
+  };
+  setPest(data.pest??data.issue??'');
   if(f.bookingType){
    const parent=f.parentVisitId;
    const section=parent.closest('.col-sm-6');
@@ -1338,7 +1366,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
     hint.hidden=!hint.textContent;
     jq(f.customer).val(prior?.customer||'').trigger('change');
     f.place.value=prior?.place||db.customers.find(c=>c.id===prior?.customer)?.address||'';
-    f.pest.value=prior?.pest||prior?.issue||'';
+    setPest(prior?.pest||prior?.issue||'');
    };
    const availableForBooking=value=>db.visits.find(v=>v.id===value);
    const toggleBooking=()=>{
@@ -1346,14 +1374,15 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
     section.hidden=parent.disabled=!follow;
     parent.required=f.customer.disabled=follow;
     if(follow){
-     draft={customer:f.customer.value,place:f.place.value,pest:f.pest.value};
+     draft={customer:f.customer.value,place:f.place.value,pest:f.pest.value,otherPest:f.otherPest.value};
      chooseParent();
     }else{
      hint.hidden=true;
      if(draft){
       jq(f.customer).val(draft.customer).trigger('change');
       f.place.value=draft.place;
-      f.pest.value=draft.pest;
+      f.otherPest.value=draft.otherPest;
+      jq(f.pest).val(draft.pest).trigger('change');
      }
     }
    };
@@ -1376,7 +1405,16 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
   form.classList.add('was-validated');
   if(kind==='visits'&&stage==='booking'&&store.period(v.time)==='unknown')return error(tr('Choose a service time.','请选择服务时间。'));
   if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
+  if(v.pest==='other'&&!v.otherPest&&form.elements.otherPest){
+   form.elements.otherPest.focus();
+   return error(tr('Enter the pest name.','请填写其他虫害名称。'));
+  }
   if([...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return error(tr('Complete all required fields.','请填写必填项。'));
+  if(kind==='visits'&&stage==='booking'){
+   if(v.pest==='other')v.pest=v.otherPest;
+   else v.pest=pestSelection(data.pest||'')===v.pest?data.pest:pestChoices[v.pest];
+   delete v.otherPest;
+  }
   if(stage==='invoice'){
    if(!form.checkValidity())return error(tr('Check the quantity and amounts.','请检查数量和金额。'));
    const current=read();
@@ -2132,7 +2170,7 @@ async function renderEnquiries(selected){
  root.innerHTML=`<div class="heading"><h1>${labels.enquiries}</h1></div>
  <section class="card"><div class="card-header d-flex flex-wrap gap-2">
  <input type="search" class="form-control w-auto" placeholder="${tr('Search enquiries','搜索留言')}" aria-label="${tr('Search enquiries','搜索留言')}">
- <div class="btn-group ms-auto">${[tr('All','全部'),tr('Open','待处理'),tr('Handled','已处理')].map((label,i)=>`<button class="btn btn-outline-dark" data-state="${i}">${label}</button>`).join('')}</div></div>
+ <div class="btn-group ms-auto enquiry-filter">${[tr('All','全部'),tr('Open','待处理'),tr('Handled','已处理')].map((label,i)=>`<button class="btn btn-outline-dark" data-state="${i}">${label}</button>`).join('')}</div></div>
  <div class="card-body" id="enquiry-list" aria-live="polite">…</div></section>`;
  const list=$('#enquiry-list'),search=root.querySelector('input');
  let items,state=0;
