@@ -1,5 +1,5 @@
 .login-page { background:#fcfbf8; color:#18202e; min-height:100svh; display:grid; grid-template-columns:46% 54%; grid-template-rows:auto 1fr }
-.login-page header { display:flex; align-items:center; justify-content:space-between; padding:32px 5vw; grid-column:1/-1; background:linear-gradient(90deg,#18202e 46%,transparent 46%) }
+.login-page > header { display:flex; align-items:center; justify-content:space-between; padding:32px 5vw; grid-column:1/-1; background:linear-gradient(90deg,#18202e 46%,transparent 46%) }
 .wordmark { display:flex; align-items:center; gap:12px; color:white; font-size:20px; font-style:italic; font-weight:800; line-height:1 }
 .wordmark small { display:block; margin-top:6px; font:700 10px Arial,sans-serif; letter-spacing:.17em; color:#d8dee8 }
 .switch { border:1px solid #929aaa; padding:8px 18px; border-radius:28px; font-size:14px }
@@ -40,7 +40,7 @@
 .login-page [role=status] { font-size:14px; text-align:center }
 .support { border-top:1px solid #dcdfe2; margin-top:30px; padding-top:22px; font-size:15px }
 .support a { color:#18202e; font-weight:700; text-decoration:underline; text-underline-offset:4px }
-.password-dialog { width:min(100% - 32px,460px); max-height:calc(100vh - 32px); margin:auto; padding:0; overflow:auto; border:0; border-radius:18px; color:#18202e; background:#fcfbf8; box-shadow:0 28px 80px #0b1220aa,6px 6px 0 #18202e }
+.password-dialog { width:min(100% - 32px,460px); max-height:calc(100vh - 32px); margin:auto; padding:0; overflow:auto; border:0; border-radius:18px; color:#18202e; background:transparent; box-shadow:0 28px 80px #0b1220aa,6px 6px 0 #18202e }
 .password-dialog::backdrop { background:#0d1522cc; backdrop-filter:blur(3px) }
 .login-page .password-dialog-card { --inset:clamp(20px,5vw,34px); margin:0; padding:0 var(--inset) 16px; background:#fcfbf8 }
 .password-dialog [hidden] { display:none }
@@ -49,7 +49,8 @@
 .password-dialog h2 { margin:12px 0 8px; font-size:clamp(25px,5vw,32px); font-weight:750; line-height:1.15; letter-spacing:-.035em }
 .password-dialog .dialog-lead, #reset-success p { margin:0; color:#ccd4df; font-size:15px; line-height:1.55 }
 #reset-success { padding:48px 22px; background:#101722; color:white; text-align:center; outline:none }
-#reset-success h2 { margin-top:22px }
+#reset-success svg { display:block; margin:0 auto }
+#reset-success h2 { margin:18px 0 10px }
 #reset-success strong { color:#ffc066 }
 .password-dialog label { margin-top:17px }
 .password-dialog .dialog-field-error { margin-top:6px; color:#8a1f1f; font-size:13px; line-height:1.4 }
@@ -62,7 +63,7 @@
 .password-dialog .dialog-signout:disabled { cursor:wait; opacity:.65 }
 @media(max-width:760px){
  .login-page { display:block }
- .login-page header { background:#18202e; padding:16px 6%; color:white }
+ .login-page > header { background:#18202e; padding:16px 6%; color:white }
  .login-page aside { display:none }
  .login-page main { padding:32px 6% }
  .return { margin-bottom:34px }

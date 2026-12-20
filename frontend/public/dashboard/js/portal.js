@@ -1919,7 +1919,11 @@ function accountDialog(op,id){
    ?(data.passwordMode==='default'?tr('Account created. Temporary password emailed.','账号已创建，临时密码已发送到邮箱。'):tr('Account created.','账号已创建。'))
    :op==='reset'?(data.passwordMode==='default'?tr('Password reset. Temporary password emailed.','密码已重置，临时密码已发送到邮箱。'):tr('Password reset.','密码已重置。'))
    :tr('Changes saved.','已保存。');
+  const originalLabel=submit.textContent;
   submit.disabled=true;
+  form.setAttribute('aria-busy','true');
+  submit.innerHTML='<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>';
+  submit.append(op==='delete'?tr('Deleting…','删除中…'):tr('Saving…','保存中…'));
   try{
    await accountRequest(op,data);
    if((op==='change'||op==='reset')&&id===directory.me){location.replace(zh?'../login-zh.html':'../login.html');return}
@@ -1927,7 +1931,7 @@ function accountDialog(op,id){
    await accountRequest();
    render();notify(success);
   }catch(err){if(form.isConnected)error.textContent=err.message;else notify(err.message)}
-  finally{submit.disabled=false}
+  finally{form.removeAttribute("aria-busy");submit.textContent=originalLabel;submit.disabled=false}
  };
  modal=new bootstrap.Modal(editor);
  modal.show();
