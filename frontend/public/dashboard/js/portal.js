@@ -348,6 +348,33 @@ function statusFilterText(selected,labels,home){
  if(count>(home?2:1))return tr(count+' selected','已选 '+count+' 项');
  return Object.keys(labels).filter(k=>selected.has(k)).map(k=>labels[k]).join(' · ');
 }
+// Retain the checkboxes as the single source of truth for filter state.
+function syncFilterTags(group){
+ if(!group)return;
+ const boxes=[...group.querySelectorAll('input[type=checkbox]')];
+ const selected=boxes.filter(box=>box.checked);
+ const toggle=group.querySelector('.dropdown-toggle');
+ group.querySelector('.filter-tags')?.remove();
+ group.classList.add('multi-filter');
+ if(!selected.length||selected.length===boxes.length)return;
+ const tags=document.createElement('div');
+ tags.className='filter-tags';
+ tags.onclick=e=>{if(!e.target.closest('button'))toggle.click()};
+ for(const box of selected){
+  const label=box.closest('label').textContent.trim();
+  const tag=document.createElement('span');
+  tag.className='filter-tag';
+  tag.textContent=label;
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.setAttribute('aria-label',tr('Remove ','移除')+label);
+  remove.textContent='×';
+  remove.onclick=()=>{box.click();toggle.focus({preventScroll:true})};
+  tag.append(remove);
+  tags.append(tag);
+ }
+ toggle.before(tags);
+}
 function statusFilter(home=false){
  const labels=home||page==='invoices'?billingStates:stages;
  const keys=labels===billingStates?['open','overdue','paid','cancelled']:Object.keys(labels);
@@ -605,11 +632,29 @@ const pestTypes=[
  ['Wasps','黄蜂','wasp'],['Bed bugs','臭虫','床虱','bed bug'],
  ['Fleas','跳蚤','flea'],['Silverfish','衣鱼','蠹鱼']
 ];
-const pestChoices={'':tr('Select a pest type','请选择虫害类型'),
+const pestChoices={
  ...Object.fromEntries(pestTypes.map(([en,cn])=>[en,tr(en,cn)])),other:tr('Other pest','其他虫害')};
 function pestSelection(value){
  const key=value.trim().toLowerCase();
  return key?pestTypes.find(names=>names.some(name=>name.toLowerCase()===key))?.[0]||'other':'';
+}
+// Keep the existing human-readable pest field used by reports and invoices.
+function bookingPests(value){
+ const parts=value.split(' · '),keys=[];
+ while(parts.length){
+  const key=pestSelection(parts[0]);
+  if(!key||key==='other'||keys.includes(key))break;
+  keys.push(key);
+  parts.shift();
+ }
+ const custom=parts.join(' · ');
+ if(custom)keys.push('other');
+ return {keys,custom};
+}
+function bookingPestText(keys,custom,original){
+ const before=bookingPests(original);
+ if(before.custom===custom&&keys.length===before.keys.length&&keys.every(key=>before.keys.includes(key)))return original;
+ return keys.map(key=>key==='other'?custom:pestChoices[key]).join(' · ');
 }
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
 const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
@@ -1123,6 +1168,8 @@ function enhanceSelects(container){
    el.dataset.toggle='select2';
    jq(el).select2({
      width:'100%',...(el.name==='stockChoice'?{placeholder:tr('Search consumables','搜索库存耗材')}:{}),language:zh?'zh-CN':'en',
+     ...(el.multiple?{closeOnSelect:false}:{}),
+     ...(el.name==='pest'?{placeholder:tr('Select one or more pests','请选择虫害类型（可多选）')}:{}),
      minimumResultsForSearch:searchable?0:Infinity,
      dropdownParent:container===editor?jq(editor):jq(document.body)
    });
@@ -1130,7 +1177,7 @@ function enhanceSelects(container){
    trigger.setAttribute('aria-label',label);
    const inlineSearch=el.nextElementSibling.querySelector('.select2-search__field');
    if(inlineSearch)inlineSearch.setAttribute('aria-label',tr('Search options','搜索选项')+' · '+label);
-   if(searchable)jq(el).on('select2:open.portal',()=>{
+   if(searchable&&!el.multiple)jq(el).on('select2:open.portal',()=>{
      const field=document.querySelector('.select2-container--open .select2-search__field');
      if(field){field.placeholder=tr('Search','搜索');field.setAttribute('aria-label',tr('Search options','搜索选项')+' · '+label);field.focus()}
    });
@@ -1340,17 +1387,18 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    previousPlace=address;
   });
   const f=form.elements;
+  f.pest.multiple=true;
   const syncPest=()=>{
-   const other=f.pest.value==='other';
+   const other=jq(f.pest).val().includes('other');
    f.otherPest.closest('.col-sm-6').hidden=f.otherPest.disabled=!other;
    f.otherPest.required=other;
   };
   f.otherPest.labels[0].insertAdjacentHTML('beforeend',' <span class="text-danger">*</span>');
   jq(f.pest).on('change.portal',syncPest);
   const setPest=value=>{
-   const key=pestSelection(value);
-   f.otherPest.value=key==='other'?value:'';
-   jq(f.pest).val(key).trigger('change');
+   const {keys,custom}=bookingPests(value);
+   f.otherPest.value=custom;
+   jq(f.pest).val(keys).trigger('change');
   };
   setPest(data.pest??data.issue??'');
   if(f.bookingType){
@@ -1374,7 +1422,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
     section.hidden=parent.disabled=!follow;
     parent.required=f.customer.disabled=follow;
     if(follow){
-     draft={customer:f.customer.value,place:f.place.value,pest:f.pest.value,otherPest:f.otherPest.value};
+     draft={customer:f.customer.value,place:f.place.value,pest:jq(f.pest).val(),otherPest:f.otherPest.value};
      chooseParent();
     }else{
      hint.hidden=true;
@@ -1405,14 +1453,13 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
   form.classList.add('was-validated');
   if(kind==='visits'&&stage==='booking'&&store.period(v.time)==='unknown')return error(tr('Choose a service time.','请选择服务时间。'));
   if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
-  if(v.pest==='other'&&!v.otherPest&&form.elements.otherPest){
+  if(form.elements.otherPest?.required&&!v.otherPest){
    form.elements.otherPest.focus();
    return error(tr('Enter the pest name.','请填写其他虫害名称。'));
   }
   if([...form.querySelectorAll('[required]')].some(el=>!el.value.trim()))return error(tr('Complete all required fields.','请填写必填项。'));
   if(kind==='visits'&&stage==='booking'){
-   if(v.pest==='other')v.pest=v.otherPest;
-   else v.pest=pestSelection(data.pest||'')===v.pest?data.pest:pestChoices[v.pest];
+   v.pest=bookingPestText(jq(form.elements.pest).val(),v.otherPest||'',data.pest||'');
    delete v.otherPest;
   }
   if(stage==='invoice'){
@@ -1766,6 +1813,7 @@ function drawPortal(db){
   syncPort();
  }
  enhanceSelects($('#content'));
+ syncFilterTags(document.querySelector('#home-invoice-status,#stage-filter'));
  if(page==='inventory')bindStock();
  if($('#search')){search();$('#search').oninput=e=>{query=e.target.value;search()}}
  if($('#range')){
@@ -1788,6 +1836,7 @@ function drawPortal(db){
   if(input.checked)selected.add(input.value);
   else selected.delete(input.value);
   e.currentTarget.querySelector('button span').textContent=statusFilterText(selected,labels,home);
+  syncFilterTags(e.currentTarget);
   if(!home)return search();
   homePages.invoices=1;
   refreshHomeInvoices(e.target.closest('[data-home-list]'),read());

@@ -328,6 +328,7 @@
  function updateFilterControls(){
   const label=document.querySelector('#notification-type-filter .notification-filter-label');
   if(label)label.textContent=typeFilterText();
+  syncFilterTags(document.querySelector('#notification-type-filter'));
  }
  function bindDatePicker(){
   if(typeof flatpickr!=='function')return;
@@ -401,6 +402,7 @@
   const content=document.getElementById('content');
   content.innerHTML=pageShell();
   enhanceSelects(content);
+  updateFilterControls();
   jq(content).find('#notification-read-filter,#notification-state-filter').on('change.portal',e=>{
    state.filters[e.target.id==='notification-read-filter'?'read':'state']=e.target.value;
    state.page.page=1;loadList();

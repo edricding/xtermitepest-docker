@@ -108,8 +108,8 @@
         "Bookings and follow-ups"
       ],
       [
-        "从工作台或服务记录点预约，选新订单和客户。地址默认来自档案，异地上门时改本单地址。选择虫害类型。选其他虫害时必须填写名称。填写日期、时间和技术员，补充门禁等说明后保存。",
-        "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Select a pest type. If you choose Other pest, enter its name. Add the date, time, technician and access notes, then save."
+        "从工作台或服务记录点预约，选新订单和客户。地址默认来自档案，异地上门时改本单地址。可同时选择多种虫害。若同时选了其他虫害，还须填写具体名称。填写日期、时间和技术员，补充门禁等说明后保存。",
+        "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Select one or more pest types. If you choose Other pest, enter its name. Add the date, time, technician and access notes, then save."
       ],
       [
         "按服务编号、日期和状态找单。眼睛打开详情，铅笔编辑。只有管理员能新建和编辑预约。签署前由管理员改派，修改后复核未签报告。",
@@ -383,8 +383,8 @@
         "Notifications and incidents"
       ],
       [
-        "从铃铛查看全部通知，按类型、日期、已读或处理状态筛选。点开业务通知去对应记录。标已读只影响自己的提醒，不会自动收款、补货或完成跟进。",
-        "Open all notifications from the bell. Filter by type, date, read or resolution status. Open a business alert to reach its record. Marking it read only changes your inbox. It does not collect funds, replenish stock or complete follow-ups."
+        "从铃铛查看全部通知，按类型、日期、已读或处理状态筛选。部分选中时，点标签右侧的 × 可移除该类型。点开业务通知去对应记录。标已读只影响自己的提醒，不会自动收款、补货或完成跟进。",
+        "Open all notifications from the bell. Filter by type, date, read or resolution status. When you select a subset of types, use × on a tag to remove it. Open a business alert to reach its record. Marking it read only changes your inbox. It does not collect funds, replenish stock or complete follow-ups."
       ],
       [
         "启用主机监控后，服务器异常先核对网站和登录；备份异常请运维检查最近上传；磁盘达到 85% 请排查占用，低于 80% 自动解除。不要自行删除归档或数据库。",
