@@ -66,9 +66,9 @@ function confirmInvoiceState(btn){
   const choice=$('#return-stock');
   if(choice&&!choice.value)return fail(tr('Choose how to handle stock.','请选择库存处理方式。'));
   const button=e.currentTarget;
-  button.disabled=true;
+  setButtonBusy(button,true);
   try{await writeLedger('/api/invoices/status',{number,state,expected:v.paymentState,expectedPaid:String(v.paidCents),expectedRefunded:String(v.refundedCents),restock:choice?.value||'no'})}
-  catch(err){button.disabled=false;return fail(err.message)}
+  catch(err){setButtonBusy(button,false);return fail(err.message)}
   history.replaceState(null,'',invoiceLink(v));
   closeForm();
   render();
@@ -80,6 +80,6 @@ function confirmInvoiceState(btn){
  if(stockChoice){
   const confirm=$('#confirm-invoice');
   confirm.disabled=true;
-  jq(stockChoice).on('change.portal',()=>{confirm.disabled=!stockChoice.value});
+  jq(stockChoice).on('change.portal',()=>{confirm.disabled=busyButtons.has(confirm)||!stockChoice.value});
  }
 }

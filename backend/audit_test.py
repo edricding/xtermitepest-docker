@@ -125,16 +125,16 @@ def main():
     phone_two = '05'+f'{int(run[::-1],16) % 100000000:08d}'
     payload = dict(name=customer_name, phone=phone_one, email=customer_email,
                    address='1 Audit Lane '+run, notes=notes_one, avatar='default')
-    created = ok(staff.post('/api/customers', json=payload), 201).get_json()
+    created = ok(manager.post('/api/customers', json=payload), 201).get_json()
     # The same revision with no business change is a successful request but not a second log.
-    ok(staff.put('/api/customers/'+created['id'], json=dict(payload, revision=created['revision'])), 200)
+    ok(manager.put('/api/customers/'+created['id'], json=dict(payload, revision=created['revision'])), 200)
     assert scalar("SELECT COUNT(*) FROM audit_logs WHERE module='customers' AND action='updated' AND entity_id=%s",
                   (created['id'],)) == 0
     # If writing the audit row fails, the customer update itself must roll back.
     changed_payload = dict(payload, phone=phone_two, notes=notes_two, revision=created['revision'])
     try:
         with patch.object(audit, 'record', side_effect=RuntimeError('audit insert failed')):
-            response = staff.put('/api/customers/'+created['id'], json=changed_payload)
+            response = manager.put('/api/customers/'+created['id'], json=changed_payload)
             status = response.status_code
     except RuntimeError as error:
         assert str(error) == 'audit insert failed'
@@ -143,7 +143,7 @@ def main():
     assert scalar('SELECT phone FROM customers WHERE id=%s', (created['id'],)) == phone_one
     assert scalar("SELECT COUNT(*) FROM audit_logs WHERE module='customers' AND action='updated' AND entity_id=%s",
                   (created['id'],)) == 0
-    ok(staff.put('/api/customers/'+created['id'], json=changed_payload), 200)
+    ok(manager.put('/api/customers/'+created['id'], json=changed_payload), 200)
     ok(staff.post('/api/logout', json={}), 204)
     ok(manager.post('/api/accounts/status', json=dict(id=staff_id, active='no')), 204)
     ok(manager.post('/api/accounts/status', json=dict(id=staff_id, active='yes')), 204)
@@ -155,7 +155,8 @@ def main():
     assert any(item['actor']['name'] == renamed for item in actor_result['items'])
     assert any(actor['id'] == staff_id for actor in actor_result['actors'])
     assert any(item['action'] == 'logged_in' for item in actor_result['items'])
-    changed_row = next(item for item in actor_result['items'] if item['module'] == 'customers' and item['action'] == 'updated')
+    customer_events = ok(manager.get(f'/api/audit-logs?q={run}&modules=customers&limit=100'),200).get_json()
+    changed_row = next(item for item in customer_events['items'] if item['module'] == 'customers' and item['action'] == 'updated')
     detail = ok(manager.get('/api/audit-logs/'+str(changed_row['id'])), 200).get_json()
     assert detail['beforeData'] == {'phone': phone_one}
     assert detail['afterData']['phone'] == phone_two and detail['afterData']['notes_changed'] is True

@@ -330,7 +330,7 @@ function openExpenseDialog(mode,record){
   body.set('amount',values.amount);body.set('employeeId',values.employeeId);body.set('serviceId',values.serviceId);body.set('notes',values.notes);
   if(editing){body.set('version',String(current.version));body.set('removeReceipt',remove?.checked?'1':'0');if(file&&remove?.checked)remove.checked=false}
   else body.set('requestId',requestId);
-  submit.disabled=true;
+  setButtonBusy(submit,true);
   try{
    const result=await submitExpenseRequest(editing?'/api/expenses/'+current.id:'/api/expenses',{method:editing?'PUT':'POST',body},error,
     async()=>{await loadExpenses()});
@@ -338,7 +338,7 @@ function openExpenseDialog(mode,record){
    if(form.isConnected)closeForm();
    await loadExpenses();
    notify(editing?tr('Expense updated.','支出已修改。'):tr('Expense added.','支出已新增。'));
-  }finally{if(form.isConnected)submit.disabled=false}
+  }finally{if(form.isConnected)setButtonBusy(submit,false)}
  };
 }
 function openExpenseVoid(record){
@@ -360,14 +360,14 @@ function openExpenseVoid(record){
   error.textContent='';
   const reason=form.querySelector('#expense-void-reason').value.trim();
   if(!reason){error.textContent=tr('Enter a reason for voiding this expense.','请填写作废原因。');form.querySelector('#expense-void-reason').focus();return}
-  submit.disabled=true;
+  setButtonBusy(submit,true);
   try{
    const result=await submitExpenseRequest('/api/expenses/'+record.id+'/void',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:String(record.version),reason})},error,
     async()=>{await loadExpenses()});
    if(result===null)return;
    if(form.isConnected)closeForm();
    await loadExpenses();notify(tr('Expense voided.','支出已作废。'));
-  }finally{if(form.isConnected)submit.disabled=false}
+  }finally{if(form.isConnected)setButtonBusy(submit,false)}
  };
 }
 document.addEventListener('click',event=>{

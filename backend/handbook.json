@@ -36,8 +36,8 @@
         "Verify the address before resetting a password from Actions. This signs the user out. Check spam and Email settings if delivery fails. Keep passwords out of customer notes."
       ],
       [
-        "员工可以查建客户和创建预约，只能查看自己负责的订单及相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
-        "Staff can manage customers and book work. They see only their assigned jobs and related files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
+        "管理员负责客户建档、查重和预约。员工在所有用户下打开设置，点击修改密码。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
+        "Admins manage customers, duplicate checks and bookings. Staff can change their password under All users → Settings. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
       ]
     ]
   },
@@ -112,8 +112,8 @@
         "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Enter pest, date, time, technician and access notes, then save."
       ],
       [
-        "按服务编号、日期和状态找单。眼睛打开详情，铅笔编辑。员工首次指派给别人后自己将看不到该单。签署前由管理员改派，修改后复核未签报告。",
-        "Find a job by code, date and status. Use the eye for details and the pencil to edit. Staff who assign work to someone else lose access to it. Admins can reassign before signing. Review any unsigned report again after changes."
+        "按服务编号、日期和状态找单。眼睛打开详情，铅笔编辑。只有管理员能新建和编辑预约。签署前由管理员改派，修改后复核未签报告。",
+        "Find a job by code, date and status. Use the eye for details and the pencil to edit. Only admins can create and edit bookings. Admins can reassign before signing. Review any unsigned report again after changes."
       ],
       [
         "验收选需要跟进后，重新预约并选跟进订单，从列表选前一单，再填新上门时间。连续跟进时每次选最近需跟进的一单，从详情回看整条记录。",
@@ -129,8 +129,8 @@
         "Inspection, quote and signature"
       ],
       [
-        "打开委派任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，上传事前照片并确认付款方式。",
-        "Filter Assigned tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Add before photos and confirm the payment method."
+        "打开当前任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，上传事前照片并确认付款方式。",
+        "Filter Current tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Add before photos and confirm the payment method."
       ],
       [
         "搜索耗材并填写用量，库存行沿用售价。人工等项目另加描述、数量和单价。核对总报价后保存，打开初检报告交给客户阅读。此时报价尚未扣库存。",

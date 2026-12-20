@@ -287,7 +287,7 @@ def manage(action):
     return '',204
 
 
-# Customers are shared by authenticated staff and administrators.
+# Only administrators manage the customer directory.
 CUSTOMER_COLUMNS = 'id,name,phone,email,address,notes,avatar'
 CUSTOMER_WRITE_LOCK = 'xt-customer-write'
 CUSTOMER_NO_STORE = {'Cache-Control': 'private, no-store'}
@@ -311,7 +311,7 @@ def release_customer_write_lock(cur):
 @app.get('/api/customers')
 def customers():
     with db() as conn, conn.cursor() as cur:
-        identity(cur)
+        if identity(cur)[1]!='admin': abort(403)
         cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers ORDER BY name,id')
         response = app.json.response([customer_record(row) for row in cur.fetchall()])
         response.headers['Cache-Control'] = 'private, no-store'
@@ -322,6 +322,7 @@ def check_customer_duplicates():
     with db() as conn, conn.cursor() as cur:
         conn.begin()
         actor,role = identity(cur)
+        if role!='admin': abort(403)
         data = payload()
         target = data.get('customerId', '').strip() or None
         if target:
@@ -360,6 +361,7 @@ def save_customer(customer_id=None):
         try:
             conn.begin()
             actor,role=identity(cur)
+            if role!='admin': abort(403)
             data = payload()
             source=data.get('enquiryId')
             if source:
@@ -535,6 +537,11 @@ def services():
         rows = cur.fetchall()
         result=[with_media(cur,service_row(row)) if row[9]!='booked' else service_row(row) for row in rows]
         if role!='admin':
+            cur.execute('''SELECT DISTINCT c.id,c.name,c.phone,c.email,c.address,c.avatar
+                FROM customers c JOIN services s ON s.customer_id=c.id WHERE s.technician_id=%s''',(actor,))
+            contacts={r[0]:dict(zip(('id','name','phone','email','address','avatar'),r)) for r in cur.fetchall()}
+            for item in result:
+                item['assignedContact']=contacts.get(item['customer'])
             # Suppress duplicate follow-up prompts without returning another technician's order.
             cur.execute('''SELECT child.parent_id FROM services child JOIN services parent
                 ON child.parent_id=parent.id WHERE parent.technician_id=%s AND child.technician_id<>%s''',(actor,actor))
@@ -552,6 +559,7 @@ def save_service(service_id=None):
     with db() as conn, conn.cursor() as cur:
         conn.begin()
         actor,role = identity(cur)
+        if role!='admin' and (not service_id or action=='booking'): abort(403)
         current = None
         child = None
         previous_service = None

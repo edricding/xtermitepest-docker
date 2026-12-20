@@ -232,12 +232,12 @@ def main():
     assert len(third_a) == 1 and third_a[0]['id'] not in (first_a[0]['id'], b_assigned[0]['id'])
     assert third_a[0]['unread'] and summary(a)['unread'] == 1
 
-    # A creates an order for themself: no self-assignment notification.
+    # Staff cannot book for themselves or another technician.
     before = summary(a)['unread']
-    self_service = create_booking(a, customer_id, a_id, future, '10:00')
+    for technician in (a_id,b_id):
+        ok(a.post('/api/services',json=booking_payload(customer_id,technician,future,'10:00')),403)
     assert summary(a)['unread'] == before
-    assert for_subject(a, 'service.assigned', 'serviceId', self_service['id']) == []
-    employee_created = create_booking(a, customer_id, b_id, future, '10:30')
+    employee_created = create_booking(manager, customer_id, b_id, future, '10:30')
     assert all(row['id'] != employee_created['id'] for row in ok(a.get('/api/services'), 200).json)
     assert for_subject(a, 'service.assigned', 'serviceId', employee_created['id']) == []
     created_for_b = for_subject(b, 'service.assigned', 'serviceId', employee_created['id'])

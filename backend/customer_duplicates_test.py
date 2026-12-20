@@ -123,7 +123,7 @@ def main():
     a_phone, b_phone = mobile(1), mobile(2)
     a_email = f'Case.A-{run}@Example.Invalid'
     b_email = f'case.b-{run}@example.invalid'
-    a = save_new(staff, 'A Original', a_phone, a_email)
+    a = save_new(admin2, 'A Original', a_phone, a_email)
     with db() as conn, conn.cursor() as cur:
         cur.execute('SELECT phone,email,phone_normalized,email_normalized FROM customers WHERE id=%s', (a['id'],))
         raw_phone, raw_email, normalized_phone, normalized_email = cur.fetchone()
@@ -131,14 +131,14 @@ def main():
         assert normalized_phone == '+61' + a_phone[1:]
         assert normalized_email == a_email.lower()
 
-    assert not check_phone(staff, '', a_email.replace('Case', 'Casé'))['matches']
-    ok(staff.post('/api/customers/duplicate-check', json={'email': 'İ'*246+'@a.test'}), 422)
+    assert not check_phone(admin2, '', a_email.replace('Case', 'Casé'))['matches']
+    ok(admin2.post('/api/customers/duplicate-check', json={'email': 'İ'*246+'@a.test'}), 422)
     for raw in (a_phone, variant_intl(a_phone), '+61' + a_phone[1:], f'({a_phone[:2]}) {a_phone[2:6]} {a_phone[6:]}'):
-        result = check_phone(staff, raw, '')
+        result = check_phone(admin2, raw, '')
         assert [m['id'] for m in result['matches']] == [a['id']], raw
         assert result['matches'][0]['matched'] == ['phone']
         assert result['confirmationToken'] and result['expiresAt']
-    result = check_phone(staff, mobile(99), f'  {a_email.upper()}  ')
+    result = check_phone(admin2, mobile(99), f'  {a_email.upper()}  ')
     assert result['matches'][0]['id'] == a['id'] and result['matches'][0]['matched'] == ['email']
     both = check_phone(admin, variant_intl(a_phone), a_email.upper())
     assert both['matches'][0]['matched'] == ['phone', 'email']
@@ -160,24 +160,24 @@ def main():
         cur.execute('SELECT matched_customer_ids FROM customer_duplicate_confirmations WHERE customer_id=%s', (c['id'],))
         assert set(json.loads(cur.fetchone()[0])) == {a['id'], b_base['id']}
 
-    # Unconfirmed direct API create is rejected; staff confirms an email duplicate with a new mobile.
-    unconfirmed = dict(name=prefix + 'B Staff Confirmed', phone=mobile(10),
+    # Unconfirmed direct API create is rejected; admin2 confirms an email duplicate with a new mobile.
+    unconfirmed = dict(name=prefix + 'B Second admin Confirmed', phone=mobile(10),
                        address='12 Synthetic Street', email=a_email.upper())
-    conflict = ok(staff.post('/api/customers', json=unconfirmed), 409).get_json()
+    conflict = ok(admin2.post('/api/customers', json=unconfirmed), 409).get_json()
     assert conflict['error'] == 'duplicate_customers' and {m['id'] for m in conflict['matches']} == {a['id']}
     admin_token = conflict['confirmationToken']
     with db() as conn, conn.cursor() as cur:
         cur.execute('SELECT COUNT(*) FROM customers WHERE name=%s', (unconfirmed['name'],))
         assert cur.fetchone()[0] == 0
-    # A token belongs to the actor who requested it. Staff receives a separate email-cased challenge.
+    # A token belongs to the actor who requested it. Second admin receives a separate email-cased challenge.
     ok(admin.post('/api/customers', json=dict(unconfirmed,
         duplicateConfirmationToken=admin_token, duplicateReason='Shared email only admin')), 409)
-    staff_token = check_phone(staff, unconfirmed['phone'], unconfirmed['email'])['confirmationToken']
-    ok(staff.post('/api/customers', json=dict(unconfirmed,
+    staff_token = check_phone(admin2, unconfirmed['phone'], unconfirmed['email'])['confirmationToken']
+    ok(admin2.post('/api/customers', json=dict(unconfirmed,
         duplicateConfirmationToken=staff_token, duplicateReason='   ')), 400)
-    ok(staff.post('/api/customers', json=dict(unconfirmed,
+    ok(admin2.post('/api/customers', json=dict(unconfirmed,
         duplicateConfirmationToken=staff_token, duplicateReason='x' * 501)), 400)
-    b = save_new(staff, 'B Staff Confirmed', unconfirmed['phone'], unconfirmed['email'],
+    b = save_new(admin2, 'B Second admin Confirmed', unconfirmed['phone'], unconfirmed['email'],
                  duplicateConfirmationToken=staff_token, duplicateReason='  Family shares this email  ')
     assert b['phone'] == unconfirmed['phone'] and b['email'] == unconfirmed['email'].upper()
     with db() as conn, conn.cursor() as cur:
@@ -186,12 +186,12 @@ def main():
         cur.execute('''SELECT actor_id,reason,action,matched_customer_ids FROM customer_duplicate_confirmations
                        WHERE customer_id=%s''', (b['id'],))
         audit = cur.fetchall()
-        assert len(audit) == 1 and audit[0][0] == staff_id and audit[0][1] == 'Family shares this email'
+        assert len(audit) == 1 and audit[0][0] == second_admin_id and audit[0][1] == 'Family shares this email'
         assert audit[0][2] == 'create' and json.loads(audit[0][3]) == [a['id']]
         cur.execute('SELECT used_at FROM customer_duplicate_challenges WHERE token_hash=%s',
                     (hashlib.sha256(staff_token.encode()).digest(),))
         assert cur.fetchone()[0] is not None
-    ok(staff.post('/api/customers', json=dict(unconfirmed,
+    ok(admin2.post('/api/customers', json=dict(unconfirmed,
         duplicateConfirmationToken=staff_token, duplicateReason='Replay must fail')), 409)
     with db() as conn, conn.cursor() as cur:
         cur.execute('SELECT COUNT(*) FROM customers WHERE name=%s', (unconfirmed['name'],))
@@ -261,7 +261,7 @@ def main():
     race_phone = mobile(7)
     first, second = app.test_client(), app.test_client()
     for client in (first, second):
-        ok(client.post('/api/login', json=dict(email='staff@example.invalid', password=staff_password)), 204)
+        ok(client.post('/api/login', json=dict(email='admin@example.invalid', password=password)), 204)
     race = [dict(name=prefix + 'Race One', phone=variant_intl(race_phone), address='Race Street'),
             dict(name=prefix + 'Race Two', phone=race_phone, address='Race Street')]
     responses = concurrent([(first, race[0]), (second, race[1])])

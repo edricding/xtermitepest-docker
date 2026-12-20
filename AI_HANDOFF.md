@@ -48,7 +48,7 @@ git ls-remote origin refs/heads/feature/customers
 | 财务概览和报表 | backend/reports.py、`/api/finance/summary` 与 `/api/finance/details`、dashboard/js/finance-reports.js、dashboard/css/portal.css；只读经营利润/现金流口径见 [财务报表](docs/financial-reports.md)，页面、Boron/ApexCharts 来源和 URL/API 映射见 [财务前端](docs/finance-frontend.md)。仅管理员，只使用后端整数澳分，不改财务算法或写账本。 |
 | 表结构和发布 | backend/schema.sql、backend/migrations、backend/migrate.py、compose.dev.yml、.github/workflows/release.yml。见[数据库](docs/database.md)和[运维](docs/operations.md)。 |
 
-员工可查建客户和新建订单。员工只看本人负责的服务、发票及附件，可开实收为零的待付款发票。确认收款、作废、改派、管理库存、查看采购成本、管理系统设置仅管理员可操作。本人改密可用。对所有接口按当前会话做权限检查，包括用已知 ID 直接打开详情和文件。导航隐藏只管显示。公开接口只返回允许公开的字段。
+客户列表、查重、建档和预约派单仅限管理员。员工只看本人负责的服务、发票及附件，可开实收为零的待付款发票。确认收款、作废、改派、管理库存、查看采购成本、管理系统设置仅管理员可操作。本人改密可用。对所有接口按当前会话做权限检查，包括用已知 ID 直接打开详情和文件。导航隐藏只管显示。公开接口只返回允许公开的字段。
 
 ## 本地验证
 

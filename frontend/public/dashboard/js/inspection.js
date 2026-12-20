@@ -107,7 +107,7 @@ function signReport(visit){
   const db=read(),current=db.visits.find(x=>x.id===visit.id)?.inspectionReport;
   if(current?.revision!==r.revision||current.approval)return fail(tr('This report has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
   const approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
-  button.disabled=true;
+  setButtonBusy(button,true);
   const finish=portalBusy.begin(form,tr('Archiving signed report','正在归档签署报告'),0);
   try{
    const page=await openServicePdf({...visit,inspectionReport:{...r,approval}},'inspection',true);
@@ -119,7 +119,7 @@ function signReport(visit){
    body.set('page',page.blob,'report.jpg');
    await saveArchive('approve',visit,body);
   }catch(err){
-   button.disabled=false;
+   setButtonBusy(button,false);
    return fail(err.message);
   }finally{finish()}
   editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Report signed','报告已签署'))},{once:true});

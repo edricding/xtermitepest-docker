@@ -135,11 +135,11 @@ function stockDialog(op,id){
    return fail(tr('Enter a whole number from 0 to 4,294,967,295 for the low stock threshold, or leave it blank.','库存预警数量请填写 0 至 4,294,967,295 的整数，或留空。'));
   const button=form.querySelector('.modal-footer .btn-secondary,.modal-footer .btn-danger');
   if(button?.disabled)return;
-  if(button)button.disabled=true;
+  if(button)setButtonBusy(button,true);
   try{
    await writeLedger('/api/products',{...v,op,id,revision:x?.revision});
    closeForm();render();notify(tr('Saved','已保存'));
   }catch(err){fail(err.message)}
-  finally{if(button)button.disabled=false}
+  finally{if(button)setButtonBusy(button,false)}
  };
 }

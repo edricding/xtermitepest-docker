@@ -462,7 +462,10 @@ body:has(.photo-viewer[open]){overflow:hidden}
 [data-invoice-state="cancelled"]:is(:hover,:focus-visible) .ti {color:inherit}
 
 /* Account dialog: target summary, password mode and Boron input groups. */
-.account-target-card{padding:12px 14px;border:1px solid var(--bs-border-color);border-left:4px solid #f0a23c;border-radius:9px;background:#f8f6f1}
+.account-target-card dt{color:var(--bs-secondary-color);font-weight:500}
+.account-target-card dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+.input-group .btn,.input-group button,.input-group .btn:is(:hover,:focus,:active){box-shadow:none!important}
+.account-target-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;padding:12px 14px;border:1px solid var(--bs-border-color);border-left:4px solid #f0a23c;border-radius:9px;background:#f8f6f1}
 .account-password-mode{padding-top:4px}
 .account-password-mode .form-check{padding-left:0;display:flex;align-items:center;gap:8px;min-height:28px}
 .account-password-mode .form-check-input{margin:0}

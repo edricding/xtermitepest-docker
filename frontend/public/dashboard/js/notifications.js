@@ -482,7 +482,7 @@
    // Recheck ownership even for read notices, then refresh the SPA data
    // so a just-assigned order can open before the next directory poll.
    const origin=location.hash;
-   if(!item||!await markRead(id))return;
+   if(!item||!await withBusyButton(open,()=>markRead(id)))return;
    try{
     if(item.type==='stock.low')await loadLedger();
     else await Promise.all([loadServices(),loadCustomers(),loadLedger()]);
@@ -494,9 +494,9 @@
    return;
   }
   const read=event.target.closest('[data-notification-read]');
-  if(read){event.preventDefault();await markRead(Number(read.dataset.notificationRead));return;}
+  if(read){event.preventDefault();await withBusyButton(read,()=>markRead(Number(read.dataset.notificationRead)));return;}
   const all=event.target.closest('[data-notification-read-all]');
-  if(all){event.preventDefault();await markAllRead();return;}
+  if(all){event.preventDefault();await withBusyButton(all,markAllRead);return;}
   const retry=event.target.closest('[data-notification-retry]');
   if(retry){
    event.preventDefault();

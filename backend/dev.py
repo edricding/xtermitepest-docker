@@ -50,16 +50,21 @@ if os.environ['XT_ENV']=='ci':
     sample = dict(name='Test customer',phone='0400000000',address='Test Street',notes='中文备注')
     check(client.get('/api/customers'),401)
     check(staff.post('/api/login',json=dict(email='staff@example.invalid',password=password+'2')),204)
+    booking_admin=app.test_client()
+    check(booking_admin.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)
+    check(staff.get('/api/customers'),403)
+    check(staff.post('/api/customers',json=sample),403)
+    check(staff.post('/api/customers/duplicate-check',json=sample),403)
     for key in ('name','phone','address'):
-        check(staff.post('/api/customers',json={**sample,key:' '}),400)
-    check(staff.post('/api/customers',json={**sample,'avatar':'boar'}),400)
-    created = staff.post('/api/customers',json=sample)
+        check(booking_admin.post('/api/customers',json={**sample,key:' '}),400)
+    check(booking_admin.post('/api/customers',json={**sample,'avatar':'boar'}),400)
+    created = booking_admin.post('/api/customers',json=sample)
     check(created,201)
     record = created.get_json()
     path = '/api/customers/'+record['id']
-    check(staff.put(path,json={**record,'address':'New address'}),200)
-    check(staff.put(path,json=record),409)
-    assert any(c['address']=='New address' and c['notes']==sample['notes'] for c in staff.get('/api/customers').get_json())
+    check(booking_admin.put(path,json={**record,'address':'New address'}),200)
+    check(booking_admin.put(path,json=record),409)
+    assert any(c['address']=='New address' and c['notes']==sample['notes'] for c in booking_admin.get('/api/customers').get_json())
 
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
@@ -67,8 +72,10 @@ if os.environ['XT_ENV']=='ci':
     tech = staff.get('/api/directory').get_json()['me']
     booking = dict(customer=record['id'],staff=tech,day=day,time='11:59',place='Site',pest='Ants')
     check(client.get('/api/services'),401)
-    check(staff.post('/api/services',json={**booking,'staff':'missing'}),400)
-    created = staff.post('/api/services',json=booking)
+    check(staff.post('/api/services',json=booking),403)
+    check(staff.put(path,json=record),403)
+    check(booking_admin.post('/api/services',json={**booking,'staff':'missing'}),400)
+    created = booking_admin.post('/api/services',json=booking)
     check(created,201)
     visit = created.get_json()
     path = '/api/services/'+visit['id']
@@ -76,14 +83,17 @@ if os.environ['XT_ENV']=='ci':
         return client.get('/api/availability').get_json()[day]
     assert slots()==dict(am=False,pm=True)
     change = {**booking,'revision':visit['revision'],'time':'12:00'}
+    check(staff.put(path,json=change),403)
+    contact=staff.get('/api/services').json[0]['assignedContact']
+    assert contact['id']==record['id'] and 'notes' not in contact
     check(other.put(path,json=change),403)
     check(staff.put(path,json={**change,'staff':'admin'}),403)
     assert other.get('/api/services').json==[]
     assert other.get('/api/ledger').json['busy'][day]==slots()
-    moved = staff.put(path,json=change)
+    moved = booking_admin.put(path,json=change)
     check(moved,200)
     assert moved.get_json()['code']==visit['code'] and slots()==dict(am=True,pm=False)
-    check(staff.put(path,json=change),409)
+    check(booking_admin.put(path,json=change),409)
     def review(row):
         url = '/api/services/'+row['id']
         import io,json
@@ -292,20 +302,20 @@ if os.environ['XT_ENV']=='ci':
                 bill.update(scoped['bank'])
                 check(transfer(),201)
             revision=approved.json['revision']
-            check(staff.put(url,json={**booking,'revision':revision}),409)
+            check(booking_admin.put(url,json={**booking,'revision':revision}),409)
             summary=staff.post(url+'/archive/summary',data=dict(revision=revision,stage='followup',result='Monitor',photos=picture()))
             check(summary,200)
             check(staff.get(summary.json['photoUrls']['after'][0]),200)
     review(moved.get_json())
     check(other.post('/api/services',json={**booking,'parentVisitId':visit['id'],'time':'13:00'}),403)
     follow = {**booking,'parentVisitId':visit['id']}
-    check(staff.post('/api/services',json=follow),409)
+    check(booking_admin.post('/api/services',json=follow),409)
     follow['time']='13:00'
-    second = staff.post('/api/services',json=follow)
+    second = booking_admin.post('/api/services',json=follow)
     check(second,201)
-    check(staff.post('/api/services',json=follow),409)
+    check(booking_admin.post('/api/services',json=follow),409)
     review(second.get_json())
-    check(staff.post('/api/services',json={**follow,'parentVisitId':second.get_json()['id'],'time':'14:00'}),201)
+    check(booking_admin.post('/api/services',json={**follow,'parentVisitId':second.get_json()['id'],'time':'14:00'}),201)
     assert len(staff.get('/api/services').get_json())==3
 
     manager=app.test_client()

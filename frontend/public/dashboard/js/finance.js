@@ -123,11 +123,11 @@ function cashForm(v,kind){
    review.textContent=[paymentKind(kind),money(amount),methods[data.method],fmt(data.date)].join(' · ');
    submit.textContent=tr('Confirm','确认登记');return;
   }
-  submit.disabled=true;
+  setButtonBusy(submit,true);
   try{
    await writeLedger('/api/payments',{...data,kind,requestId:key,number:v.invoiceNo,expected:v.paymentState,expectedPaid:String(v.paidCents),expectedRefunded:String(v.refundedCents)});
    if(form.isConnected)closeForm();
    render();notify(tr('Transaction recorded.','流水已登记。'));
-  }catch(err){error.textContent=err.message;submit.disabled=false}
+  }catch(err){error.textContent=err.message;setButtonBusy(submit,false)}
  };
 }

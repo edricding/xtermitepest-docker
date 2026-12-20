@@ -382,14 +382,14 @@ function openPayrollDialog(mode,record,cloneRecord){
   if(payload.kind==='salary'&&end<start){error.textContent=tr('The payroll period end cannot be before its start.','工资周期结束日期不能早于开始日期。');return}
   if(!computed.valid){error.textContent=computed.message;return}
   if(editing)payload.version=String(current.version);else payload.requestId=requestId;
-  submit.disabled=true;
+  setButtonBusy(submit,true);
   try{
    const result=await payrollSubmit(editing?'/api/payroll/'+current.id:'/api/payroll',{method:editing?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},error);
    if(!result)return;
    if(form.isConnected)closeForm();
    await loadPayroll();
    notify(editing?tr('Payroll updated.','工资已更新。'):tr('Payroll saved.','工资已保存。'));
-  }finally{if(form.isConnected)submit.disabled=false}
+  }finally{if(form.isConnected)setButtonBusy(submit,false)}
  };
 }
 function payrollDetailRow(label,value){return `<div><dt>${label}</dt><dd>${value}</dd></div>`}
@@ -472,14 +472,14 @@ function openPayrollPay(record){
    if(!['jpg','jpeg','png','webp','pdf'].includes(ext)){error.textContent=payrollErrorText(400,'','pay');return}
   }
   const body=new FormData(form);body.set('version',String(record.version));body.set('paymentDate',date);body.set('method',method);
-  submit.disabled=true;
+  setButtonBusy(submit,true);
   try{
    const result=await payrollSubmit('/api/payroll/'+record.id+'/pay',{method:'POST',body},error,'pay');
    if(!result)return;
    if(form.isConnected)closeForm();
    await loadPayroll();
    notify(tr('Payroll payment recorded.','工资已确认支付。'));
-  }finally{if(form.isConnected)submit.disabled=false}
+  }finally{if(form.isConnected)setButtonBusy(submit,false)}
  };
 }
 function openPayrollCorrection(kind,record){
@@ -506,14 +506,14 @@ function openPayrollCorrection(kind,record){
   error.textContent='';
   const reason=form.querySelector('#payroll-correction-reason').value.trim();
   if(!reason){error.textContent=tr('Enter a reason.','请填写原因。');form.querySelector('#payroll-correction-reason').focus();return}
-  submit.disabled=true;
+  setButtonBusy(submit,true);
   try{
    const result=await payrollSubmit('/api/payroll/'+record.id+'/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:String(record.version),reason})},error);
    if(!result)return;
    if(form.isConnected)closeForm();
    await loadPayroll();
    notify(reverse?tr('Payroll reversed. Use Re-record to add the corrected payroll.','工资已冲销。可使用“重新录入”添加正确工资。'):tr('Payroll voided.','工资已作废。'));
-  }finally{if(form.isConnected)submit.disabled=false}
+  }finally{if(form.isConnected)setButtonBusy(submit,false)}
  };
 }
 document.addEventListener('click',event=>{
