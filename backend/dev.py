@@ -37,6 +37,11 @@ if os.environ['XT_ENV']=='ci':
     assert public['company']==cfg['company'] and 'bank' not in staff.get('/api/settings').json
     assert cfg['invoiceTerms']==14 and cfg['bank']['bsb']=='000000'
     setting('home',module='availability',active='yes')
+    setting('home',module='enquiries',active='no')
+    assert anon.get('/api/site').json['modules']['enquiries'] is False
+    check(anon.get('/api/contact'),403)
+    check(anon.post('/api/contact',json=dict(title='Test',phone='0400000000',token='test')),403)
+    setting('home',module='enquiries',active='yes')
     for op in ('reset','delete','edit','status','create'):
         check(staff.post('/api/accounts/'+op,json=dict(id='admin')),403)
     check(staff.post('/api/accounts/change',json=dict(current=password,password=password+'2')),204)

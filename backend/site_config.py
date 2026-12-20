@@ -4,13 +4,15 @@ import json
 import uuid
 from flask import abort
 
-MODULES=('top','services','availability','why-us','agents','contact')
+MODULES=('top','services','availability','why-us','agents','contact','enquiries')
 
 def read(cur,lock=False):
     cur.execute("SELECT config FROM settings WHERE name='site'"+(' FOR UPDATE' if lock else ''))
     row=cur.fetchone()
     if not row: abort(503)
-    return json.loads(row[0])
+    cfg=json.loads(row[0])
+    cfg['modules'].setdefault('enquiries',True)
+    return cfg
 
 def write(cur,section,data):
     cfg=read(cur,True)

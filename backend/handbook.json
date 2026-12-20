@@ -36,8 +36,8 @@
         "Verify the address before resetting a password from Actions. This signs the user out. Check spam and Email settings if delivery fails. Keep passwords out of customer notes."
       ],
       [
-        "管理员负责客户建档、查重和预约。员工在所有用户下展开设置，进入修改密码页，填写当前密码并输入两次新密码。管理员设置也在所有用户下。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
-        "Admins manage customers, duplicate checks and bookings. Under All users, staff open Settings → Change password and enter their current password and the new password twice. Admin settings are also under All users. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
+        "管理员负责客户建档、查重和预约。员工在所有用户下展开设置，进入修改密码页，填写当前密码并输入两次新密码。管理员设置也在所有用户下。管理员专用页面和操作手册在管理员分组，当前任务、服务记录、发票和预约日历在员工分组。当前任务列出尚未验收的本人订单，服务记录可查本人全部订单和相关文件。改派、收退款、作废和管理账号由管理员操作。员工离职先改派未完订单，再关掉状态开关。删除会释放邮箱并保留历史关联。",
+        "Admins manage customers, duplicate checks and bookings. Under All users, staff open Settings → Change password and enter their current password and the new password twice. Admin settings are also under All users. Admin includes the handbook and other admin-only pages. Staff groups current tasks, service records, invoices and availability. Current tasks shows assigned jobs awaiting final review. Service records includes all their assigned jobs and files. Admins handle reassignment, payments, refunds, voids and accounts. Reassign open jobs before switching an employee off. Deletion releases the email but keeps historical links."
       ]
     ]
   },
@@ -315,8 +315,8 @@
         "Homepage modules"
       ],
       [
-        "打开设置里的首页设置，找到要调整的卡片。先确认当前开关状态，一次只改一个模块。更改同时影响中英文官网，发布前请分别查看两种语言。",
-        "Go to Settings → Homepage and find the module card. Check the current switch and change one module at a time. Changes affect both languages. Review each version of the public site."
+        "打开设置里的首页设置，找到要调整的卡片。联系我们卡片的官网留言开关控制联系区和预约日历两个入口。关闭后停止接收新留言，保留电话、邮箱和历史留言。更改同时影响中英文官网，发布前请分别查看两种语言。",
+        "Go to Settings → Homepage and find the module card. In Contact us, turn off Website enquiries to hide both enquiry buttons and stop new submissions. Phone, email and previous enquiries remain available. Changes affect both languages. Review each version of the public site."
       ],
       [
         "在设置中找到对应模块，切换开关后打开官网刷新核对。关闭预约日历只隐藏官网模块，后台仍能查询排期，已有预约保留。",

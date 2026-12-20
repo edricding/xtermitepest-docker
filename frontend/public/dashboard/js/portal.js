@@ -271,9 +271,11 @@ function shell(db){
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
  ${settingsMenu()}
- <li class="side-nav-title">${isAdmin()?tr('Admin','管理员'):tr('Staff services','员工服务')}</li>
- ${isAdmin()?link('accounts','users-group')+link('audit-logs','history')+link('customers','address-book')+link('enquiries','message-circle'):''}
- ${link('tasks','clipboard-check')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}${isAdmin()?financeMenu()+inventoryMenu()+link('document','book'):''}
+ ${isAdmin()?`<li class="side-nav-title">${tr('Admin','管理员')}</li>
+ ${link('accounts','users-group')}${link('audit-logs','history')}${link('customers','address-book')}${link('enquiries','message-circle')}
+ ${financeMenu()}${inventoryMenu()}${link('document','book')}`:''}
+ <li class="side-nav-title">${isAdmin()?tr('Staff','员工'):tr('Staff services','员工服务')}</li>
+ ${link('tasks','clipboard-check')}${link('visits','clipboard-list')}${link('invoices','file-invoice')}${link('calendar','calendar-event')}
  </ul>`;
  $('#nav').onclick=e=>{
   if(e.target.closest('a:not([data-bs-toggle])'))resetMenu();
@@ -729,7 +731,9 @@ function homepageCards(state){
   <div class="card-body"><div class="pair mb-3">
   <span class="avatar-md d-inline-flex align-items-center justify-content-center bg-secondary-subtle rounded text-dark fs-22">${icon(symbol)}</span>
   ${boolSwitch('module',id,title,on)}</div>
-  <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p></div></section></div>`;
+  <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p>
+  ${id==='contact'?`<div class="pair mt-3 pt-3 border-top"><span>${tr('Website enquiries','官网留言')}</span>
+  ${boolSwitch('module','enquiries',tr('Website enquiries','官网留言'),state.modules.enquiries!==false)}</div>`:''}</div></section></div>`;
  }).join('')}</div>`;
 }
 function settingsSection(){

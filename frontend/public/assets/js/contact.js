@@ -84,7 +84,20 @@
  }
  const drafts=new Map();
  let opener=trigger, activeDate='';
+ const calendarTrigger=document.querySelector('#availability .visit a');
+ function syncEnquiries(){
+  const enabled=window.availabilityStore?.config?.modules?.enquiries===true;
+  for(const link of [trigger,calendarTrigger]){
+   link.hidden=!enabled;
+   if(enabled)link.style.removeProperty('display');
+   else link.style.setProperty('display','none','important');
+  }
+  if(!enabled&&box.open)box.close();
+ }
+ window.addEventListener('site-settings',syncEnquiries);
+ syncEnquiries();
  function openEnquiry(e){
+  if(e.currentTarget.hidden){e.preventDefault();return;}
   e.preventDefault();
   opener=e.currentTarget;
   activeDate=opener.dataset.enquiryDate||'';
@@ -108,7 +121,7 @@
   load();
  };
  trigger.onclick=openEnquiry;
- document.querySelector('#availability .visit a').onclick=openEnquiry;
+ calendarTrigger.onclick=openEnquiry;
  box.querySelector('.dismiss').onclick=()=>box.close();
  box.onclose=()=>{
   shade.hidden=true;

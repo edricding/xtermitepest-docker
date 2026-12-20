@@ -1011,9 +1011,15 @@ def contact_keys(cur):
     return json.loads(row[0])
 
 
+def require_enquiries(site):
+    modules=site['modules']
+    if not modules['enquiries'] or not (modules.get('contact') or modules.get('availability')):
+        abort(403)
+
 @app.get('/api/contact')
 def contact_key():
     with db() as conn,conn.cursor() as cur:
+        require_enquiries(site_config.read(cur))
         return {'key':contact_keys(cur)['key']},{'Cache-Control':'no-store'}
 
 
@@ -1043,9 +1049,9 @@ def contact_send():
     if len(data.get('address',''))>240 or len(data.get('message',''))>2000: abort(400)
     if not 1<=len(data.get('token',''))<=8192: abort(403)
     with db() as conn,conn.cursor() as cur:
-        keys=contact_keys(cur)
         site=site_config.read(cur)
-        if not any(site['modules'].get(k) for k in ('contact','availability')): abort(403)
+        require_enquiries(site)
+        keys=contact_keys(cur)
         # Bound Google requests independently of visitor-controlled headers.
         cur.execute("""UPDATE settings SET config=JSON_SET(config,'$.count',
             IF(config->>'$.day'=UTC_DATE(),CAST(COALESCE(config->>'$.count',0) AS UNSIGNED)+1,1),'$.day',CAST(UTC_DATE() AS CHAR))
@@ -1056,6 +1062,7 @@ def contact_send():
     eid=str(uuid.uuid4())
     with db() as conn,conn.cursor() as cur:
         conn.begin()
+        require_enquiries(site_config.read(cur,lock=True))
         cur.execute('''INSERT INTO enquiries(id,title,phone,email,address,message,created_at)
                        VALUES(%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())''',
                     (eid, data['title'], phone, data.get('email',''), data.get('address',''), data.get('message','')))
