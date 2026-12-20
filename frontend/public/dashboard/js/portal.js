@@ -255,12 +255,12 @@ function quickbar(db,user){
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${window.xtNotifications.bell()}
- ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),(isAdmin()?`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`:'')+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+(isAdmin()?`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`:item('#personal',changeLabel,'key'))+item(site,tr('Website','官网'),'external-link'))}
+ ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),(isAdmin()?`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`:'')+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item('#personal',changeLabel,'key')+item(site,tr('Website','官网'),'external-link'))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
-   item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')):''}
- ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,(isAdmin()?item('#accounts',labels.accounts,'user'):'')+(isAdmin()?`<button type="button" class="dropdown-item" data-account-op="change">${icon('key')} ${changeLabel}</button>`:item('#personal',changeLabel,'key'))+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
+   item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')+item('#personal',changeLabel,'key')):''}
+ ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,(isAdmin()?item('#accounts',labels.accounts,'user'):'')+item('#personal',changeLabel,'key')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
 function shell(db){
@@ -756,11 +756,12 @@ function inventoryMenu(){
  </li>`;
 }
 function settingsMenu(){
- const open=isAdmin()?page==='settings':page==='personal';
- const items=Object.entries(isAdmin()?settingsPages:{personal:changeLabel}).map(([id,label])=>{
-  const current=open&&(!isAdmin()||id===settingsSection());
+ const open=page==='personal'||page==='settings';
+ const sections={...(isAdmin()?settingsPages:{}),personal:changeLabel};
+ const items=Object.entries(sections).map(([id,label])=>{
+  const current=id==='personal'?page==='personal':page==='settings'&&id===settingsSection();
   return `<li class="side-nav-item ${current?'active':''}">
-   <a class="side-nav-link ${current?'active':''}" href="#${isAdmin()?'settings/'+id:id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
+   <a class="side-nav-link ${current?'active':''}" href="#${id==='personal'?id:'settings/'+id}" ${current?'aria-current="page"':''}><span class="menu-text">${label}</span></a>
   </li>`;
  }).join('');
  return `<li class="side-nav-item ${open?'active':''}">
@@ -1811,10 +1812,11 @@ async function accountRequest(action,data){
 }
 function accountActions(a){
  const button=(op,label,symbol)=>`<button type="button" class="${tableButton}" data-account-op="${op}" data-uid="${esc(a.id)}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
- if(!isAdmin())return button('change',changeLabel,'key');
+ if(!isAdmin())return '';
  return button('edit',edit,'pencil')+button('reset',resetLabel,'key')+(a.role==='staff'?button('delete',deleteLabel,'trash'):'');
 }
 function accountDialog(op,id,container){
+ if(op==='change'&&(!container||id!==directory.me))return;
  if(op!=='change'&&!isAdmin())return;
  const a=directory.accounts.find(row=>row.id===id)||{};
  const profile=['create','edit'].includes(op);
