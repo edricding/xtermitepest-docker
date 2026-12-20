@@ -315,12 +315,12 @@
         "Homepage modules"
       ],
       [
-        "打开设置里的首页设置，找到要调整的卡片。联系我们卡片的官网留言开关控制联系区和预约日历两个入口。关闭后停止接收新留言，保留电话、邮箱和历史留言。更改同时影响中英文官网，发布前请分别查看两种语言。",
-        "Go to Settings → Homepage and find the module card. In Contact us, turn off Website enquiries to hide both enquiry buttons and stop new submissions. Phone, email and previous enquiries remain available. Changes affect both languages. Review each version of the public site."
+        "打开设置里的首页设置，按官网顺序找到版块，点击外链图标查看已显示的版块。下方访客互动里的官网留言开关控制联系区和预约日历两个入口。关闭后停止接收新留言，保留电话、邮箱和历史留言。更改同时影响中英文官网，发布前请分别查看两种语言。",
+        "Go to Settings → Homepage and find the section in page order. Use the external link to preview a visible section. Under Visitor messages, turn off Website enquiries to hide both enquiry buttons and stop new submissions. Phone, email and previous enquiries remain available. Changes affect both languages. Review each version of the public site."
       ],
       [
         "在设置中找到对应模块，切换开关后打开官网刷新核对。关闭预约日历只隐藏官网模块，后台仍能查询排期，已有预约保留。",
-        "Toggle the relevant card under Settings, then reload the public site to verify. Hiding Availability leaves the internal calendar and bookings intact."
+        "Toggle the relevant section under Settings, then reload the public site to verify. Hiding Availability leaves the internal calendar and bookings intact."
       ]
     ]
   },

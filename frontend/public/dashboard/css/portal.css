@@ -1001,3 +1001,36 @@ body:has(.photo-viewer[open]){overflow:hidden}
 #guide-reader { scroll-margin-top: 7rem; }
 #guide-reader p { max-width: 72ch; overflow-wrap:anywhere; }
 @media(max-width:991px){ #guide-topics { max-height:12rem; } }
+
+/* Homepage settings */
+.hp-list .card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:22px 26px}
+.hp-list .card-header .btn:not(:hover){color:#253449}
+.hp-list .card-header .btn{display:inline-flex;align-items:center;gap:6px}
+.hp-list h2{display:flex;align-items:center;gap:12px;margin:0;font-size:18px;font-weight:700}
+.hp-list p{margin:6px 0 0;color:#61728a;font-size:14px}
+.hp-list ol,.hp-list ul{list-style:none;padding:0;margin:0}
+.hp-row{display:grid;grid-template-columns:40px minmax(0,1fr) 34px 56px;gap:18px;align-items:center;padding:17px 26px}
+.hp-row+.hp-row{border-top:1px solid #e0e5eb}
+.hp-row:hover{background:#f7f9fb}
+.hp-symbol{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;background:#fff1d9;color:#945306;font-size:21px}
+.hp-copy{display:grid;grid-template-columns:minmax(190px,28%) 1fr;gap:18px;align-items:center}
+.hp-copy span{font-size:14px;line-height:1.5;color:#576881}
+.hp-link{padding:6px;text-align:center;color:#61728a;font-size:18px}
+.hp-link:hover{color:#ab5900}
+.hp-switch{grid-column:4;display:flex;align-items:center}
+.hp-switch label{margin:0}
+.hp-row:has(input:not(:checked)) .hp-symbol{background:#eef1f5;color:#697990}
+.hp-tools{border-top:1px dashed #9faab7;background:#f7f9fc}
+.hp-tools h2{padding:17px 26px 0;font-size:14px;color:#54657a}
+.hp-tools .hp-symbol{background:#e0eee8;color:#276848}
+@media(max-width:1200px){.hp-copy{grid-template-columns:1fr;gap:3px}}
+@media(max-width:650px){
+ .hp-list .card-header,.hp-row{padding:16px}
+ .hp-tools h2{padding-left:16px}
+ .hp-row{grid-template-columns:28px 1fr 28px 56px;gap:10px}
+ .hp-symbol{width:28px;height:28px;font-size:17px}
+ .hp-copy{display:contents}
+ .hp-copy span{grid-row:2;grid-column:1/-1}
+ .hp-link{grid-column:3;grid-row:1;padding:3px}
+ .hp-switch{grid-row:1}
+}

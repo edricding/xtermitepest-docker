@@ -722,19 +722,30 @@ const modules=[
  ['agents','building-store',tr('Who we help','中介与商家'),tr('Real estate and commercial services.','房产中介、物业和商业除虫服务。')],
  ['contact','phone',tr('Contact us','联系我们'),tr('Phone, email and WeChat QR code.','电话、邮箱及微信二维码。')]
 ];
-function homepageCards(state){
- return `<div class="pair mb-3 flex-wrap"><span class="text-muted">${tr('Changes apply to both language versions.','更改会同步到中英文首页。')}</span>
- <a class="btn btn-outline-primary" href="${site}" target="_blank" rel="noopener">${icon('external-link')} ${tr('View homepage','查看首页')}</a></div>
- <div class="row g-3">${modules.map(([id,symbol,title,description])=>{
-  const on=id==='availability'?state.visible:state.modules[id]!==false;
-  return `<div class="col-md-6 col-xl-4"><section class="card h-100 mb-0">
-  <div class="card-body"><div class="pair mb-3">
-  <span class="avatar-md d-inline-flex align-items-center justify-content-center bg-secondary-subtle rounded text-dark fs-22">${icon(symbol)}</span>
-  ${boolSwitch('module',id,title,on)}</div>
-  <h2 class="mb-2">${title}</h2><p class="text-muted mb-0">${description}</p>
-  ${id==='contact'?`<div class="pair mt-3 pt-3 border-top"><span>${tr('Website enquiries','官网留言')}</span>
-  ${boolSwitch('module','enquiries',tr('Website enquiries','官网留言'),state.modules.enquiries!==false)}</div>`:''}</div></section></div>`;
- }).join('')}</div>`;
+function enquiryHint(m){
+ if(m.enquiries===false)return tr('New messages are off. Existing enquiries are kept.','已停止接收新留言，历史留言保留。');
+ if(m.contact===false&&m.availability===false)return tr('No entry point is visible. Show Contact us or Availability to receive messages.','官网没有留言入口。请显示联系我们或预约日历，才能接收留言。');
+ if(m.contact===false)return tr('Visitors can send a message from Availability only.','访客只能从预约日历留言。');
+ if(m.availability===false)return tr('Visitors can send a message from Contact us only.','访客只能从联系我们留言。');
+ return tr('Visitors can send a message from Contact us and Availability.','访客可以通过联系我们和预约日历留言。');
+}
+function homepageList(state){
+ const m={...state.modules,availability:state.visible};
+ const row=([id,symbol,title,description])=>{
+  const section=id!=='enquiries',on=m[id]!==false;
+  return `<li class="hp-row">
+   <span class="hp-symbol" aria-hidden="true">${icon(symbol)}</span>
+   <div class="hp-copy"><strong>${title}</strong><span ${section?'':'id="hp-hint" role="status"'}>${description}</span></div>
+   ${section?`<a class="hp-link" href="${site}#${id}" target="_blank" rel="noopener" ${on?'':'hidden'} aria-label="${tr('View section','查看版块')} · ${title}">${icon('external-link')}</a>`:''}
+   <div class="hp-switch">${boolSwitch('module',id,title,on)}</div></li>`;
+ };
+ return `<section class="card hp-list">
+  <header class="card-header"><div><h2>${tr('Homepage sections','首页版块')} <span id="hp-count" class="badge bg-light text-dark">${modules.filter(([id])=>m[id]!==false).length} / ${modules.length}</span></h2>
+  <p>${tr('Changes save automatically on both language versions.','修改自动保存，中英文首页同步生效。')}</p></div>
+  <div class="d-flex gap-2">${[['../index.html','English'],['../zh.html','中文']].map(([url,label])=>`<a class="btn btn-sm btn-outline-primary" href="${url}" target="_blank" rel="noopener">${label} ${icon('external-link')}</a>`).join('')}</div></header>
+  <ol>${modules.map(row).join('')}</ol>
+  <div class="hp-tools"><h2>${tr('Visitor messages','访客互动')}</h2>
+  <ul>${row(['enquiries','message-circle',tr('Website enquiries','官网留言'),enquiryHint(m)])}</ul></div></section>`;
 }
 function settingsSection(){
  const key=location.hash.split('/')[1];
@@ -774,7 +785,7 @@ function settingsMenu(){
 function settingsView(db,state){
  if(!isAdmin())return `<p>${tr('Only administrators can manage settings.','只有管理员可以管理设置。')}</p>`;
  const section=settingsSection();
- if(section==='home')return homepageCards(state);
+ if(section==='home')return homepageList(state);
  if(section==='email')return emailSettings();
  return `<div class="row"><div class="col-xl-8 col-xxl-7">${section==='bank'?bankSettings(db):companySettings(db)}</div></div>`;
 }
@@ -1979,10 +1990,17 @@ jq('#content').on('change','input[data-account]',async e=>{
 jq('#content').on('change','input[data-module]',async e=>{
  const input=e.currentTarget;
  const switches=[...document.querySelectorAll('input[data-module]')];
- const finish=portalBusy.begin(input.closest('.card')||$('#content'),tr('Saving','保存中'),0);
+ const finish=portalBusy.begin(input.closest('.hp-row'),tr('Saving','保存中'),0);
  switches.forEach(el=>el.disabled=true);
  try{
   await updateSettings('home',{module:input.dataset.module,active:input.checked?'yes':'no'});
+  if(input.isConnected){
+   const m=settings.modules;
+   $('#hp-count').textContent=modules.filter(([id])=>m[id]!==false).length+' / '+modules.length;
+   $('#hp-hint').textContent=enquiryHint(m);
+   const link=input.closest('.hp-row').querySelector('.hp-link');
+   if(link)link.hidden=!input.checked;
+  }
   notify(tr('Homepage updated','首页已更新'));
  }catch(err){input.checked=!input.checked;notify(err.message)}
  finally{finish();switches.forEach(el=>el.disabled=false)}
