@@ -28,7 +28,7 @@
    'coming.docTitle':'Coming soon | X Termite & Pest Control',
    'coming.eyebrow':'COMING SOON',
    'coming.title':'Something new is on its way',
-   'coming.lead':'We are preparing a new part of X Termite. It is not available yet.',
+   'coming.lead':'We are preparing a new part of X Termite.\nIt is not available yet.',
    'coming.detail':'Please check back later. In the meantime, you can return to the homepage or contact our team.',
    'coming.home':'Back to homepage',
    'coming.word':'Soon'

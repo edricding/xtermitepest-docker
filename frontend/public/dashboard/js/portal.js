@@ -1600,11 +1600,8 @@ function validDashboardRoute(name,parts){
 }
 function portalErrorPage(status){
  const forbidden=status===403;
- const action=forbidden
-  ?`<button type="button" class="error-btn error-btn-secondary" data-error-back data-fallback-hash="#home">${icon('arrow-left')} ${tr('Go back','返回上一页')}</button>
-    <a class="error-btn error-btn-primary" href="#home">${icon('layout-dashboard')} ${tr('Back to dashboard','返回后台')}</a>`
-  :`<a class="error-btn error-btn-primary" href="${zh?'../zh.html':'../index.html'}">${icon('home')} ${tr('Back to homepage','返回首页')}</a>
-    <button type="button" class="error-btn error-btn-secondary" data-error-back data-fallback-hash="#home">${icon('arrow-left')} ${tr('Go back','返回上一页')}</button>`;
+ const action=`<button type="button" class="error-btn error-btn-secondary" data-error-back data-fallback-hash="#home">${icon('arrow-left')} ${tr('Go back','返回上一页')}</button>
+    ${forbidden ? `<a class="error-btn error-btn-primary" href="#home">${icon('layout-dashboard')} ${tr('Back to dashboard','返回后台')}</a>` : `<a class="error-btn error-btn-primary" href="${zh?'../zh.html':'../index.html'}">${icon('home')} ${tr('Back to homepage','返回首页')}</a>`}`;
  const text=forbidden?[tr('ERROR 403','错误 403'),tr('Access denied','无权访问'),
    tr('You do not have permission to access this page.','您没有权限访问当前页面。'),
    tr('This area is restricted to administrators. If you believe this is a mistake, contact your office administrator.','此页面仅向管理员开放。如果您认为这是误判，请联系办公室管理员。')]
@@ -1614,8 +1611,8 @@ function portalErrorPage(status){
  return `<section class="error-page error-page-embedded" aria-labelledby="error-title" data-error-status="${status}">
   <div class="error-copy"><span class="error-eyebrow">${text[0]}</span><h1 id="error-title">${text[1]}</h1>
    <p class="error-lead">${text[2]}</p><p class="error-detail">${text[3]}</p><div class="error-actions">${action}</div></div>
-  <div class="error-visual" aria-hidden="true"><span class="error-number">${status}</span>
-   <img class="error-illustration" src="../assets/images/illustrations/${forbidden?'monitor':'inspect'}.svg" alt=""></div>
+  <div class="error-visual" aria-hidden="true">
+   <img class="error-illustration" src="../assets/images/illustrations/status-${status}.svg" alt=""></div>
  </section>`;
 }
 function drawPortal(db){
