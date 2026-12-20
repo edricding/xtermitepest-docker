@@ -1,6 +1,8 @@
 # 当前进度
 
-## v1.6.4 Stable
+## v1.6.4 Stable 已上线
+
+[Actions 50626467226](https://github.com/edricding/xtermitepest-docker/actions/runs/50626467226) 通过。生产 version.txt 两次返回 bb7fb1dc776d33e9c2767b0a729aa66972e0a599。按自动部署脚本，切换前须完成数据库备份、回读比对和压缩校验。本次未单独读取主机日志或备份对象名。官网、登录页和两张中英文示例图返回 200，匿名访问后台返回 302，手册接口返回 401。未修改生产账号密码。
 
 [改密页和图文手册发布说明](releases/v1.6.4-stable.md)。管理员与员工共用 #personal，个人改密和管理员重置其他账号密码仍是不同操作。
 
