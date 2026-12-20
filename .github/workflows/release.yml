@@ -50,6 +50,7 @@ jobs:
           node frontend/tests/handbook.cjs
           node --check frontend/public/assets/js/login.js
           bash -n server/deploy.sh
+          bash server/deploy_test.sh
           bash -n server/backup.sh
           python3 server/monitor_test.py
       - run: |

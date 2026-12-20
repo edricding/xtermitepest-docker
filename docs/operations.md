@@ -72,3 +72,9 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 - 浏览器回归只用独立、可销毁的本地 Compose 项目和空的 XT_DATA。先运行两遍 migrate.py，再在 api 容器执行 `docker compose exec -T -e XT_ENV=ci -e XT_CI_KEEP_FILES=1 -e DEV_PASSWORD api python dev.py`（沿用该隔离栈的项目名与 Compose 文件参数）。必须把 XT_ARCHIVE_DIR 挂到独立目录。运行 dev.py、notifications_test.py、expenses_test.py 和 payroll_test.py 时均传入同样的两个 CI 环境变量，让浏览器与 API 读取同一批测试归档。默认测试仍自动清理临时文件。运行其余集成测试后，按 [验收记录](v1.0-frontend-acceptance.md) 运行浏览器检查。测试完成后移除隔离栈和专属测试数据。
 - 发布前先暂停自动拉取，核对 .current、磁盘、宿主配置及现有数据库迁移校验值。14 天备份任务可能跳过执行，需要单独生成并验证发布前备份，恢复演练使用独立空库。同步审核后的 deploy.sh、images.yml、xt.conf 和通知定时任务。镜像发布不会替换 VM 上的脚本。
 - migrate.py 非零退出会写 .paused，保持当前镜像和版本标记。MySQL DDL 可能部分提交。核对 schema_migrations、实际表结构与备份，排除故障后再按回滚章节恢复。不要直接删除标记反复重试，也不要将镜像回退视为数据库恢复。
+
+## v1.6.0 发布前自动备份
+
+主机需一次性安装新版 server/deploy.sh。手动用 bash /opt/xt/server/deploy.sh verify-backup 验证主机具备上传和读取权限，检查 Verified 行。已有 14 天定时任务保持独立，发布备份不更新 .last。每次切到新版本前检查旧镜像可用，持有备份锁，导出 xt，核对 gzip、users 和 services 建表语句及导出结束标记。上传到私有桶 backups/pre-release/YYYY/MM/DD/ 后下载，逐字节比较并再次测试 gzip，记录 SHA256。回读校验不替代定期恢复演练。
+
+若备份失败，检查 .pre-release-failed、磁盘、MySQL 和 GCS 权限。迁移失败保持旧容器。启动或 HTTPS 健康检查失败时尝试恢复旧镜像并复查，失败日志含 CRITICAL。以上失败均暂停自动发布。排查并核对 .current 与实际容器，确认可恢复后才移除 .paused。自动回退只更换应用，禁止自动覆盖数据库。迁移必须兼容旧代码。本版无新迁移。运行 bash server/deploy_test.sh 验证六种模拟场景。
