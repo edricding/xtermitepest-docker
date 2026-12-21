@@ -52,10 +52,11 @@ async function openServicePdf(v,type,capturing=false){
  const sheet=document.createElement('div');
  try{
   if(type==='invoice'&&v?.invoiceNo){
-   sheet.innerHTML=invoicePage(v,'').view;
+   if(!capturing||!invoiceReady(v))throw Error(tr('Original PDF unavailable.','原始 PDF 暂不可用。'));
+   sheet.innerHTML=invoiceSheet(v);
    const bill=sheet.querySelector('.bill');
    if(!bill)throw Error('Incomplete invoice');
-   // Exclude the admin payment panel. Canvas measures proportional digits,
+   // Canvas measures proportional digits,
    // so use matching metrics for layout and paint numeric runs as whole words.
    sheet.replaceChildren(bill);
    bill.style.fontVariantNumeric='normal';

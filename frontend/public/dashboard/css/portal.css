@@ -1184,3 +1184,61 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 
 .calendar-staff{width:min(100%,300px);min-width:0}
 @media(max-width:575px){.heading .calendar-staff{width:100%;flex-basis:100%}}
+
+/* Internal invoice record. Customer PDFs use .bill exclusively. */
+.invoice-ledger{
+ display:grid;grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr);gap:24px;
+ align-items:start;font-variant-numeric:tabular-nums;color:#1b2c43;overflow-wrap:anywhere
+}
+.ledger-head{
+ grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:18px;
+ padding:26px 30px;background:#192638;color:white;border-radius:6px;
+ box-shadow:5px 5px #6d7680;border-left:5px solid #f4a335
+}
+.ledger-id{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.ledger-id h2{font-size:22px;color:white;font-weight:700;margin:0}
+.ledger-id>span{background:#fff;border-radius:5px;padding:4px 10px;color:#22354a}
+.ledger-head p{margin:8px 0 0;color:#d7dfeb}
+.ledger-total{text-align:right;flex-shrink:0}
+.ledger-total span{color:#f8bf6a;font-weight:600}
+.ledger-total strong{display:block;font-size:clamp(28px,2.5vw,38px);line-height:1.25}
+.invoice-ledger h3{font-size:18px;font-weight:700;margin:0;padding:20px 24px;border-bottom:1px dashed #c2ccda}
+.invoice-ledger dl,.invoice-ledger dd{margin:0}
+.invoice-ledger dt{font-weight:500;color:#546478}
+.invoice-ledger dd{font-weight:600}
+.ledger-info{display:flex;gap:16px 44px;flex-wrap:wrap;padding:20px 24px}
+.ledger-info dt{font-size:13px;margin-bottom:4px}
+.ledger-lines table{width:100%;text-align:right}
+.ledger-lines :is(td,th){padding:15px 12px;border-bottom:1px solid #dbe2eb}
+.ledger-lines :is(td,th):first-child{text-align:left;padding-left:24px}
+.ledger-lines :is(td,th):last-child{padding-right:24px;font-weight:700}
+.ledger-lines th{background:#edf2f7;font-size:13px}
+.ledger-lines td:not(:first-child){white-space:nowrap}
+.ledger-sums{padding:14px 24px}
+.ledger-lines .ledger-sums{width:min(100%,420px);align-self:end}
+.ledger-sums>div,.ledger-entry{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:8px 0}
+.ledger-sums>div:last-child{font-size:18px;border-top:1px solid #cdd6e2;margin-top:6px;padding-top:12px}
+.ledger-sums>div:last-child dt{color:#192638;font-weight:700}
+.ledger-account .ledger-sums>div{border:0;margin:0;padding:4px 0}
+.ledger-account .ledger-sums{padding-bottom:0}
+.ledger-account p{margin:0 24px 16px;color:#546478}
+.ledger-entries{padding:12px 24px 20px;border-top:1px solid #dbe2eb}
+.ledger-entry small{font-size:14px}
+.ledger-entries .tools{margin-top:12px;gap:10px;flex-wrap:wrap}
+.ledger-notice{display:flex;gap:10px;padding:16px 24px;background:#f0f4f8;color:#475971;font-size:14px;border-radius:0 0 5px 5px}
+.ledger-notice i{font-size:20px}
+@media(max-width:1150px){
+ .invoice-ledger{grid-template-columns:minmax(0,1fr)}
+ .ledger-account{grid-row:2}
+}
+@media(max-width:650px){
+ .ledger-head{display:grid;grid-template-columns:minmax(0,1fr);padding:18px}
+ .ledger-total{text-align:left}
+ .ledger-id h2{font-size:18px}
+ .ledger-lines :is(td,th){padding:12px 4px;font-size:12px;white-space:normal}
+ .ledger-lines :is(td,th):first-child{padding-left:10px}
+ .ledger-lines :is(td,th):last-child{padding-right:10px}
+ .ledger-lines td:not(:first-child){white-space:normal}
+ .ledger-info,.ledger-sums,.ledger-entries,.ledger-notice,.invoice-ledger h3{padding-inline:14px}
+ .ledger-account p{margin-inline:14px}
+}

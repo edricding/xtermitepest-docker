@@ -979,13 +979,35 @@ function paymentPreview(v,db){
  if(!validBank(bank))return heading+`<p class="text-danger mb-0">${bankPrompt}</p>`;
  return heading+`<dl class="facts mt-2 mb-0">${Object.entries(bankFields).map(([k,label])=>detail(label,bank[k])).join('')}</dl>`;
 }
+function invoiceReady(v){
+ return !!methods[billMethod(v)]&&(billMethod(v)!=='transfer'||validBank(v))&&invoiceItems(v).every(item=>item.description?.trim()&&item.qty>0&&String(item.unit??'').trim())&&['billTo','jobLocation','discount','received','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
+}
 function invoicePage(v,back){
- const ready=!!methods[billMethod(v)]&&(billMethod(v)!=='transfer'||validBank(v))&&invoiceItems(v).every(item=>item.description?.trim()&&item.qty>0&&String(item.unit??'').trim())&&['billTo','jobLocation','discount','received','invoiceNo','issuedOn','payBy'].every(k=>String(v[k]??'').trim())&&(!Number(v.discount)||v.reason);
- const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${v.id}">${esc(v.code)}</a>
- ${ready?`<button class="btn btn-secondary" id="print-invoice">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}${invoiceMenu(v)}${back}</div>`;
- if(!ready)return {action:tools,view:`<p>${tr('Incomplete invoice. Void and reissue it before printing.','发票信息不完整，请作废后重新开具。')}</p>`};
+ const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('clipboard-check')} ${esc(v.code)}</a>
+ ${v.invoicePdf?`<a class="btn btn-secondary" target="_blank" rel="noopener" href="${esc(v.invoicePdf)}">${icon('file-type-pdf')} ${tr('View original PDF','查看原始 PDF')}</a>`:''}${invoiceMenu(v)}${back}</div>`;
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
- return {action:tools,view:paymentPanel(v)+invoiceSheet(v)};
+ const state=invoiceStatus(v),discount=Math.round(v.discount*100);
+ const balance=state==='cancelled'?null:Math.max(0,v.cents-v.paidCents);
+ const summary=`<header class="ledger-head">
+ <div><div class="ledger-id"><h2>${esc(v.invoiceNo)}</h2>${statusDot(state,billingStates)}</div>
+ <p>${esc(v.billTo)} · ${esc(v.jobLocation)}</p></div>
+ <div class="ledger-total"><span>${tr('Original invoice total · AUD','原开票金额 · 澳元')}</span><strong>${money(v.cents)}</strong></div></header>`;
+ const line=(key,val)=>`<div><dt>${key}</dt><dd>${val}</dd></div>`;
+ const items=`<section class="card ledger-lines"><h3>${tr('Invoice items','开票明细')}</h3>
+ <dl class="ledger-info">${line(issuedLabel,fmt(v.issuedOn))}${line(dueLabel,fmt(v.payBy))}${line(tr('Invoice payment method','开票付款方式'),methods[billMethod(v)]||'—')}</dl>
+ <table><thead><tr>${[...itemLabels,tr('Amount','金额')].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead>
+ <tbody>${invoiceItems(v).map(item=>`<tr><td>${esc(item.description)}</td><td>${esc(item.qty)}</td><td>${money(Math.round(item.unit*100))}</td><td>${money(itemAmount(item))}</td></tr>`).join('')}</tbody></table>
+ <dl class="ledger-sums">${line(tr('Subtotal','小计'),money(v.cents+discount))}
+ ${discount?line(tr('Discount','折扣')+' · '+esc(v.reason),'−'+money(discount)):''}
+ ${line(tr('Invoice total','开票金额'),money(v.cents))}</dl></section>`;
+ const note=state==='cancelled'?tr('Voided. No payment is due.','发票已作废，无需收款。'):
+ state==='paid'?tr('Paid in full. No payment is due.','发票已结清，无需继续收款。'):
+ tr('Remaining balance after payments.','剩余应收已扣除累计收款。');
+ const account=`<aside class="card ledger-account"><h3>${tr('Payment status','收款进度')}</h3>
+ <dl class="ledger-sums">${line(tr('Outstanding balance','剩余应收'),balance===null?'—':money(balance))}</dl>
+ <p>${note}</p>${paymentPanel(v)}
+ <div class="ledger-notice">${icon('file-text')}<span>${v.invoicePdf?tr('Open the original PDF to print or save the invoice as issued. Later payments and refunds do not change the PDF.','查看原始 PDF 可打印或保存开票时的原件。后续收退款不会改写原件。'):tr('Original PDF unavailable.','原始 PDF 暂不可用。')}</span></div></aside>`;
+ return {action:tools,view:`<div class="invoice-ledger">${summary}${items}${account}</div>`};
 }
 function documentQR(src,capturing){
  if(capturing)return '<span class="document-qr" data-qr-box aria-hidden="true"></span>';
@@ -1969,9 +1991,8 @@ $('#content').onclick=e=>{
  const {kind,id,customer,day}=btn.dataset;
  if(btn.hasAttribute('data-visit-history'))$('#visit-history')?.scrollIntoView({block:'start'});
  if(btn.dataset.invoiceState)return confirmInvoiceState(btn);
- if(btn.id==='print-invoice'||btn.id==='print-inspection'){
-  const type=btn.id==='print-invoice'?'invoice':'inspection';
-  window.open('#visits/pdf/'+location.hash.split('/')[2]+'/'+type+(type==='invoice'?'/'+location.hash.split('/')[3]:''),'_blank','noopener');
+ if(btn.id==='print-inspection'){
+  window.open('#visits/pdf/'+location.hash.split('/')[2]+'/inspection','_blank','noopener');
   return;
  }
  if(kind)return withBusyButton(btn,()=>openForm(kind,id,customer,btn.dataset.stage));

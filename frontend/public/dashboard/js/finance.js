@@ -77,9 +77,9 @@ function paymentPanel(v){
  if(!isAdmin())return '';
  const net=v.paidCents-v.refundedCents;
  const action=(kind,symbol)=>`<button type="button" class="btn btn-outline-primary" data-cash-kind="${kind}" data-number="${esc(v.invoiceNo)}">${icon(symbol)} ${paymentTitle(kind)}</button>`;
- return `<section class="card d-print-none"><div class="card-body d-flex flex-wrap align-items-center gap-3">
- ${[[tr('Received','累计收款'),v.paidCents],[tr('Refunded','累计退款'),v.refundedCents],[tr('Net receipts','净收款'),net]].map(([label,n])=>`<div class="me-3"><small class="text-muted d-block">${label}</small><strong>${money(n)}</strong></div>`).join('')}
- <div class="tools ms-auto"><a href="#payments" data-journal="${esc(v.invoiceNo)}" class="btn btn-outline-primary">${icon('list')} ${tr('History','收付流水')}</a>
+ return `<section class="ledger-payments d-print-none"><div class="ledger-entries">
+ ${[[tr('Received','累计收款'),v.paidCents],[tr('Refunded','累计退款'),v.refundedCents],[tr('Net receipts','净收款'),net]].map(([label,n])=>`<div class="ledger-entry"><small class="text-muted d-block">${label}</small><strong>${money(n)}</strong></div>`).join('')}
+ <div class="tools"><a href="#payments" data-journal="${esc(v.invoiceNo)}" class="btn btn-outline-primary">${icon('list')} ${tr('History','收付流水')}</a>
  ${v.paymentState==='open'?action('receipt','cash'):''}${net>0?action('refund','arrow-back-up'):''}</div></div></section>`;
 }
 let journalInvoice='';
