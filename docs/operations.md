@@ -78,3 +78,10 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 主机需一次性安装新版 server/deploy.sh。手动用 bash /opt/xt/server/deploy.sh verify-backup 验证主机具备上传和读取权限，检查 Verified 行。已有 14 天定时任务保持独立，发布备份不更新 .last。每次切到新版本前检查旧镜像可用，持有备份锁，导出 xt，核对 gzip、users 和 services 建表语句及导出结束标记。上传到私有桶 backups/pre-release/YYYY/MM/DD/ 后下载，逐字节比较并再次测试 gzip，记录 SHA256。回读校验不替代定期恢复演练。
 
 若备份失败，检查 .pre-release-failed、磁盘、MySQL 和 GCS 权限。迁移失败保持旧容器。启动或 HTTPS 健康检查失败时尝试恢复旧镜像并复查，失败日志含 CRITICAL。以上失败均暂停自动发布。排查并核对 .current 与实际容器，确认可恢复后才移除 .paused。自动回退只更换应用，禁止自动覆盖数据库。迁移必须兼容旧代码。本版无新迁移。运行 bash server/deploy_test.sh 验证六种模拟场景。
+## 正式域名切换（待主机执行和验收）
+
+Cloud Shell 运行经审核的固定提交 server/install-domains.sh。仅用于已有 IP 证书、Docker Compose、IAP、主机定时续签和发布前校验备份的悉尼 VM。脚本核对 DNS，并在现有 reCAPTCHA 网站密钥的允许域名中追加根域名，保留已有项。若未开放留言需先核实密钥。
+
+保留 IP 站点与证书，旧 /api/pdf/ 链接不跳转。另用 Certbot webroot 签发根域、www 和 db 的证书，沿用 /etc/cron.d/xt 中每日两次的续期与重载。官网 https://xtermitepest.com.au 提供公开接口与新 PDF，www 跳转根域。登录链接从官网转到 db 子域，https://db.xtermitepest.com.au/ 进入受保护后台。XT_PUBLIC_ORIGIN 使用官网域名，保持 reCAPTCHA 主机校验一致。
+
+脚本通过 verify-backup 后锁定部署，保留 /opt/xt/server/.before-domains.* 下的原始 .env 与 xt.conf。仅重建当前镜像的 api/web。激活失败回退这两个配置并重建，证书和验证码域名增补不会删除。主机 xt.conf 含新增虚拟主机，勿直接用仓库 IP 基础模板覆盖。上线后验证两个入口、登录、留言、旧二维码和新单据。不要提交密钥、备份或扫码令牌。

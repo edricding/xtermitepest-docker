@@ -1,5 +1,7 @@
 # 待办
 
+- [ ] 域名切换脚本见 server/install-domains.sh 和 docs/operations.md。待 Cloud Shell 执行并实测官网、后台、IP 旧二维码与续签。
+
 - [x] 中英文官网白蚁检查列表移除购房前白蚁检查，保留年度检查和现场照片。
 
 - [x] 官网物业与商业服务改用两幅原创 SVG 插画。
