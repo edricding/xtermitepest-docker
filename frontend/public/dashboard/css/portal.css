@@ -1242,3 +1242,13 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
  .ledger-info,.ledger-sums,.ledger-entries,.ledger-notice,.invoice-ledger h3{padding-inline:14px}
  .ledger-account p{margin-inline:14px}
 }
+
+/* Follow-up picker: keep the selected date dark even on a previous visit. */
+#editor .visit-date-key{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px;border-top:1px solid #d7dfea;color:#344258;font-size:12px}
+#editor .visit-date-key span{display:inline-flex;gap:5px;align-items:center}
+#editor .visit-date-key span:before{content:"";width:12px;height:12px;border-radius:50%;background:#ffdc70}
+#editor .visit-date-key span:last-child:before{border:2px solid #303b4b}
+#editor .flatpickr-day.visit-history-day{background:#ffdc70;color:#282f39;border:2px solid transparent;border-radius:50%;font-weight:700}
+#editor .flatpickr-day.visit-parent-day{border-color:#303b4b}
+#editor .flatpickr-day.visit-history-day:is(:hover,:focus){background:#ffc437;outline:1px solid #805200;outline-offset:-4px}
+#editor .flatpickr-day.visit-history-day.selected{color:white;background:#303b4b;box-shadow:inset 0 0 0 3px #ffdc70}

@@ -1691,7 +1691,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
  modal=new bootstrap.Modal(editor);
  modal.show();
  enhanceSelects(editor);
- releasePickers=attachPickers(editor,form);
+ releasePickers=attachPickers(editor,form,kind==='visits'&&stage==='booking'?data:null);
  if(kind==='customers'){
   duplicateUI=customerDuplicateUI.mount({
    form,editor,customerId:id||null,enquiryId:prefill?.enquiryId||null,
@@ -2298,7 +2298,41 @@ function refreshDirectory(){
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);
-function attachPickers(dialog,form){
+function visitDateMarkers(form,booking){
+ const history=tr('Service history','历史服务'),previous=tr('Previous service','前序订单');
+ const days=new Set();
+ const legend=document.createElement('div');
+ legend.className='visit-date-key';
+ let parentDay;
+ return {
+  onOpen(_,__,fp){
+   const fields=form.elements;
+   const id=fields.bookingType?fields.bookingType.value==='followup'&&fields.parentVisitId.value:booking.parentVisitId;
+   const visits=read().visits;
+   const parent=id&&visits.find(v=>v.id===id);
+   days.clear();
+   parentDay=parent?.day;
+   if(parent){
+    for(const v of visits){
+     if(v.customer===parent.customer&&v.id!==booking.id&&stageOf(v)!=='booked')days.add(v.day);
+    }
+    days.add(parentDay);
+    legend.innerHTML=`<span>${history}</span><span>${previous} · ${esc(fmt(parentDay))}</span>`;
+    fp.calendarContainer.append(legend);
+   }else legend.remove();
+   fp.redraw();
+  },
+  onDayCreate(_,__,fp,cell){
+   const key=fp.formatDate(cell.dateObj,'Y-m-d');
+   if(!days.has(key))return;
+   cell.classList.add('visit-history-day');
+   if(key===parentDay)cell.classList.add('visit-parent-day');
+   cell.title=key===parentDay?previous:history;
+   cell.setAttribute('aria-label',cell.getAttribute('aria-label')+', '+cell.title);
+  }
+ };
+}
+function attachPickers(dialog,form,booking){
  const instances=[];
  function position(fp){
    const panel=fp.calendarContainer,rect=fp._input.getBoundingClientRect();
@@ -2316,6 +2350,7 @@ function attachPickers(dialog,form){
    input.type='text';
    input.placeholder=onlyTime?'HH:mm':tr('Select date','选择日期');
    const fp=flatpickr(input,{
+     ...(booking&&input.name==='day'?visitDateMarkers(form,booking):{}),
      monthSelectorType:'static',locale:zh?'zh':'default',disableMobile:true,appendTo:dialog,position,
      noCalendar:onlyTime,enableTime:time,time_24hr:true,altInput:true,
      dateFormat:onlyTime?'H:i':time?'Y-m-d\\TH:i':'Y-m-d',

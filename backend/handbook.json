@@ -116,8 +116,8 @@
         "Find a job by code, date and status. Use the eye for details and the pencil to edit. Only admins can create and edit bookings. Admins can reassign before signing. Review any unsigned report again after changes."
       ],
       [
-        "验收选需要跟进后，重新预约并选跟进订单，从列表选前一单，再填新上门时间。连续跟进时每次选最近需跟进的一单，从详情回看整条记录。",
-        "After a Follow-up needed outcome, book again, choose a follow-up and select the previous job. Set the new visit time here. For repeat visits, link the latest job awaiting follow-up and review the chain in details."
+        "验收选需要跟进后，重新预约并选跟进订单，从列表选前一单，再填新上门时间。日期选择器用黄色圆圈标出该客户已有初检或后续记录的日期，深色描边标出所选前序订单，深色实心圆表示本次选择。连续跟进时每次选最近需跟进的一单，从详情回看整条记录。",
+        "After a Follow-up needed outcome, book again, choose a follow-up and select the previous job. Choose the new visit time. Yellow circles mark this customer’s visits from inspection onwards. A dark outline marks the linked visit. A dark fill marks your selection. For repeat visits, link the latest job awaiting follow-up and review the chain in details."
       ]
     ]
   },
