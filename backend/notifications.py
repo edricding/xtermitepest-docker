@@ -92,7 +92,7 @@ def revoke_service_access(cur, user_id, service_id):
     return cur.rowcount
 
 
-def service_assigned(cur, service_id, actor_id, initial, version):
+def service_assigned(cur, service_id, version):
     cur.execute("""SELECT s.technician_id,s.code,c.name,s.appointment,s.pest
                    FROM services s JOIN customers c ON c.id=s.customer_id WHERE s.id=%s""",
                 (service_id,))
@@ -100,8 +100,6 @@ def service_assigned(cur, service_id, actor_id, initial, version):
     if not row or not row[0]:
         return 0
     technician_id, code, customer_name, appointment, pest = row
-    if initial and technician_id == actor_id:
-        return 0
     payload = _json(dict(serviceId=service_id, code=code, customerName=customer_name,
                          day=appointment.strftime('%Y-%m-%d'), time=appointment.strftime('%H:%M'), pest=pest))
     return _insert(cur, technician_id, 'service.assigned',

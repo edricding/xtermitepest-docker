@@ -244,6 +244,14 @@ document.addEventListener('click',e=>{
  closePop();
  if(!show)return;
  const pop=btn.nextElementSibling;
+ // The top bar persists across routes, including filters set via replaceState.
+ if(pop.id==='languages'){
+  for(const link of pop.querySelectorAll('a[data-lang]')){
+   const target=new URL(location.href);
+   target.searchParams.set('lang',link.dataset.lang);
+   link.href=target.href;
+  }
+ }
  btn.setAttribute('aria-expanded','true');
  pop.classList.add('show');
  pop.style.right='0px';
@@ -258,7 +266,7 @@ function quickbar(db,user){
   <hr class="dropdown-divider">`:'';
  const pages=links.filter(([id])=>isAdmin()||!['customers','accounts'].includes(id));
  return `<div class="quickbar">
- ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
+ ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" data-lang="${l}" href="?lang=${l}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${isAdmin()?`<div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#document" aria-label="${labels.document}" title="${labels.document}">${icon('book')}</a></div>`:''}
  ${window.xtNotifications.bell()}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),actions+pages.map(([id,i])=>item('#'+id,id==='personal'?changeLabel:labels[id],i)).join(''))}

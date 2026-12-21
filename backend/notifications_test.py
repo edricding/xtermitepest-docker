@@ -191,6 +191,17 @@ def main():
     customer_id = customer['id']
     future = today + timedelta(days=30)
 
+    # Self-assignment notifies the assigned administrator once, even after an edit.
+    own = create_booking(manager, customer_id, admin_id, future, '08:30')
+    own_id = own['id']
+    notices = for_subject(manager, 'service.assigned', 'serviceId', own_id)
+    assert len(notices) == 1 and notices[0]['unread']
+    assert not for_subject(second_admin, 'service.assigned', 'serviceId', own_id)
+    edit = dict(booking_payload(customer_id, admin_id, future, '08:30'),
+                issue='Updated note', action='booking', revision=own['revision'])
+    ok(manager.put(f'/api/services/{own_id}', json=edit), 200)
+    assert [n['id'] for n in for_subject(manager, 'service.assigned', 'serviceId', own_id)] == [notices[0]['id']]
+
     # A. Assignment, note edits, reassignment and reassignment back.
     assert summary(a)['unread'] == 0 and summary(b)['unread'] == 0
     service_a = create_booking(manager, customer_id, a_id, future, '09:00')

@@ -10,6 +10,10 @@ v1.6.4 Stable 仅作为数据基准。交付清理时保留最新代码、页面
 
 ## 开发分支，待下次发布
 
+- 语言菜单按当前 URL 切换语言，保留详情、日历日期和 URL 参数。未保存的表单不会保留。Chrome、Edge、Firefox、WebKit 已验证详情和日历切换，未测真机 Safari。
+- 后台预加载 58 KB 图标子集，未收录的类沿用完整字体。新增图标后用安装了 fontTools 和 Brotli 的 Python 运行 python frontend/tests/build-icons.py，并一并提交生成的 CSS 和字体。
+- 管理员新建订单指派给自己也收到一次未读通知，普通编辑不重复通知。无需迁移，不补发历史通知。
+
 从 9e864a5 修复发票 PDF 字距和后台收退款面板误入归档。Chrome、Firefox、Edge、Playwright WebKit 各生成 1 项和 35 项模拟发票，使用本地 Docker 归档函数加测试二维码，Poppler 核对 8 份 PDF 均为单页。未验证 Safari 真机，不涉及接口和迁移。
 
 从 fcf1735 开始。管理员 Availability 默认全员概览，人员切换保留日期，上午和下午按同一批订单计算圆点与明细。员工和 Dashboard 使用个人数据，官网不变。通知菜单图标与文字垂直居中。无迁移。Chrome、Firefox、Edge、WebKit 模拟订单验证 1440 和 390 像素宽度，覆盖同一时段多人、人员切换与员工隔离。Safari 真机待验。

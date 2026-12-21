@@ -7,8 +7,8 @@
         "Your first booking"
       ],
       [
-        "英文邮件中 Account 是登录账号，Temporary password 是临时密码。在私人设备上可勾选“记住账号”，只保存成功登录的邮箱，取消勾选即可清除。首次登录输入两次新密码，保存成功 3 秒后自动进入后台。右上角国旗切换中英文，头像菜单可打开官网或退出登录。管理员可从快捷操作顶部直接预约服务或新增客户，分隔线下方是页面链接，最后一项是修改密码。员工的快捷操作包括当前任务、本人的服务记录、预约日历和修改密码。",
-        "Use the account email and temporary password in your email. On a private device, select Remember me to save only the email after a successful login. Clear the checkbox to forget it. Enter your new password twice and save. The dashboard opens after three seconds. Use the flag for language and the profile menu to visit the website or sign out. Admins can open Book service or New customer from Shortcuts. Links below the divider open other pages, with Change password last. Staff shortcuts open Current tasks, their own Service records, Availability and Change password."
+        "英文邮件中 Account 是登录账号，Temporary password 是临时密码。在私人设备上可勾选“记住账号”，只保存成功登录的邮箱，取消勾选即可清除。首次登录输入两次新密码，保存成功 3 秒后自动进入后台。点击右上角国旗切换中英文，页面会在当前位置重新加载。头像菜单可打开官网或退出登录。管理员可从快捷操作顶部直接预约服务或新增客户，分隔线下方是页面链接，最后一项是修改密码。员工的快捷操作包括当前任务、本人的服务记录、预约日历和修改密码。",
+        "Use the account email and temporary password in your email. On a private device, select Remember me to save only the email after a successful login. Clear the checkbox to forget it. Enter your new password twice and save. The dashboard opens after three seconds. Use the flag to reload the current page in another language. Use the profile menu to visit the website or sign out. Admins can open Book service or New customer from Shortcuts. Links below the divider open other pages, with Change password last. Staff shortcuts open Current tasks, their own Service records, Availability and Change password."
       ],
       [
         "七天日历下方的当前任务按上门时间从早到晚排列，点击眼睛查看详情。再查看通知、待跟进和最近服务。发票卡默认只看待收款和逾期，展开状态筛选可多选。表格每页最多十条，找旧记录可从卡片菜单进入完整列表。",
@@ -383,8 +383,8 @@
         "Notifications and incidents"
       ],
       [
-        "从铃铛查看全部通知，按类型、日期、已读或处理状态筛选。部分选中时，点标签右侧的 × 可移除该类型。点开业务通知去对应记录。标已读只影响自己的提醒，不会自动收款、补货或完成跟进。",
-        "Open all notifications from the bell. Filter by type, date, read or resolution status. When you select a subset of types, use × on a tag to remove it. Open a business alert to reach its record. Marking it read only changes your inbox. It does not collect funds, replenish stock or complete follow-ups."
+        "管理员给自己派单也会收到一条新任务通知。从铃铛查看全部通知，按类型、日期、已读或处理状态筛选。部分选中时，点标签右侧的 × 可移除该类型。点开业务通知去对应记录。标已读只影响自己的提醒，不会自动收款、补货或完成跟进。",
+        "Admins also receive a notification when they assign a new service to themselves. Open all notifications from the bell. Filter by type, date, read or resolution status. When you select a subset of types, use × on a tag to remove it. Open a business alert to reach its record. Marking it read only changes your inbox. It does not collect funds, replenish stock or complete follow-ups."
       ],
       [
         "启用主机监控后，服务器异常先核对网站和登录；备份异常请运维检查最近上传；磁盘达到 85% 请排查占用，低于 80% 自动解除。不要自行删除归档或数据库。",

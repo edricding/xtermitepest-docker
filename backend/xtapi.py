@@ -610,7 +610,7 @@ def save_service(service_id=None):
                     notifications.revoke_service_access(cur,current['staff'],uid)
                     cur.execute('UPDATE services SET assignment_version=assignment_version+1 WHERE id=%s',(uid,))
                     cur.execute('SELECT assignment_version FROM services WHERE id=%s',(uid,))
-                    notifications.service_assigned(cur,uid,actor,False,int(cur.fetchone()[0]))
+                    notifications.service_assigned(cur,uid,int(cur.fetchone()[0]))
                     notifications.sync_service_followup(cur,uid)
             else:
                 day = at.strftime('%Y%m%d')
@@ -623,7 +623,7 @@ def save_service(service_id=None):
                                id,code,parent_id,stage,assignment_version)
                                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'booked',1)""",
                             (*fields,uid,code,parent))
-                notifications.service_assigned(cur,uid,actor,True,1)
+                notifications.service_assigned(cur,uid,1)
                 if parent: notifications.sync_service_followup(cur,parent)
         else: abort(400)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
