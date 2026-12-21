@@ -53,7 +53,13 @@ async function openServicePdf(v,type,capturing=false){
  try{
   if(type==='invoice'&&v?.invoiceNo){
    sheet.innerHTML=invoicePage(v,'').view;
-   if(!sheet.querySelector('.bill'))throw Error('Incomplete invoice');
+   const bill=sheet.querySelector('.bill');
+   if(!bill)throw Error('Incomplete invoice');
+   // Exclude the admin payment panel. Canvas measures proportional digits,
+   // so use matching metrics for layout and paint numeric runs as whole words.
+   sheet.replaceChildren(bill);
+   bill.style.fontVariantNumeric='normal';
+   for(const el of bill.querySelectorAll('.bill-due strong,.bill-title b'))el.style.letterSpacing='normal';
   }else if(type==='inspection'&&v?.inspectionReport){
    sheet.innerHTML=inspectionView(v);
    sheet.replaceChildren(sheet.querySelector('.inspection-paper'));
