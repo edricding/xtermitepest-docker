@@ -56,7 +56,7 @@ def apply_invoice(cur,service,invoice,revision,lock=False):
     if not isinstance(invoice,dict): abort(400)
     if cfg['revision']!=revision or invoice.get('issuer')!=cfg['company']: abort(409)
     invoice['issuer']=cfg['company']
-    if service['inspectionReport']['payment']=='transfer':
-        bank=cfg.get('bank')
+    bank=cfg.get('bank')
+    if bank or service['inspectionReport']['payment']=='transfer' or any(k in invoice for k in ('bankName','bsb','bankNumber')):
         if not bank or any(invoice.get(k)!=v for k,v in bank.items()): abort(409)
         invoice.update(bank)

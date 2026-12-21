@@ -177,7 +177,10 @@ if os.environ['XT_ENV']=='ci':
                           received='0',discount='1',reason='Test')
                 def issue(who=staff):
                     return who.post(url+'/invoice',data=dict(settingsRevision=cfg['revision'],qrBox='[20,10,160]',invoice=json.dumps(bill),revision=approved.json['revision'],page=picture('JPEG')))
-                assert 'bank' not in staff.get(url+'/invoice-settings').json
+                assert staff.get(url+'/invoice-settings').json['bank']==cfg['bank']
+                bill.update(cfg['bank'],bsb='999999')
+                check(issue(),409)
+                bill.update(cfg['bank'])
                 assert draft.json['inspectionReport']['company']==cfg['company']
                 bill['issuer']={**cfg['company'],'name':'Changed'}
                 check(issue(),409)
@@ -201,6 +204,8 @@ if os.environ['XT_ENV']=='ci':
                 with patch('archive.secrets.token_urlsafe',return_value=invoice_token):
                     result=issue()
                 check(result,201)
+                assert result.json['invoicePayment']=='cash'
+                assert all(result.json[k]==value for k,value in cfg['bank'].items())
                 check(issue(),409)
                 view=other.get('/api/ledger').json
                 assert not view['bills'] and not view['movements'] and view['nextInvoice']==number+'0002'

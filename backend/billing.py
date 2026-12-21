@@ -174,7 +174,7 @@ def invoice_data(service,d):
     b.update(id=service['id'],customer=service['customer'],code=service['code'],invoiceId=uuid.uuid4().hex,
              staff=service['staff'],technician=report['technician'],invoicePayment=report['payment'],
              invoiceCreatedAt=now(),issuer=issuer)
-    if report['payment']=='transfer':
+    if report['payment']=='transfer' or 'bankName' in d:
         for k in ('bankName','bsb','bankNumber'): b[k]=text(d.get(k))
         if not re.fullmatch('[0-9]{6}',b['bsb']) or not re.fullmatch('[0-9]{5,12}',b['bankNumber']): abort(400)
     today=datetime.now(ZoneInfo('Australia/Adelaide')).date()

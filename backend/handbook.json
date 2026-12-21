@@ -171,8 +171,8 @@
         "Invoices, overdue bills and voids"
       ],
       [
-        "签署后从服务详情创建发票。核对客户、地址、开票和到期日期，逐行检查继承的报价。可增删项目或改数量，有折扣时填写原因。现金无需银行账号，转账请核对收款信息。",
-        "Create an invoice from the signed job. Verify the customer, site, issue and due dates and each quoted line. Add or remove lines and adjust quantities. Explain discounts. Check bank details for transfers. Cash needs no bank account."
+        "签署后从服务详情创建发票。核对客户、地址、开票和到期日期，逐行检查继承的报价。可增删项目或改数量，有折扣时填写原因。发票同时列出现金和银行转账，Preferred 标明初检选定的首选方式。分次付款时，每笔按实际方式登记。",
+        "Create an invoice from the signed job. Verify the customer, site, issue and due dates and each quoted line. Add or remove lines and adjust quantities. Explain discounts. The invoice lists cash and bank transfer. Preferred marks the choice made at inspection. Record each payment using the method the customer actually used."
       ],
       [
         "保存前核对实收和余额。开票立即扣库存，待付款也扣。保存后只读。详情顶部保留原开票金额，剩余应收为零表示已无欠款。退款减少净收款，不会重新产生欠款。点击“查看原始 PDF”打印或保存开票原件。过了到期日仍未结清会显示逾期，需人工处理，库存不会自动恢复。",
@@ -349,8 +349,8 @@
         "Bank transfers"
       ],
       [
-        "根据已核实的收款资料录入户名、BSB 和账号，特别检查前导零。保存前请同事复核。新转账发票自动带入，已开错的发票走作废流程。",
-        "Use verified account details. Check the account name, BSB, number and leading zeros with a colleague before saving. New transfer invoices use these details. Follow the void process for an incorrect issued bill."
+        "根据已核实的收款资料录入户名、BSB 和账号，特别检查前导零。保存前请同事复核。新发票都会显示已配置的收款资料，包括首选现金的发票，已开错的发票走作废流程。",
+        "Use verified account details. Check the account name, BSB, number and leading zeros with a colleague before saving. All new invoices include these details, even when the customer prefers cash. Follow the void process for an incorrect issued bill."
       ],
       [
         "若转账客户说已付款但系统仍显示待收款，先按发票号核对银行流水。确认实际到账金额后，去收款与退款登记，不要修改银行资料来处理付款状态。",

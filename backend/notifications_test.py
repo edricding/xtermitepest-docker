@@ -132,6 +132,7 @@ def issue_invoice(manager, signed, items=None, issued_on=None, pay_by=None,
     bill = dict(invoiceNo=ledger['nextInvoice'], invoiceItems=lines, billTo='Notification Test',
                 jobLocation='Notification Test Site', issuedOn=str(issued_on), payBy=str(pay_by),
                 issuer=settings['company'], received=received, discount=discount, reason=reason)
+    bill.update(settings.get('bank') or {})
     result = ok(manager.post(
         url + '/invoice',
         data=dict(settingsRevision=settings['revision'], qrBox='[20,10,160]',

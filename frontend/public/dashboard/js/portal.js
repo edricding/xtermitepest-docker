@@ -935,7 +935,7 @@ function bankSettings(db){
  <label class="form-label" for="bank-${k}">${label} <span class="text-danger">*</span></label>
  <input type="text" required class="form-control" id="bank-${k}" name="${k}" value="${esc(db.bank?.[k])}" ${k==='bankName'?'':`inputmode="numeric" maxlength="${k==='bsb'?6:12}"`}></div>`).join('');
  return card(tr('Bank transfer details','银行转账账户'),`<form id="bank-form" class="row g-3" autocomplete="off" novalidate>
- <p class="col-12 text-muted mb-0">${tr('New bank transfer invoices use this account. Existing invoices keep their original details.','新开具的银行转账发票使用此账户。已开具的发票保留原收款信息。')}</p>
+ <p class="col-12 text-muted mb-0">${tr('All new invoices show this account, even when the customer prefers cash. Existing invoices stay unchanged.','所有新发票都会显示此账户，包括首选现金的发票。已开具的发票保留原收款信息。')}</p>
  ${inputs}<div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
 }
 async function saveSettings(e){
@@ -975,7 +975,7 @@ function paymentPreview(v,db){
  const bank=v.invoiceNo&&validBank(v)?v:db.bank;
  if(!method)return tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。');
  const heading=`<strong>${tr('Payment method','付款方式')} · ${methods[method]}</strong>`;
- if(method!=='transfer')return heading;
+ if(method!=='transfer'&&!validBank(bank))return heading;
  if(!validBank(bank))return heading+`<p class="text-danger mb-0">${bankPrompt}</p>`;
  return heading+`<dl class="facts mt-2 mb-0">${Object.entries(bankFields).map(([k,label])=>detail(label,bank[k])).join('')}</dl>`;
 }
@@ -1039,10 +1039,14 @@ function invoiceSheet(v){
  <table><thead><tr><th>#</th><th>Service description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
    <tbody>${invoiceItems(v).map((item,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${esc(item.description)}</td><td>${esc(item.qty)}</td><td>${money(Math.round(item.unit*100))}</td><td>${money(itemAmount(item))}</td></tr>`).join('')}</tbody></table>
  <section class="bill-breakdown">
- <div class="bill-transfer">${cancelled?'This invoice has been cancelled.':paid?'Payment received.':''}
- ${!transfer?`<small>Payment method</small><b>${paymentNames[method]}</b>`:cancelled||paid?'<small>Payment method</small>Bank transfer':`<small>Bank transfer</small>
- ${line('Account name',esc(v.bankName))}${line('BSB',esc(v.bsb))}${line('Account no.',esc(v.bankNumber))}
- ${line('Reference',esc(v.invoiceNo))}`}</div>
+ <div class="bill-transfer">
+ <small>Payment methods</small>
+ ${['cash','transfer'].map(key=>`<section class="bill-option${method===key?' preferred':''}">
+ <div><strong>${paymentNames[key]}</strong>${method===key?'<span>Preferred</span>':''}</div>
+ ${key==='cash'?'':validBank(v)?`${line('Account name',esc(v.bankName))}${line('BSB',esc(v.bsb))}${line('Account no.',esc(v.bankNumber))}
+ ${line('Reference',esc(v.invoiceNo))}`:'<p>Contact us for bank details.</p>'}</section>`).join('')}
+ ${cancelled?'This invoice has been cancelled.':paid?'Payment received.':!['cash','transfer'].includes(method)?paymentNames[method]:''}
+ </div>
  <div class="bill-totals">${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','−'+money(discount)):''}
  ${line('Total',money(v.cents))}${line('Amount paid',money(v.paidCents))}
  ${line('Amount due',balance)}<p>No GST has been charged.</p></div></section>
@@ -1556,7 +1560,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    v.issuer=db.company;
    v.invoicePayment=billMethod(record);
    if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。'));
-   if(v.invoicePayment==='transfer'){
+   if(v.invoicePayment==='transfer'||validBank(db.bank)){
     const account=db.bank;
     if(!validBank(account))return error(bankPrompt);
     for(const k of Object.keys(bankFields))v[k]=account[k];

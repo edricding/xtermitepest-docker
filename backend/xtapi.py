@@ -1257,7 +1257,6 @@ def invoice_settings(service_id):
         if not service.get('pdfUrl'): abort(409)
         cfg=site_config.read(cur)
         cfg.pop('emailSettings',None)
-        if service['inspectionReport']['payment']!='transfer': cfg.pop('bank',None)
         return cfg,{'Cache-Control':'private, no-store'}
 
 @app.get('/api/notifications/summary')
