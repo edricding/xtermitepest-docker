@@ -8,7 +8,9 @@ v1.6.4 Stable 仅作为数据基准。交付清理时保留最新代码、页面
 
 收到正式清理指令后，先备份并校验，区分测试数据与正式配置，核对公司、银行、邮件和官网设置。按届时表结构和外键清理测试业务、关联通知、测试会话及编号，核查测试上传文件、签名、归档 PDF 和分享链接。保留备份，审计记录及其他需保留的历史单独确认。不得直接恢复旧库覆盖后续迁移或密码更新。验收两名原始管理员可登录、无其他账号、业务为空、测试文件不可访问。
 
-## v1.6.10 Stable 发布准备
+## v1.6.10 Stable 已上线
+
+[Actions 50854155751](https://github.com/edricding/xtermitepest-docker/actions/runs/50854155751) 通过。官网与后台版本均为 6120beb4a13f25944b6a26f6943951890a06018e。根据自动部署成功切换确认已通过发布前 SQL、gzip、GCS 回读比对，未单独读取备份或恢复演练。线上四浏览器环境复测中英文官网插图与列表通过，后台入口 302、登录页 200、匿名目录和手册 401。原 IP 二维码预览和下载均为 200，PDF 字节一致。未增删生产账号，未清理数据，数据基准仍为 v1.6.4 Stable。
 
 管理员可创建两种角色并删除其他管理员。默认 Staff，禁止自删，删除后撤销会话。见 docs/accounts.md。无新增迁移。独立 MySQL 账号集成测试通过。Chrome、Edge、Firefox、Playwright WebKit 核对角色选择、自删入口隐藏和中英文官网两种宽度的插图及服务列表。WebKit 使用本地 HTTPS 请求转发，Safari 未实测。
 
@@ -17,7 +19,7 @@ v1.6.4 Stable 仅作为数据基准。交付清理时保留最新代码、页面
 
 - 中英文官网白蚁检查列表移除购房前白蚁检查，保留年度检查和现场照片。
 
-中英文官网 Who we help 使用 illustrations/property.svg 和 commercial.svg，去除旧照片网格、灰度和外链。商铺盾牌内外轮廓按同一中轴重绘，对勾居中。Chrome、Edge、Firefox、WebKit 检查了桌面与手机折叠切换，未实测 Safari。无业务或权限变化。
+中英文官网 Who we help 使用 illustrations/property.svg 和 commercial.svg，去除旧照片网格、灰度和外链。商铺盾牌内外轮廓按同一中轴重绘，对勾居中。Chrome、Edge、Firefox、WebKit 检查了桌面与手机折叠切换，未实测 Safari。官网插图不涉及业务权限。
 
 ## v1.6.9 Stable 已上线
 
