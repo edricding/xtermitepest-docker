@@ -94,7 +94,7 @@ if os.environ['XT_ENV']=='ci':
     check(other.put(path,json=change),403)
     check(staff.put(path,json={**change,'staff':'admin'}),403)
     assert other.get('/api/services').json==[]
-    assert other.get('/api/ledger').json['busy'][day]==slots()
+    assert 'busy' not in other.get('/api/ledger').json
     moved = booking_admin.put(path,json=change)
     check(moved,200)
     assert moved.get_json()['code']==visit['code'] and slots()==dict(am=True,pm=False)

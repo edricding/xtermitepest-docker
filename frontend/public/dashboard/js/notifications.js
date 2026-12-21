@@ -125,14 +125,33 @@
 
  function compactItem(item){
   const unread=!item.readAt;
-  return `<a href="${esc(notificationLink(item))}" class="dropdown-item notification-item notification-menu-item py-2 text-wrap${unread?' notification-unread':''}" data-notification-open="${item.id}">
-   <span class="d-flex align-items-start gap-3">
-    <span class="position-relative flex-shrink-0">${iconMarkup(item)}${unread?'<span class="notification-unread-dot notification-avatar-dot" aria-hidden="true"></span>':''}</span>
-    <span class="flex-grow-1 notification-compact-copy">
-     <span class="d-block notification-title">${esc(item.payload?.monitorGap?tr('Monitoring gap','监控中断'):typeLabel(item.type))}</span>
-     <span class="d-block notification-summary">${esc(summaryFor(item))}</span>
-     <span class="d-block notification-time fs-12">${esc(relativeTime(item.createdAt))}</span>
-    </span>
+  const data=item.payload||{};
+  const title=data.monitorGap?tr('Monitoring gap','监控中断'):typeLabel(item.type);
+  let subject='',detail='',ref='';
+  if(['service.assigned','inspection.signed','followup.required','invoice.overdue'].includes(item.type)){
+   subject=data.customerName;
+   ref=data.invoiceNo||data.code;
+   if(item.type==='followup.required'){
+    subject=[subject,data.pest].filter(Boolean).join(' · ');
+    detail=data.plan;
+   }else if(item.type==='inspection.signed'){
+    detail=[tr('Quote ','报价 ')+money(Number(data.quoteCents)||0),stamp(data.signedAt)].join(' · ');
+   }else if(item.type==='service.assigned'){
+    detail=[serviceWhen(data.day,data.time),data.pest].filter(Boolean).join(' · ');
+   }else{
+    const days=overdueDays(item);
+    detail=[tr('Outstanding ','未收 ')+money(Number(data.outstandingCents)||0),tr('Due ','到期 ')+text(data.dueDate),zh?'逾期 '+days+' 天':plural(days,'day overdue','days overdue')].join(' · ');
+    ref=[ref,data.serviceCode].filter(Boolean).join(' · ');
+   }
+  }else detail=summaryFor(item);
+  return `<a href="${esc(notificationLink(item))}" class="dropdown-item notification-item notification-menu-item${unread?' notification-unread':''}" data-notification-open="${esc(item.id)}">
+   ${iconMarkup(item)}
+   <span class="notification-compact-copy">
+    <span class="notice-heading"><span class="notification-title">${unread?`<span class="notification-unread-dot"><span class="visually-hidden">${tr('Unread','未读')}</span></span>`:''}${esc(title)}</span>
+     <time title="${esc(stamp(item.createdAt))}">${esc(relativeTime(item.createdAt))}</time></span>
+    ${subject?`<strong class="notice-subject">${esc(subject)}</strong>`:''}
+    ${detail?`<span class="notification-summary">${esc(detail)}</span>`:''}
+    ${ref?`<span class="notice-ref">${esc(ref)}</span>`:''}
    </span></a>`;
  }
  function compactList(){
@@ -149,9 +168,9 @@
     ${icon('bell')}<span class="noti-icon-badge" id="notification-badge" ${unread?'':'hidden'}>${badgeText(unread)}</span>
    </button>
    <div class="dropdown-menu p-0 dropdown-menu-end dropdown-menu-lg notification-menu" id="alerts">
-    <div class="p-3 border-bottom border-dashed d-flex align-items-center gap-2 notification-menu-header">
+    <div class="p-3 border-bottom d-flex align-items-center gap-2 notification-menu-header">
      <h6 class="m-0 fs-16 fw-semibold me-auto">${tr('Notifications','通知')}</h6>
-     <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none notification-read-all" id="notification-mark-all" data-notification-read-all ${unread?'':'disabled'}>${tr('Mark all as read','全部标为已读')}</button>
+     <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none notification-read-all" id="notification-mark-all" data-notification-read-all ${unread?'':'disabled'}>${icon('checks')} ${tr('Mark all as read','全部标为已读')}</button>
     </div>
     <div class="notification-menu-list" id="notification-list" aria-live="polite">${compactList()}</div>
     <a href="#notifications" class="dropdown-item notification-item notify-item notification-view-all text-center border-top py-2" data-notification-view-all>${tr('View all notifications','查看全部通知')} ${icon('arrow-right')}</a>

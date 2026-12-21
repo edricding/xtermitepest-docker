@@ -869,7 +869,6 @@ def ledger():
         conn.begin()
         actor,role=identity(cur)
         events=[]
-        busy={}
         if role=='admin':
             cur.execute(billing.PRODUCTS+' ORDER BY name,id')
             products=[billing.product(row) for row in cur.fetchall()]
@@ -880,9 +879,6 @@ def ledger():
             cur.execute("""SELECT id,name,brand,category,unit,quantity,sale_price FROM products
                 WHERE archived=0 AND category='consumable' ORDER BY name,id""")
             products=[dict(zip(('id','name','brand','type','unit','qty','price'),row)) for row in cur.fetchall()]
-            cur.execute('SELECT DISTINCT DATE(appointment),HOUR(appointment)<12 FROM services WHERE technician_id<>%s',(actor,))
-            for day,am in cur.fetchall():
-                busy.setdefault(day.isoformat(),dict(am=True,pm=True))['am' if am else 'pm']=False
         today=datetime.now(ZoneInfo('Australia/Adelaide')).strftime('%Y%m%d')
         cur.execute('SELECT last_number FROM sequences WHERE name=%s',('invoice-'+today,))
         next_number='INV-'+today+'-'+str((cur.fetchone() or (0,))[0]+1).zfill(4)
@@ -905,7 +901,7 @@ def ledger():
             if voided_at: bill['voidedAt']=voided_at.isoformat()+'Z'
             bills.append(bill)
         conn.commit()
-        return dict(inventory=products,movements=events,bills=bills,busy=busy,nextInvoice=next_number)
+        return dict(inventory=products,movements=events,bills=bills,nextInvoice=next_number)
 
 @app.post('/api/products')
 def write_product():

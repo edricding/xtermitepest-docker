@@ -19,3 +19,6 @@
 - 每次交付更新相关接口、迁移说明、进度与 TODO。说明测试范围和未验证项。
 
 - 每次完成开发，记录业务逻辑、数据关联、部署配置、故障恢复和测试范围，更新进度及 TODO，提交并推送当前开发分支到 GitHub，核对远端提交。未经上线授权不合并或推送 main。涉及归档先读 docs/service-archive.md。
+
+## 浏览器验证
+每次后台或官网界面、交互变更都要验证 Chrome、Safari、Firefox 和 Edge，重点检查 Chrome 和 Safari 的桌面及手机布局。记录浏览器、测试范围和结果。Windows 下可补测 Playwright WebKit，但须单列 Safari 真机或远程实测结果，缺少环境时明确写明未验证。

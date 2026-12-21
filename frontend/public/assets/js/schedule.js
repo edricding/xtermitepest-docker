@@ -10,7 +10,7 @@ window.availabilityStore = {
     const visible=config.modules?.availability!==false;
     if(!this.services)return {visible,days:this.publicDays,modules:config.modules||{}};
     const visits=this.services;
-    const days=structuredClone(this.busy||{});
+    const days={};
     for(const {day,time} of visits){
       const slots=days[day]??={am:true,pm:true};
       const slot=this.period(time);

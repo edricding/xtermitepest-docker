@@ -122,7 +122,8 @@ function setServices(rows){
   for(const row of rows)if(row.assignedContact)contacts.set(row.customer,row.assignedContact);
   customerList=[...new Set(rows.map(v=>v.customer))].map(id=>contacts.get(id)).filter(Boolean);
  }
- store.services=rows;
+ store.services=rows.filter(v=>v.staff===directory.me);
+ document.getElementById('booking-conflict')?.dispatchEvent(new Event('schedulechange'));
 }
 async function loadServices(){
  const serial=++serviceRequest;
@@ -174,7 +175,7 @@ async function loadLedger(){
  if(response.status===401)location.replace('../login.html');
  if(!response.ok)throw Error(tr('Unable to load invoices and inventory.','无法读取发票与库存。'));
  const rows=await response.json();
- if(serial===ledgerSerial){ledgerData=rows;store.busy=rows.busy||{}}
+ if(serial===ledgerSerial){ledgerData=rows}
 }
 async function writeLedger(url,data){
  const options=data instanceof FormData?{body:data}:{body:JSON.stringify(data),headers:{'Content-Type':'application/json'}};
@@ -251,24 +252,37 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
 window.addEventListener('resize',closePop);
 function quickbar(db,user){
- const links=!isAdmin()?[['tasks','clipboard-check'],['visits','clipboard-list'],['calendar','calendar-event']]:[['customers','users'],['visits','clipboard-list'],['calendar','calendar-event'],['accounts','users-group']];
+ const links=[['tasks','clipboard-check'],['visits','clipboard-list'],['customers','users'],['calendar','calendar-event'],['accounts','users-group'],['personal','key']];
+ const actions=isAdmin()?`<button type="button" class="dropdown-item" id="record">${icon('calendar-plus')} ${add.visits}</button>
+  <button type="button" class="dropdown-item" id="quick-customer">${icon('user-plus')} ${add.customers}</button>
+  <hr class="dropdown-divider">`:'';
+ const pages=links.filter(([id])=>isAdmin()||!['customers','accounts'].includes(id));
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" href="?lang=${l}${location.hash}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${isAdmin()?`<div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#document" aria-label="${labels.document}" title="${labels.document}">${icon('book')}</a></div>`:''}
  ${window.xtNotifications.bell()}
- ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),(isAdmin()?`<button class="dropdown-item" id="record">${icon('plus')} ${add.visits}</button>`:'')+links.map(([id,i])=>item('#'+id,labels[id],i)).join('')+item('#personal',changeLabel,'key')+item(site,tr('Website','官网'),'external-link'))}
+ ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),actions+pages.map(([id,i])=>item('#'+id,id==='personal'?changeLabel:labels[id],i)).join(''))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
    item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')+item('#personal',changeLabel,'key')):''}
- ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,(isAdmin()?item('#accounts',labels.accounts,'user'):'')+item('#personal',changeLabel,'key')+item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
+ ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
+let topbarKey;
 function shell(db){
  const user=myAccount();
- $('#bar').innerHTML=`<button class="btn btn-secondary btn-icon" id="toggle" aria-label="${tr('Menu','菜单')}">${icon('menu-deep')}</button>${quickbar(db,user)}`;
- if(isAdmin())$('#record').onclick=()=>openForm('visits');
- $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
+ // Keep open menus and keyboard focus during polling. Notifications update independently.
+ const key=JSON.stringify([directory.me,isAdmin(),user.name,user.avatar]);
+ if(key!==topbarKey||!$('#bar .quickbar')){
+   $('#bar').innerHTML=`<button class="btn btn-secondary btn-icon" id="toggle" aria-label="${tr('Menu','菜单')}">${icon('menu-deep')}</button>${quickbar(db,user)}`;
+   if(isAdmin()){
+     $('#record').onclick=()=>openForm('visits');
+     $('#quick-customer').onclick=()=>openForm('customers');
+   }
+   $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
+   topbarKey=key;
+ }
  const link=(id,i)=>`<li class="side-nav-item ${page===id?'active':''}"><a href="#${id}" class="side-nav-link ${page===id?'active':''}"><span class="menu-icon">${icon(i)}</span><span class="menu-text">${labels[id]}</span></a></li>`;
  $('#nav').innerHTML=`<ul class="side-nav"><li class="side-nav-title">${tr('All users','所有用户')}</li>${link('home','dashboard')}${link('notifications','bell')}
  ${settingsMenu()}
@@ -315,10 +329,11 @@ function homeMenu(path,title){
   <div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" href="#${path}">${tr('View all','查看全部')}</a></div>
  </div>`;
 }
+const currentTasks=db=>recent(db).filter(v=>v.staff&&!outcomes[v.stage]).reverse();
 function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
  const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
- if(!isAdmin())stats[0]=['tasks',labels.tasks,db.visits.filter(v=>!outcomes[v.stage]).length,'clipboard-check'];
+ if(!isAdmin())stats[0]=['tasks',labels.tasks,currentTasks(db).length,'clipboard-check'];
  const weekTitle=tr('Next seven days','未来七天');
  const colors=['primary','info','warning','success'];
  return `<div class="row gx-3">${stats.map(([id,title,count,i],index)=>`<div class="col-6 col-xl-3 d-flex">
@@ -330,8 +345,9 @@ function dashboard(db,state){
  <div class="row home-overview"><div class="col-xl-6">
  <section class="card"><div class="card-header border-bottom border-dashed"><h2 class="header-title mb-0">${weekTitle}</h2>${homeMenu('calendar',weekTitle)}</div>
  <div class="card-body"><div class="grid7">${week.map(d=>dayButton(d,state,true)).join('')}</div>${legend()}</div></section>
- ${serviceTable(db,recent(db),false)}</div>
- <div class="col-xl-6">${serviceTable(db,todo,true)}${homeInvoices(db)}</div></div>`;
+ ${serviceTable(db,'tasks')}
+ ${serviceTable(db,'recent')}</div>
+ <div class="col-xl-6">${serviceTable(db,'follow')}${homeInvoices(db)}</div></div>`;
 }
 function tableStatus(stage,labels=stages){
  return `<td>${statusDot(stage,labels)}</td>`;
@@ -339,7 +355,7 @@ function tableStatus(stage,labels=stages){
 function statusDot(stage,labels=stages){
  return `<span class="fs-14 fw-normal"><i class="ti ti-circle-filled fs-12 text-${tones[stage][0]}" aria-hidden="true"></i> ${esc(labels[stage])}</span>`;
 }
-const homePages={recent:1,follow:1,invoices:1};
+const homePages={tasks:1,recent:1,follow:1,invoices:1};
 const homeInvoiceStates=new Set(['open','overdue']);
 function statusFilterText(selected,labels,home){
  const count=selected.size;
@@ -438,9 +454,10 @@ function refreshHomeInvoices(section,db){
  const footer=next.content.querySelector('.card-footer');
  if(footer)section.append(footer);
 }
-function serviceTable(db,list,follow){
- const group=follow?'follow':'recent';
- const title=follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
+function serviceTable(db,group){
+ const follow=group==='follow',tasks=group==='tasks';
+ const list=tasks?currentTasks(db):follow?pending(db):recent(db);
+ const title=tasks?labels.tasks:follow?tr('Follow-ups','待跟进'):tr('Recent services','最近服务');
  const headers=[client,follow?tr('Follow-up plan','跟进计划'):pestLabel,dateLabel];
  if(!follow)headers.push(tr('Status','状态'));
  const actions=tr('Actions','操作');
@@ -452,18 +469,18 @@ function serviceTable(db,list,follow){
   return `<tr>
    <td class="text-wrap" data-label="${client}">${person(db.customers.find(c=>c.id===v.customer))}</td>
    <td class="text-wrap text-break" data-label="${headers[1]}">${esc(description||'—')}</td>
-   <td data-label="${headers[2]}" class="text-wrap">${day?fmt(day):'—'}</td>
+   <td data-label="${headers[2]}" class="text-wrap">${day?fmt(day):'—'}${tasks&&v.time?`<small class="d-block text-muted">${esc(v.time)}</small>`:''}</td>
    ${follow?'':tableStatus(stageOf(v))}
    <td class="text-start justify-content-start">
     <div class="row-actions text-muted">
-     <a class="${tableLink}" href="#visits/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
+     <a class="${tableLink}" href="#${tasks?'tasks':'visits'}/detail/${encodeURIComponent(v.id)}" title="${tr('View details','查看详情')}" aria-label="${tr('View details','查看详情')} · ${esc(v.code)}">${icon('eye')}</a>
      ${follow&&isAdmin()?`<a class="${tableLink}" href="#customers/${encodeURIComponent(v.customer)}" title="${tr('History list','服务历史')}" aria-label="${tr('History list','服务历史')} · ${esc(owner(db,v))}">${icon('list')}</a>`:''}
     </div>
    </td>
   </tr>`;
  }).join('');
  return `<section class="card" data-home-list="${group}">
-  <div class="card-header border-bottom border-dashed"><h2 class="header-title mb-0">${title}</h2>${homeMenu(follow?'visits/pending':'visits',title)}</div>
+  <div class="card-header border-bottom border-dashed"><h2 class="header-title mb-0">${title}</h2>${homeMenu(tasks?'tasks':follow?'visits/pending':'visits',title)}</div>
   <div class="card-body p-0"><div class="table-responsive">
    <table class="table table-custom table-centered table-sm align-middle table-nowrap table-hover mb-0" aria-label="${title}">
    <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th class="text-wrap" scope="col">${h}</th>`).join('')}</tr></thead>
@@ -561,7 +578,7 @@ async function showPhotos(){
    const files=cache.get(set)[group];
    if(el.isConnected&&files.length)thumbnails(el,files,photoLabels[group]);
    await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
-  }catch{el.textContent=tr('Photos unavailable on this device','本机无法读取照片')}finally{end()}
+  }catch{if(el.isConnected)displayedService='';el.textContent=tr('Photos unavailable on this device','本机无法读取照片')}finally{end()}
  }
 }
 function editPhotos(form,set){
@@ -770,9 +787,9 @@ const originalIssuer={name:'X Termite & Pest Control',abn:'38144022175',phone:'0
 const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email};
 const settingsPages={
  home:tr('Homepage','首页设置'),
- company:tr('Company & invoicing','公司与开票'),
+ company:tr('Company details','公司资料'),
  email:tr('Email settings','邮件设置'),
- bank:tr('Bank payments','银行支付')
+ bank:tr('Bank account details','银行收款账户')
 };
 const modules=[
  ['top','layout-dashboard',tr('Hero','首页首屏'),tr('Main headline and quote buttons.','主标题、电话和报价按钮。')],
@@ -904,7 +921,7 @@ const bankFields={bankName:tr('Account name','银行账户名'),bsb:'BSB',bankNu
 const validBank=b=>!!b?.bankName?.trim()&&/^[0-9]{6}$/.test(b.bsb)&&/^[0-9]{5,12}$/.test(b.bankNumber);
 const paymentNames={cash:'Cash',card:'Card',transfer:'Bank transfer',other:'Other'};
 const billMethod=v=>v.invoicePayment||v.payment||(v.invoiceNo&&validBank(v)?'transfer':'');
-const bankPrompt=tr('Set up the bank account under Settings → Bank payments before issuing this invoice.','请先在设置中的银行支付中配置银行账户，再开具转账发票。');
+const bankPrompt=tr('Set up the bank account under Settings → Bank account details before issuing this invoice.','请先在设置中的银行收款账户中配置银行账户，再开具转账发票。');
 function bankSettings(db){
  const inputs=Object.entries(bankFields).map(([k,label])=>`<div class="${k==='bankName'?'col-12':'col-sm-6'}">
  <label class="form-label" for="bank-${k}">${label} <span class="text-danger">*</span></label>
@@ -1111,7 +1128,7 @@ function roleBadge(role){
 }
 function table(db){
  const tasks=page==='tasks',billing=page==='invoices';
- let list=billing?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?recent(db).filter(v=>v.staff&&!outcomes[v.stage]).reverse():page==='visits'?recent(db):db[page];
+ let list=billing?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?currentTasks(db):page==='visits'?recent(db):db[page];
  if(page==='accounts'&&!isAdmin())list=[myAccount()];
  if(tasks&&!isAdmin())filter=directory.me;
  if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
@@ -1128,7 +1145,8 @@ function table(db){
  const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),isAdmin()&&v.role==='staff'?boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes'):activeLabels[v.active]]:
  page==='customers'?[person(v),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
- return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${tr('View service','查看服务详情')}" aria-label="${tr('View service','查看服务详情')}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
+ const viewLabel=tasks?tr('View details','查看详情'):tr('View service','查看服务详情');
+ return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${billing||tasks||page==='visits'?`<div class="order-filters">
@@ -1169,6 +1187,8 @@ function enhanceSelects(container){
    jq(el).select2({
      width:'100%',...(el.name==='stockChoice'?{placeholder:tr('Search consumables','搜索库存耗材')}:{}),language:zh?'zh-CN':'en',
      ...(el.multiple?{closeOnSelect:false}:{}),
+     ...(el.id==='field-staff'?{templateResult:item=>item.element?.dataset.booked
+       ?item.text+tr(' · Already booked',' · 已有安排'):item.text}:{}),
      ...(el.name==='pest'?{placeholder:tr('Select one or more pests','请选择虫害类型（可多选）')}:{}),
      minimumResultsForSearch:searchable?0:Infinity,
      dropdownParent:container===editor?jq(editor):jq(document.body)
@@ -1387,6 +1407,25 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    previousPlace=address;
   });
   const f=form.elements;
+  const warning=document.createElement('div');
+  warning.id='booking-conflict';
+  warning.className='col-12 text-danger mt-2';
+  warning.setAttribute('role','status');
+  f.staff.closest('.col-sm-6').after(warning);
+  function checkSchedule(){
+   const slot=store.period(f.time.value);
+   const booked=new Set(serviceList.filter(v=>v.id!==id&&v.staff&&v.day===f.day.value&&
+     slot!=='unknown'&&store.period(v.time)===slot).map(v=>v.staff));
+   for(const option of f.staff.options){
+    if(booked.has(option.value))option.dataset.booked='yes';
+    else delete option.dataset.booked;
+   }
+   warning.hidden=!booked.has(f.staff.value);
+   warning.textContent=warning.hidden?'':tr('This technician already has a booking during this period. You can still assign this service.','请注意，该技术员在此时段已有安排，仍可继续派单。');
+  }
+  warning.addEventListener('schedulechange',checkSchedule);
+  jq([f.day,f.time,f.staff]).on('input.portal change.portal',checkSchedule);
+  checkSchedule();
   f.pest.multiple=true;
   const syncPest=()=>{
    const other=jq(f.pest).val().includes('other');
@@ -1618,7 +1657,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
 }
 function daySchedule(db,state){
  const slots=store.get(selected,state);
- const visits=db.visits.filter(v=>v.day===selected).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const visits=db.visits.filter(v=>v.staff===directory.me&&v.day===selected).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  const groups={...periods,unknown:tr('Time missing','未填写时间')};
  return Object.entries(groups).map(([slot,label])=>{
   const rows=visits.filter(v=>store.period(v.time)===slot);
@@ -1635,7 +1674,8 @@ function daySchedule(db,state){
 }
 function calendarBounds(db){
  let min=month(0);
- for(const {day} of db.visits){
+ for(const {day,staff} of db.visits){
+  if(staff!==directory.me)continue;
   if(day<min&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&iso(new Date(day))===day)
    min=day.slice(0,8)+'01';
  }
@@ -1716,7 +1756,19 @@ function portalErrorPage(status){
    <img class="error-illustration" src="../assets/images/illustrations/status-${status}.svg" alt=""></div>
  </section>`;
 }
+// Compare against the last displayed record, even if a poll ran while editing.
+let displayedService='';
+function serviceSnapshot(db,markup){
+ const match=/^#(?:visits|tasks)\/(detail|inspection)\/([^/]+)$/.exec(location.hash);
+ if(!match)return '';
+ const v=db.visits.find(row=>row.id===match[2]);
+ if(!v)return '';
+ const customer=db.customers.find(c=>c.id===v.customer);
+ const view=markup??(match[1]==='inspection'?(v.inspectionReport&&inspectionView(v)):(customer&&orderDetails(db,v,customer)));
+ return view?JSON.stringify([location.hash,directory.me,isAdmin(),v,view]):'';
+}
 function drawPortal(db){
+ displayedService='';
  rangePicker?.destroy();
  rangePicker=null;
  paymentCleanup?.();paymentCleanup=null;
@@ -1742,7 +1794,9 @@ function drawPortal(db){
  if(location.hash.startsWith('#visits/inspection/')){
   const visit=db.visits.find(v=>reportLink(v)===location.hash);
   document.title=inspectionTitle();
-  $('#content').innerHTML=visit?.inspectionReport?inspectionView(visit):go('visits',labels.visits);
+  const view=visit?.inspectionReport?inspectionView(visit):go('visits',labels.visits);
+  if(visit?.inspectionReport)displayedService=serviceSnapshot(db,view);
+  $('#content').innerHTML=view;
   if($('#sign-report'))$('#sign-report').onclick=()=>signReport(visit);
   showPhotos();
   return;
@@ -1770,7 +1824,7 @@ function drawPortal(db){
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&isAdmin()?create(page):'';
  if(page==='home'){view=dashboard(db,state);if(isAdmin())action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
- else if(page==='personal')view='<div class="row"><div class="col-12 col-lg-8 col-xxl-6" id="personal-password"></div></div>';
+ else if(page==='personal')view='<div id="personal-password"></div>';
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
    const record=location.hash.split('/')[2];
    if(record){
@@ -1781,7 +1835,10 @@ function drawPortal(db){
       if(!location.hash.split('/')[3])history.replaceState(null,'',invoiceLink(visit));
       ({action,view}=invoicePage(visit,action));
      }
-     else view=customer?orderDetails(db,visit,customer):empty();
+     else {
+      view=customer?orderDetails(db,visit,customer):empty();
+      if(customer)displayedService=serviceSnapshot(db,view);
+     }
    }else view=calendar(state,db);
  }else if(page==='inventory'){
    view=inventoryView(db);
@@ -1857,10 +1914,10 @@ $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  if(btn.dataset.homePage){
   const section=btn.closest('[data-home-list]'),group=section.dataset.homeList;
-  const db=read(),follow=group==='follow';
+  const db=read();
   homePages[group]=Number(btn.dataset.homePage);
   if(group==='invoices')refreshHomeInvoices(section,db);
-  else section.outerHTML=serviceTable(db,follow?pending(db):recent(db),follow);
+  else section.outerHTML=serviceTable(db,group);
   const updated=document.querySelector(`[data-home-list="${group}"]`);
   updated.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
   if(updated.getBoundingClientRect().top<document.querySelector('.app-topbar').getBoundingClientRect().bottom)
@@ -1936,8 +1993,8 @@ function accountDialog(op,id,container){
    `<div class="col-12"><div class="text-muted">${role} · ${roles[a.role||'staff']}</div></div>`;
  }else body=targetCard;
  if(op==='delete') body+=`<div class="col-12">${tr('This employee will lose access. Service history will be kept.','删除后该员工将无法登录，历史服务记录会保留。')}</div>`;
- if(op==='change') body+=passwordInput('current',tr('Current password','当前密码'),'current-password')+
-  passwordInput('password',tr('New password (12–128 characters)','新密码（12 至 128 个字符）'),'new-password')+
+ if(op==='change') body=passwordInput('current',tr('Current password','当前密码'),'current-password')+
+  passwordInput('password',tr('New password','新密码'),'new-password')+
   passwordInput('confirm',tr('Confirm password','确认密码'),'new-password');
  if(passwordMode) body+=`<div class="col-12 account-password-mode"><div class="form-check">
    <input class="form-check-input" type="checkbox" id="acc-use-custom">
@@ -1946,12 +2003,29 @@ function accountDialog(op,id,container){
   <div class="col-12 account-password-panel" id="acc-password-panel" aria-hidden="true"><div class="account-password-panel-inner"><div class="row g-3">
    ${passwordInput('password',tr('New password','新密码'),'new-password')}${passwordInput('confirm',tr('Confirm password','确认密码'),'new-password')}
   </div></div></div>`;
- if(op==='reset'||op==='change') body+=`<div class="col-12 text-muted">${tr('This account will be signed out on all devices.','该账号将在所有设备上退出登录。')}</div>`;
+ if(op==='reset') body+=`<div class="col-12 text-muted">${tr('This account will be signed out on all devices.','该账号将在所有设备上退出登录。')}</div>`;
  const host=container||editor;
- host.innerHTML=container?`<form class="card" novalidate>
-  <div class="card-body"><div class="row g-3">${body}</div>
-  <div role="alert" class="text-danger mt-2" data-account-error></div></div>
-  <div class="card-footer text-end"><button type="submit" class="btn btn-secondary">${save}</button></div>
+ host.innerHTML=container?`<form class="card password-layout" novalidate>
+  <header class="password-owner">
+   <img src="${avatarUrl(a.avatar)}" width="52" height="52" alt="">
+   <dl><dt>${tr('Username','用户名')}</dt><dd>${esc(a.name)}</dd></dl>
+   <dl><dt>${email}</dt><dd>${esc(a.email)}</dd></dl>
+   ${roleBadge(a.role)}
+  </header>
+  <div class="password-fields">
+   <div class="row g-3">${body}</div>
+   <div role="alert" class="text-danger mt-2" data-account-error></div>
+  </div>
+  <aside class="password-guide">
+   <h2>${icon('shield-lock')} ${tr('Password requirements','密码要求')}</h2>
+   <ul id="password-checks">
+    <li>${icon('circle')} ${tr('12 to 128 characters','长度为 12 至 128 个字符')}</li>
+    <li>${icon('circle')} ${tr('At least one non-space character','不能全部为空格')}</li>
+    <li>${icon('circle')} ${tr('Both new passwords match','两次输入的新密码一致')}</li>
+   </ul>
+   <p>${tr('Saving signs you out on all devices, including this one. Sign in again with your new password.','保存后，所有设备（包括本机）都会退出登录。请使用新密码重新登录。')}</p>
+  </aside>
+  <footer><button type="submit" class="btn btn-secondary">${icon('check')} ${tr('Save new password','保存新密码')}</button></footer>
  </form>`:`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
  <div class="modal-header bg-light"><h2 id="editor-title" class="modal-title">${title}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body"><div class="row g-3">
@@ -1961,6 +2035,20 @@ function accountDialog(op,id,container){
  const form=host.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[data-account-error]');
  const modeToggle=form.querySelector('#acc-use-custom'),passwordPanel=form.querySelector('#acc-password-panel'),passwordHint=form.querySelector('#acc-password-hint');
  const newPassword=form.querySelector('#acc-password'),confirmPassword=form.querySelector('#acc-confirm');
+ if(op==='change'){
+  const checks=form.querySelectorAll('#password-checks li');
+  for(const input of [newPassword,confirmPassword])input.setAttribute('aria-describedby','password-checks');
+  const updateChecks=()=>{
+   const value=newPassword.value;
+   const met=[value.length>=12&&value.length<=128,!!value.trim(),!!value&&value===confirmPassword.value];
+   checks.forEach((li,i)=>{
+    li.classList.toggle('met',met[i]);
+    li.querySelector('i').className=met[i]?'ti ti-circle-check-filled':'ti ti-circle';
+   });
+  };
+  form.addEventListener('input',updateChecks);
+  updateChecks();
+ }
  const fieldError=(key,message)=>{
   const node=form.querySelector(`#acc-${key}-error`),input=form.querySelector(`#acc-${key}`);
   if(!node||!input)return;
@@ -2137,7 +2225,11 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
 function refreshDirectory(){
  window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
- Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{if(['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses','payroll'].includes(page)&&!editor.classList.contains('show'))render()}).catch(err=>notify(err.message));
+ Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{
+  if(editor.classList.contains('show')||!['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses','payroll'].includes(page))return;
+  if(displayedService&&displayedService===serviceSnapshot(read()))return;
+  render();
+ }).catch(err=>notify(err.message));
 }
 document.addEventListener('visibilitychange',refreshDirectory);
 setInterval(refreshDirectory,60000);
@@ -2154,7 +2246,7 @@ function attachPickers(dialog,form){
    });
  }
  for(const input of form.querySelectorAll('input[type=date],input[type=time],input[type=datetime-local]')){
-   const time=input.type!=='date',onlyTime=input.type==='time';
+   const type=input.getAttribute('type'),time=type!=='date',onlyTime=type==='time';
    input.dataset.provider=onlyTime?'timepickr':'flatpickr';
    input.type='text';
    input.placeholder=onlyTime?'HH:mm':tr('Select date','选择日期');
