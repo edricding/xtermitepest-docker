@@ -10,6 +10,8 @@ v1.6.4 Stable 仅作为数据基准。交付清理时保留最新代码、页面
 
 ## 开发分支，待下次发布
 
+- 中英文官网白蚁检查列表移除购房前白蚁检查，保留年度检查和现场照片。
+
 中英文官网 Who we help 使用 illustrations/property.svg 和 commercial.svg，去除旧照片网格、灰度和外链。Chrome、Edge、Firefox、WebKit 检查了桌面与手机折叠切换，未实测 Safari。无业务或权限变化。
 
 ## v1.6.9 Stable 已上线
