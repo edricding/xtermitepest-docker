@@ -495,7 +495,8 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .quickbar .notification-read-all{flex:0 0 auto;min-height:0!important;padding:2px 0!important;font-size:12px;font-weight:600;line-height:1.4;text-decoration:none;white-space:nowrap}
 .notification-read-all:disabled{opacity:.45}
 .notification-menu-list{max-height:min(450px,58dvh);overflow-y:auto;overscroll-behavior:contain;background-color:var(--bs-body-bg)}
-.quickbar .notification-menu .notification-menu-item{display:flex;align-items:flex-start;gap:12px;background:#fff;border:0;border-radius:0;padding:16px;white-space:normal;text-decoration:none}
+.quickbar .notification-menu .notification-menu-item{display:flex;align-items:center;gap:12px;background:#fff;border:0;border-radius:0;padding:16px;white-space:normal;text-decoration:none}
+.quickbar .notification-menu-item .notification-type-icon i{display:grid;place-items:center;margin:0;width:1em;height:1em}
 .notification-menu-item+.notification-menu-item{border-top:1px solid #dfe5ec!important}
 .quickbar .notification-menu .notification-menu-item.notification-unread{background:#fffaf2}
 .quickbar .notification-menu .notification-menu-item:is(:hover,:focus-visible){background:#eff3f8}
@@ -1154,3 +1155,6 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 }
 #personal-password .form-label{display:block;margin-bottom:7px}
 @media(max-width:991.98px){.wrapper .page-content{margin-left:0!important;transition:none!important}}
+
+.calendar-staff{width:min(100%,300px);min-width:0}
+@media(max-width:575px){.heading .calendar-staff{width:100%;flex-basis:100%}}

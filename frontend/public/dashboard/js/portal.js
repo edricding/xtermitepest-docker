@@ -1181,7 +1181,7 @@ document.addEventListener('click',event=>{
 });
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['pest','customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','expense-filter-employee','payroll-filter-employee','finance-explore-metric'].includes(el.id);
+   const searchable=['pest','customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','calendar-staff','expense-filter-employee','payroll-filter-employee','finance-explore-metric'].includes(el.id);
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
@@ -1655,9 +1655,18 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
  }
  const savePhotos=['inspection','summary'].includes(stage)?editPhotos(form,data.photoSet):null;
 }
-function daySchedule(db,state){
+let calendarStaff='';
+function calendarFilter(db){
+ const assigned=new Set(db.visits.map(v=>v.staff));
+ const team=db.accounts.filter(a=>['admin','staff'].includes(a.role)&&(a.active==='yes'||assigned.has(a.id)));
+ if(!team.some(a=>a.id===calendarStaff))calendarStaff='';
+ const choices=Object.fromEntries(team.map(a=>[a.id,a.name+(a.employeeNo?' · '+employeeCode(a):'')]));
+ return `<div class="calendar-staff"><select id="calendar-staff" class="form-select" aria-label="${technician}">
+  <option value="">${tr('Overview · All technicians','概览 · 全部技术员')}</option>${options(choices,calendarStaff)}</select></div>`;
+}
+function daySchedule(db,state,appointments){
  const slots=store.get(selected,state);
- const visits=db.visits.filter(v=>v.staff===directory.me&&v.day===selected).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const visits=appointments.filter(v=>v.day===selected).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  const groups={...periods,unknown:tr('Time missing','未填写时间')};
  return Object.entries(groups).map(([slot,label])=>{
   const rows=visits.filter(v=>store.period(v.time)===slot);
@@ -1675,13 +1684,16 @@ function daySchedule(db,state){
 function calendarBounds(db){
  let min=month(0);
  for(const {day,staff} of db.visits){
-  if(staff!==directory.me)continue;
+  if(!isAdmin()&&staff!==directory.me)continue;
   if(day<min&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&iso(new Date(day))===day)
    min=day.slice(0,8)+'01';
  }
  return {min,max:month(12)};
 }
-function calendar(state,db){
+function calendar(db){
+ const staff=isAdmin()?calendarStaff:directory.me;
+ const appointments=isAdmin()&&!staff?db.visits:db.visits.filter(v=>v.staff===staff);
+ const state=store.read(appointments);
  const {min,max}=calendarBounds(db);
  if(selected<min||selected.slice(0,7)>max.slice(0,7)){
   selected=today();
@@ -1702,7 +1714,7 @@ function calendar(state,db){
  <button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===min?'disabled':''}>${icon('chevron-left')}</button>
  <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===max?'disabled':''}>${icon('chevron-right')}</button></div>`;
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
- <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state))}
+ <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state,appointments))}
  ${isAdmin()?card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible)):''}</div></div>`;
 }
 let renderVersion=0;
@@ -1839,7 +1851,10 @@ function drawPortal(db){
       view=customer?orderDetails(db,visit,customer):empty();
       if(customer)displayedService=serviceSnapshot(db,view);
      }
-   }else view=calendar(state,db);
+    }else{
+     if(isAdmin())action=calendarFilter(db);
+     view=calendar(db);
+   }
  }else if(page==='inventory'){
    view=inventoryView(db);
    if(isAdmin()&&stockSection()==='manage')action=`<button class="btn btn-outline-primary" data-stock="new">${icon('plus')} ${tr('New product','新增商品')}</button>`;
@@ -1899,6 +1914,10 @@ function drawPortal(db){
   refreshHomeInvoices(e.target.closest('[data-home-list]'),read());
  });
  jq('#filter').on('change.portal',e=>{filter=e.target.value;if(page==='tasks'){taskStaff=filter;sessionStorage.setItem('xt.taskStaff',filter)}queueMicrotask(render)});
+ jq('#calendar-staff').on('change.portal',e=>{
+   calendarStaff=e.target.value;
+   queueMicrotask(render);
+ });
  jq('#month,#year').on('change.portal',e=>{
    const start=e.target.id==='month'?e.target.value:e.target.value+selected.slice(4,7)+'-01';
    const {min,max}=calendarBounds(db);
@@ -2190,7 +2209,8 @@ function route(event){
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;
  if(target==='notFound'||target==='forbidden'){
-  page=target;
+  if(target!=='calendar')calendarStaff='';
+ page=target;
   if(editor.classList.contains('show'))closeForm();
   render();window.scrollTo({top:0,behavior:'instant'});
   return;
@@ -2203,6 +2223,7 @@ function route(event){
  if(!returning){dates=[];stageFilter=null;query=''}
  if(target==='expenses'&&page!=='expenses')resetExpenseFilters();
  if(target==='payroll'&&page!=='payroll')resetPayrollFilters();
+ if(target!=='calendar')calendarStaff='';
  page=target;
  if(page==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(id)&&Number.isFinite(Date.parse(id))&&iso(new Date(id))===id)selected=id;
  if(editor.classList.contains('show'))closeForm();

@@ -62,7 +62,7 @@ GET /api/pdf/{token} 以二维码令牌访问单份 PDF，可加 ?download=1。�
 
 ## 订单范围和权限
 
-详见 [权限](permissions.md)。GET /api/services 仅返回当前用户可见的订单。scheduledElsewhere 为 true 表示后续单已交给其他人。自 v1.6.8 起 GET /api/ledger 不再返回 busy。后台日历按本人 technician_id 统计，管理员在派单时用可见服务检查同一技术员同一半天的其他预约，提示不阻止提交。GET /api/availability 继续汇总全部预约。nextInvoice 是全局下一编号预览，并非预留。员工 movements 为空，bills 仅本人，inventory 仅在用耗材。订单改派、员工代收款或作废请求返回 403。
+详见 [权限](permissions.md)。GET /api/services 仅返回当前用户可见的订单。scheduledElsewhere 为 true 表示后续单已交给其他人。自 v1.6.8 起 GET /api/ledger 不再返回 busy。管理员日历默认汇总全部可见订单，可按 technician_id 筛选。员工日历和工作台七日档期仅统计本人订单，管理员在派单时用可见服务检查同一技术员同一半天的其他预约，提示不阻止提交。GET /api/availability 继续汇总全部预约。nextInvoice 是全局下一编号预览，并非预留。员工 movements 为空，bills 仅本人，inventory 仅在用耗材。订单改派、员工代收款或作废请求返回 403。
 
 ## 站内通知
 

@@ -91,8 +91,8 @@
         "Checking availability"
       ],
       [
-        "后台日历和工作台的七天档期只显示本人安排。按阿德莱德当地时间选年月和日期。左点是上午，右点是下午，12:00 起算下午。点日期查看当天服务，进入详情核对技术员和地址。",
-        "Availability and the seven-day dashboard calendar show only your own bookings. Select a month and day in Adelaide time. The left dot represents morning and the right afternoon, starting at noon. Select a day to open its jobs and check the technician and location."
+        "管理员打开预约日历时默认看到全员概览。同一时段只要有一单就标记为占用，右侧列出当天所有订单。用右上角的人员菜单选择技术员，日历和订单会一起切换，日期不变。员工只能看本人档期。工作台的七天档期始终只显示本人安排。按阿德莱德当地时间选年月和日期。左点是上午，右点是下午，12:00 起算下午。点日期查看当天服务，进入详情核对技术员和地址。",
+        "Admins open Availability in the team overview. A single booking marks a time slot as occupied. The daily list shows every job in time order. Select a technician to filter both views without changing the date. Staff see only their own schedule. The seven-day dashboard calendar always shows your own bookings. Select a month and day in Adelaide time. The left dot represents morning and the right afternoon, starting at noon. Select a day to open its jobs and check the technician and location."
       ],
       [
         "后台可回看最早服务所在月份，向后查看一年范围。官网汇总全体人员的预约，仅显示本月和下月。派单时，同一技术员在同一天上午或下午已有安排会出现提示，仍可派单。时段根据预约占用，改期请编辑未锁定的订单，再检查新旧日期。",

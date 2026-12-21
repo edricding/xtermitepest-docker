@@ -5,11 +5,10 @@ window.availabilityStore = {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return 'unknown';
     return time<'12:00'?'am':'pm';
   },
-  read() {
+  read(visits=this.services) {
     const config=this.config;
     const visible=config.modules?.availability!==false;
-    if(!this.services)return {visible,days:this.publicDays,modules:config.modules||{}};
-    const visits=this.services;
+    if(!visits)return {visible,days:this.publicDays,modules:config.modules||{}};
     const days={};
     for(const {day,time} of visits){
       const slots=days[day]??={am:true,pm:true};
