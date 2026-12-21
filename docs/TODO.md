@@ -1,6 +1,7 @@
 # 待办
 
-- [ ] 域名切换脚本见 server/install-domains.sh 和 docs/operations.md。待 Cloud Shell 执行并实测官网、后台、IP 旧二维码与续签。
+- [x] 域名已切换，官网、后台登录入口、HTTPS 和旧 IP 二维码预览及下载通过公网验证，见 docs/operations.md。
+- [ ] 跟踪 IP 和域名证书首次自动续签及重载，复测旧二维码。
 
 - [x] 中英文官网白蚁检查列表移除购房前白蚁检查，保留年度检查和现场照片。
 

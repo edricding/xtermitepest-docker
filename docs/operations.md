@@ -78,7 +78,15 @@ server/xt-cron 每日检查距成功备份是否满 14 天，上传压缩 SQL �
 主机需一次性安装新版 server/deploy.sh。手动用 bash /opt/xt/server/deploy.sh verify-backup 验证主机具备上传和读取权限，检查 Verified 行。已有 14 天定时任务保持独立，发布备份不更新 .last。每次切到新版本前检查旧镜像可用，持有备份锁，导出 xt，核对 gzip、users 和 services 建表语句及导出结束标记。上传到私有桶 backups/pre-release/YYYY/MM/DD/ 后下载，逐字节比较并再次测试 gzip，记录 SHA256。回读校验不替代定期恢复演练。
 
 若备份失败，检查 .pre-release-failed、磁盘、MySQL 和 GCS 权限。迁移失败保持旧容器。启动或 HTTPS 健康检查失败时尝试恢复旧镜像并复查，失败日志含 CRITICAL。以上失败均暂停自动发布。排查并核对 .current 与实际容器，确认可恢复后才移除 .paused。自动回退只更换应用，禁止自动覆盖数据库。迁移必须兼容旧代码。本版无新迁移。运行 bash server/deploy_test.sh 验证六种模拟场景。
-## 正式域名切换（待主机执行和验收）
+## 正式域名切换
+
+2026-12-21 主机返回 XT_DOMAINS_READY。公网验收结果如下。
+
+- Chrome、Edge、Firefox 和 Playwright WebKit 在 1440 与 390 像素宽度均能打开中英文官网和后台登录页。未用 Safari 真机。www 跳转根域并保留路径和查询参数。后台未登录访问受保护接口返回 401。
+- 根域、www、db 和原 IP 均通过 TLS 1.3 证书链及主机名校验。此次域名证书到期日为 2027-03-21，独立 IP 证书为 2026-12-26（UTC）。续签后重新核对线上证书到期时间，尤其注意短期 IP 证书。
+- 用一张切换前的二维码匿名访问原 IP，预览和下载均直接返回 200 application/pdf，分别为 inline 和 attachment，文件内容逐字节一致。无效令牌返回 404。未测试登录后的操作、实际留言提交或新开单据。
+
+### 切换与回退
 
 Cloud Shell 运行经审核的固定提交 server/install-domains.sh。仅用于已有 IP 证书、Docker Compose、IAP、主机定时续签和发布前校验备份的悉尼 VM。脚本核对 DNS，并在现有 reCAPTCHA 网站密钥的允许域名中追加根域名，保留已有项。若未开放留言需先核实密钥。
 
