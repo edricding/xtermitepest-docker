@@ -2317,7 +2317,7 @@ function visitDateMarkers(form,booking){
      if(v.customer===parent.customer&&v.id!==booking.id&&stageOf(v)!=='booked')days.add(v.day);
     }
     days.add(parentDay);
-    legend.innerHTML=`<span>${history}</span><span>${previous} · ${esc(fmt(parentDay))}</span>`;
+    legend.innerHTML=`<span>${history}</span><span>${previous}<b>${esc(fmt(parentDay))}</b></span>`;
     fp.calendarContainer.append(legend);
    }else legend.remove();
    fp.redraw();

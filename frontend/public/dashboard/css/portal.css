@@ -1244,11 +1244,13 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 }
 
 /* Follow-up picker: keep the selected date dark even on a previous visit. */
-#editor .visit-date-key{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px;border-top:1px solid #d7dfea;color:#344258;font-size:12px}
-#editor .visit-date-key span{display:inline-flex;gap:5px;align-items:center}
-#editor .visit-date-key span:before{content:"";width:12px;height:12px;border-radius:50%;background:#ffdc70}
-#editor .visit-date-key span:last-child:before{border:2px solid #303b4b}
-#editor .flatpickr-day.visit-history-day{background:#ffdc70;color:#282f39;border:2px solid transparent;border-radius:50%;font-weight:700}
-#editor .flatpickr-day.visit-parent-day{border-color:#303b4b}
-#editor .flatpickr-day.visit-history-day:is(:hover,:focus){background:#ffc437;outline:1px solid #805200;outline-offset:-4px}
-#editor .flatpickr-day.visit-history-day.selected{color:white;background:#303b4b;box-shadow:inset 0 0 0 3px #ffdc70}
+#editor .flatpickr-calendar{--history-fill:#ffea9b;--history-ink:#303b4b}
+#editor .visit-date-key{display:grid;gap:7px;padding:10px 15px;background:#f7f9fc;border-top:1px solid #dce2eb;color:#40516a;font-size:13px;line-height:1.4}
+#editor .visit-date-key span{display:flex;gap:8px;align-items:center}
+#editor .visit-date-key span:before{content:"";width:13px;height:13px;border-radius:50%;background:var(--history-fill)}
+#editor .visit-date-key span:last-child:before{border:2px solid var(--history-ink)}
+#editor .visit-date-key b{margin-left:auto;color:var(--history-ink);font-weight:600}
+#editor .flatpickr-day.visit-history-day{background:var(--history-fill);color:#282f39;border:2px solid transparent;border-radius:50%;font-weight:700}
+#editor .flatpickr-day.visit-parent-day{border-color:var(--history-ink)}
+#editor .flatpickr-day.visit-history-day:is(:hover,:focus){outline:1px solid #987431;outline-offset:-5px}
+#editor .flatpickr-day.visit-history-day.selected{color:white;background:var(--history-ink);box-shadow:inset 0 0 0 3px var(--history-fill)}
