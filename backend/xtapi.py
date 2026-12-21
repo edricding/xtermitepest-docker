@@ -205,7 +205,7 @@ def manage(action):
                                     'must_change_password':bool(must_change),'sessions_revoked':True,
                                     'password_email_sent':pending_email is not None})
         elif action=='delete':
-            if target_role!='staff' or target==uid:
+            if target_role not in ('admin','staff') or target==uid:
                 abort(403)
             # Keep foreign keys and the original employee number for service history.
             cur.execute("""UPDATE users SET active=0,password_hash=NULL,
@@ -235,7 +235,8 @@ def manage(action):
                 abort(400)
             if not re.fullmatch('default|(male|female)-(young|middle|senior)',avatar) and not (action=='edit' and target=='admin' and avatar=='boar'):
                 abort(400)
-            if action=='create' and data.get('role','staff')!='staff':
+            new_role=data.get('role','staff')
+            if action=='create' and new_role not in ('admin','staff'):
                 abort(400)
             if action=='edit' and ('role' in data or 'active' in data):
                 abort(400)
@@ -258,13 +259,13 @@ def manage(action):
                     code = 'XT%03d' % cur.fetchone()[0]
                     new_id = str(uuid.uuid4())
                     cur.execute("""INSERT INTO users(id,name,email,avatar,role,employee_no,password_hash,must_change_password)
-                                VALUES(%s,%s,%s,%s,'staff',%s,%s,%s)""",
-                                (new_id,name,email,avatar,code,hash_value,must_change))
+                                VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
+                                (new_id,name,email,avatar,new_role,code,hash_value,must_change))
                     if mode=='default':
                         pending_email=(name,email,temporary,False)
                     audit.record(cur,uid,'accounts','created','user',new_id,name,
                                  f"Created account {name} ({code})",f"创建账号 {name}（{code}）",
-                                 after={'name':name,'email':email,'role':'staff','employee_no':code,
+                                 after={'name':name,'email':email,'role':new_role,'employee_no':code,
                                         'active':True,'avatar':avatar,
                                         'password_mode':'temporary_email' if mode=='default' else 'custom',
                                         'must_change_password':bool(must_change),

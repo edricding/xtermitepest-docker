@@ -2035,7 +2035,7 @@ async function accountRequest(action,data){
 function accountActions(a){
  const button=(op,label,symbol)=>`<button type="button" class="${tableButton}" data-account-op="${op}" data-uid="${esc(a.id)}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
  if(!isAdmin())return '';
- return button('edit',edit,'pencil')+button('reset',resetLabel,'key')+(a.role==='staff'?button('delete',deleteLabel,'trash'):'');
+ return button('edit',edit,'pencil')+button('reset',resetLabel,'key')+(a.id!==directory.me&&['admin','staff'].includes(a.role)?button('delete',deleteLabel,'trash'):'');
 }
 function accountDialog(op,id,container){
  if(op==='change'&&(!container||id!==directory.me))return;
@@ -2056,10 +2056,10 @@ function accountDialog(op,id,container){
  if(profile){
   body=avatarPicker(a.avatar,a.id==='admin')+textInput('name',nameLabel,'text',a.name)+textInput('email',email,'email',a.email);
   body+=op==='create'?`<div class="col-12"><label class="form-label" for="acc-role">${tr('Role','账号角色')} <span class="text-danger">*</span></label>
-   <select required id="acc-role" class="form-select" name="role"><option value="staff" selected>${roles.staff}</option></select></div>`:
+   <select required id="acc-role" class="form-select" name="role"><option value="staff" selected>${roles.staff}</option><option value="admin">${roles.admin}</option></select></div>`:
    `<div class="col-12"><div class="text-muted">${role} · ${roles[a.role||'staff']}</div></div>`;
  }else body=targetCard;
- if(op==='delete') body+=`<div class="col-12">${tr('This employee will lose access. Service history will be kept.','删除后该员工将无法登录，历史服务记录会保留。')}</div>`;
+ if(op==='delete') body+=`<div class="col-12"><strong>${esc(a.name)} · ${roles[a.role]}</strong><div class="text-break mb-2">${esc(a.email)}</div>${tr('Deleting this account signs the user out immediately. Service history will be kept.','删除后该账号将立即退出且无法再登录，历史服务记录会保留。')}</div>`;
  if(op==='change') body=passwordInput('current',tr('Current password','当前密码'),'current-password')+
   passwordInput('password',tr('New password','新密码'),'new-password')+
   passwordInput('confirm',tr('Confirm password','确认密码'),'new-password');

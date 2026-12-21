@@ -28,8 +28,8 @@
         "Accounts and access"
       ],
       [
-        "新建账号时填写姓名和邮箱，角色只能选普通员工。默认发送随机临时密码。勾选自定义时，两次输入相同的 12 至 128 位密码。",
-        "In Accounts, create a staff account with a name and email. Staff is the only role available here. The default option emails a temporary password. For a custom password, enter the same 12–128 characters twice."
+        "在账号管理中点击新建账号，填写姓名和邮箱。角色默认选普通员工，选择管理员会授予完整后台权限。删除其他管理员或员工前，请核对邮箱并改派未完订单。自己的账号没有删除按钮。默认发送随机临时密码。勾选自定义时，两次输入相同的 12 至 128 位密码。",
+        "In Accounts, select New account and enter a name and email. Staff is the default. Choose Administrator to grant full access. Before deleting another administrator or staff member, verify their email and reassign open jobs. Your own row has no delete button. The default option emails a temporary password. For a custom password, enter the same 12–128 characters twice."
       ],
       [
         "忘记密码时核对收件地址，再用操作列重置。重置会注销原会话。未收到邮件先查垃圾箱和邮件设置，切勿把密码写进客户备注。",

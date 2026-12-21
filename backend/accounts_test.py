@@ -141,8 +141,6 @@ def main():
         # Role escalation and malformed custom password requests never create accounts.
         forged_email = f'account-admin-{run}@example.invalid'
         ok(manager.post('/api/accounts/create', json=dict(
-            name='Forged Admin', email=forged_email, role='admin', passwordMode='default')), 400)
-        ok(manager.post('/api/accounts/create', json=dict(
             name='Forged Admin', email=forged_email, role='OWNER', passwordMode='custom',
             password=password, confirm=password)), 400)
         assert account_row(forged_email) is None and not messages_for(forged_email)
@@ -369,6 +367,21 @@ def main():
             passwordMode='custom', password=staff_password, confirm=staff_password)), 403)
         ok(protected_session.get('/api/directory'), 200)
         ok(login(custom_email, 'Self Changed Password 321')[0].get('/api/directory'), 200)
+
+        admin_email = f'account-manager-{run}@example.invalid'
+        payload = dict(name='Second Admin', email=admin_email, role='admin',
+                       passwordMode='custom', password=staff_password, confirm=staff_password)
+        ok(staff_client.post('/api/accounts/create', json=payload), 403)
+        ok(manager.post('/api/accounts/create', json=payload), 204)
+        second = account_row(admin_email)
+        assert second[3] == 'admin'
+        other, _ = login(admin_email, staff_password)
+        ok(other.get('/api/document'), 200)
+        for client in (staff_client, other):
+            ok(client.post('/api/accounts/delete', json=dict(id=second[0])), 403)
+        ok(manager.post('/api/accounts/delete', json=dict(id=second[0])), 204)
+        ok(other.get('/api/directory'), 401)
+        assert account_row(admin_email) is None
 
         # Replaying a successful create cannot create or email a second account.
         duplicate_email = f'account-duplicate-{run}@example.invalid'
