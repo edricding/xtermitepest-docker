@@ -129,8 +129,8 @@
         "Inspection, quote and signature"
       ],
       [
-        "打开当前任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，上传事前照片并确认付款方式。",
-        "Filter Current tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Add before photos and confirm the payment method."
+        "打开当前任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，上传事前照片并选择现金或银行转账。",
+        "Filter Current tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Add before photos and choose Cash or Bank transfer."
       ],
       [
         "搜索耗材并填写用量，库存行沿用售价。人工等项目另加描述、数量和单价。核对总报价后保存，打开初检报告交给客户阅读。此时报价尚未扣库存。",

@@ -154,6 +154,13 @@ html{--bs-topbar-height:66px}
 .select2-container .select2-selection--single .select2-selection__rendered{min-width:0;width:100%}
 .select2-container .select2-selection--single .select2-selection__arrow{top:50%;transform:translateY(-50%)}
 .select2-container--open{z-index:1070}
+/* Keep Select2 aligned as the scrollable modal gains or loses its scrollbar. */
+#editor .inspection-payment{position:relative}
+#editor .inspection-payment > .select2-container:has(.select2-dropdown){
+ left:calc(var(--bs-gutter-x) * .5) !important;
+ width:calc(100% - var(--bs-gutter-x)) !important;
+}
+#editor .inspection-payment .select2-dropdown{width:100% !important}
 .select2-container:has(.select2-dropdown){margin-top:0}
 .select2-results__option{overflow-wrap:anywhere}
 .was-validated select:invalid + .select2 .select2-selection{border-color:var(--bs-danger)}

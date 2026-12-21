@@ -1199,12 +1199,26 @@ function enhanceSelects(container){
        ?item.text+tr(' · Already booked',' · 已有安排'):item.text}:{}),
      ...(el.name==='pest'?{placeholder:tr('Select one or more pests','请选择虫害类型（可多选）')}:{}),
      minimumResultsForSearch:searchable?0:Infinity,
-     dropdownParent:container===editor?jq(editor):jq(document.body)
+     dropdownParent:el.id==='field-payment'?jq(el.parentElement).addClass('inspection-payment'):container===editor?jq(editor):jq(document.body)
    });
    const trigger=el.nextElementSibling.querySelector('[role=combobox]');
    trigger.setAttribute('aria-label',label);
    const inlineSearch=el.nextElementSibling.querySelector('.select2-search__field');
    if(inlineSearch)inlineSearch.setAttribute('aria-label',tr('Search options','搜索选项')+' · '+label);
+   // Select2 checks the window, but the modal footer can cover the last option.
+   if(el.id==='field-payment')jq(el).on('select2:open.portal',()=>requestAnimationFrame(()=>{
+     const menu=el.parentElement?.querySelector('.select2-dropdown');
+     if(!menu)return;
+     const bounds=el.closest('.modal-body').getBoundingClientRect();
+     const box=trigger.getBoundingClientRect();
+     const above=box.top-bounds.top,below=bounds.bottom-box.bottom;
+     const up=below<menu.offsetHeight&&above>below;
+     menu.parentElement.style.top=(box.top-el.parentElement.getBoundingClientRect().top+(up?-menu.getBoundingClientRect().height:box.height))+'px';
+     for(const [suffix,on] of [['above',up],['below',!up]]){
+       menu.classList.toggle('select2-dropdown--'+suffix,on);
+       trigger.parentElement.classList.toggle('select2-container--'+suffix,on);
+     }
+   }));
    if(searchable&&!el.multiple)jq(el).on('select2:open.portal',()=>{
      const field=document.querySelector('.select2-container--open .select2-search__field');
      if(field){field.placeholder=tr('Search','搜索');field.setAttribute('aria-label',tr('Search options','搜索选项')+' · '+label);field.focus()}
@@ -1309,7 +1323,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
    itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}],true)+
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
-   field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),...methods})+photoFields('before');
+   field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),cash:methods.cash,transfer:methods.transfer})+photoFields('before');
  }else if(stage==='summary'){
   if(!approved(data))return;
   body=field('result',tr('Treatment results','结果报告'),'area')+

@@ -726,7 +726,7 @@ def report_snapshot(cur,service,data):
     try:
         r=json.loads(data['report'])
         if not isinstance(r,dict) or not isinstance(r['items'],list) or not r['items']: abort(400)
-        if r['payment'] not in ('transfer','cash','card','other'): abort(400)
+        if r['payment'] not in ('transfer','cash'): abort(400)
         fields=[r['diagnosis'],r['work'],*(r['company'][k] for k in ('name','phone','email'))]
         if not all(isinstance(x,str) and x.strip() for x in fields): abort(400)
         cents=0
