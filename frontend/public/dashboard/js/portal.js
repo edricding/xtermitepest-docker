@@ -1072,23 +1072,24 @@ function serviceCard(db,v){
  const techName=tech?tech.name+' · '+employeeCode(tech):tr('Unassigned','未指派');
  const images=photoCards(v.photoSet);
  return `<article class="card service-card">
- <header class="card-header"><div class="tools"><h3><small>${tr('Service code','服务编号')}</small>${esc(v.code)}</h3>
- ${progress(v)}</div>
+ <header class="card-header">
+ <div class="tools"><h3>${esc(fmt(v.day))} · ${esc(v.time||tr('Time not recorded','时间未记录'))}</h3>
+ ${statusDot(stageOf(v))}
+ <a class="history-code" href="#visits/detail/${encodeURIComponent(v.id)}">${esc(v.code)} ${icon('arrow-up-right')}</a></div>
  <div class="row-actions text-muted">${rowAction('visits',v.id)}</div></header>
  <div class="card-body">
  <dl class="facts">
- ${detail(tr('Service time','服务时间'),fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'clock')}
+ ${detail(pestLabel,v.pest||v.issue,'bug')}
  ${detail(tr('Service location','服务地点'),v.place,'map-pin')}
  ${detail(tr('Assigned technician','指派员工'),techName,'user')}
+ ${v.quote?detail(tr('Quote and payment','报价与收费方式'),['AUD '+v.quote,methods[v.payment]].filter(Boolean).join(' · '),'receipt'):''}
  </dl>
  <div class="record-body"><dl class="report">
- ${detail(pestLabel,v.pest||v.issue)}
+ ${v.plan?`<div class="history-plan"><dt>${tr('Follow-up','后续跟进')}</dt><dd>${esc(v.plan)}</dd></div>`:''}
  ${v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):''}
  ${detail(inspection,v.diagnosis)}
- ${v.quote?detail(tr('Quote and payment','报价与收费方式'),'AUD '+v.quote+' · '+methods[v.payment]):''}
- ${detail(tr('Solution','解决方案'),v.work)}
- ${detail(tr('Outcome','最终结果'),v.result)}
- ${v.plan?detail(tr('Follow-up','后续跟进'),v.plan):''}
+ ${detail(tr('Proposed treatment','处理方案'),v.work)}
+ ${detail(tr('Outcome','处理结果'),v.result)}
  </dl><div class="photos">${images}</div></div></div>${workflow(v)}</article>`;
 }
 function profile(db,c){

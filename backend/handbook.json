@@ -70,8 +70,8 @@
         "Customer records and duplicates"
       ],
       [
-        "在工作台点新建客户，或在客户管理先搜索电话和邮箱。填姓名、电话、地址，按需补邮箱、头像和备注。保存后点眼睛查看档案、备注和历次服务。",
-        "Search Customers by phone and email first. Choose New customer here or on the dashboard. Enter name, phone and address. Email, avatar and notes are optional. Save and use the eye to see the profile and service history."
+        "在工作台点新建客户，或在客户管理先搜索电话和邮箱。填姓名、电话、地址，按需补邮箱、头像和备注。保存后点眼睛查看档案、备注和历次服务。按上门时间查找记录，浅橙色区域显示跟进计划。点击服务编号查看详情。",
+        "Search Customers by phone and email first. Choose New customer here or on the dashboard. Enter name, phone and address. Email, avatar and notes are optional. Save and use the eye to see the profile and service history. Find a visit by date and time. Follow-up plans appear in orange. Select the service code to open the details."
       ],
       [
         "澳洲手机号 04 开头与对应的 +61 格式会匹配。邮箱忽略大小写。电话或邮箱任一相同都要核对，尤其注意家庭共用电话和公司前台邮箱。",
