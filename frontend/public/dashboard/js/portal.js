@@ -1221,13 +1221,14 @@ function bookingPestMenu(select){
  select.hidden=true;
  const group=document.createElement('div');
  group.className='dropdown booking-pests';
- group.innerHTML=`<button type="button" id="pest-toggle" class="btn dropdown-toggle d-flex align-items-center text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="${esc(pestLabel)}">
+ group.innerHTML=`<button type="button" id="pest-toggle" data-bs-reference="parent" data-bs-offset="0,11" class="btn dropdown-toggle d-flex align-items-center text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="${esc(pestLabel)}">
   <span>${tr('Select pests','选择虫害（可多选）')}</span></button>
-  <div class="dropdown-menu w-100 p-1" role="group" aria-label="${esc(pestLabel)}">
+  <div class="dropdown-menu p-1"><div class="pest-options" role="group" aria-label="${esc(pestLabel)}">
    ${Array.from(select.options,o=>`<label class="dropdown-item d-flex gap-2 align-items-center">
     <input type="checkbox" class="form-check-input m-0" value="${esc(o.value)}">${esc(o.text)}</label>`).join('')}
-  </div>`;
+  </div></div>`;
  select.after(group);
+ window.attachSiteScroll?.(group.querySelector(".pest-options"),group.querySelector(".dropdown-menu"));
  label.htmlFor='pest-toggle';
  const boxes=[...group.querySelectorAll('input')];
  const toggle=group.querySelector('button');

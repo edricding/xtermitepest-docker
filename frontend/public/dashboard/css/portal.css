@@ -1272,7 +1272,9 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 
 #editor .booking-pests{background:white}
 #editor .booking-pests .filter-tags{flex:1}
-#editor .booking-pests .dropdown-menu{max-height:min(264px,32vh);overflow-y:auto;overscroll-behavior:contain}
+#editor .booking-pests .dropdown-menu{width:calc(100% + 2px)}
+#editor .booking-pests .xt-rail{top:7px;bottom:7px}
+#editor .booking-pests .pest-options{padding-right:14px;max-height:min(264px,32vh);overflow-y:auto;overscroll-behavior:contain}
 #editor .booking-pests .dropdown-item{min-height:44px;cursor:pointer}
 #editor .booking-pests .dropdown-item:has(:checked){background:#fff4df;color:#182131}
 #editor .booking-pests .dropdown-item:focus-within{outline:2px solid #efa137;outline-offset:-2px}
