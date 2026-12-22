@@ -1,8 +1,8 @@
 # 当前进度
 
-## 开发分支 · 官网高清开场
+## v1.7.3 Stable · 官网高清开场
 
-中英文首页改用透明 SVG。货厢标识和 Montserrat 字形以路径随车身一起移动，街景两侧渐隐。桌面及手机宽度在 Chrome、Firefox、Edge 和 WebKit 验证，未测 Safari 真机。后台操作不变。
+中英文首页改用透明 SVG。货厢标识和 Montserrat 字形以路径随车身一起移动，街景两侧渐隐，前后轮拱改为平滑圆弧。桌面及手机宽度在 Chrome、Firefox、Edge 和 WebKit 验证，未测 Safari 真机。后台操作不变。
 
 ## v1.7.2 Stable 已上线 · 预约中新增客户和虫害多选
 
