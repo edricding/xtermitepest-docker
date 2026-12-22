@@ -374,14 +374,14 @@ function statusFilterText(selected,labels,home){
  return Object.keys(labels).filter(k=>selected.has(k)).map(k=>labels[k]).join(' · ');
 }
 // Retain the checkboxes as the single source of truth for filter state.
-function syncFilterTags(group){
+function syncFilterTags(group,showAll=false){
  if(!group)return;
  const boxes=[...group.querySelectorAll('input[type=checkbox]')];
  const selected=boxes.filter(box=>box.checked);
  const toggle=group.querySelector('.dropdown-toggle');
  group.querySelector('.filter-tags')?.remove();
  group.classList.add('multi-filter');
- if(!selected.length||selected.length===boxes.length)return;
+ if(!selected.length||(!showAll&&selected.length===boxes.length))return;
  const tags=document.createElement('div');
  tags.className='filter-tags';
  tags.onclick=e=>{if(!e.target.closest('button'))toggle.click()};
@@ -1215,9 +1215,36 @@ document.addEventListener('click',event=>{
    if(!field.disabled)jq(field).select2('open');
  }
 });
+// Keep the native select as the booking value, without a mobile text editor.
+function bookingPestMenu(select){
+ const label=select.labels[0];
+ select.hidden=true;
+ const group=document.createElement('div');
+ group.className='dropdown booking-pests';
+ group.innerHTML=`<button type="button" id="pest-toggle" class="btn dropdown-toggle d-flex align-items-center text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="${esc(pestLabel)}">
+  <span>${tr('Select pests','选择虫害（可多选）')}</span></button>
+  <div class="dropdown-menu w-100 p-1" role="group" aria-label="${esc(pestLabel)}">
+   ${Array.from(select.options,o=>`<label class="dropdown-item d-flex gap-2 align-items-center">
+    <input type="checkbox" class="form-check-input m-0" value="${esc(o.value)}">${esc(o.text)}</label>`).join('')}
+  </div>`;
+ select.after(group);
+ label.htmlFor='pest-toggle';
+ const boxes=[...group.querySelectorAll('input')];
+ const toggle=group.querySelector('button');
+ group.onchange=()=>{
+  jq(select).val(boxes.filter(b=>b.checked).map(b=>b.value)).trigger('change');
+ };
+ jq(select).on('change.portal',()=>{
+  boxes.forEach((box,i)=>box.checked=select.options[i].selected);
+  syncFilterTags(group,true);
+  bootstrap.Dropdown.getInstance(toggle)?.update();
+ });
+ editor.addEventListener('hidden.bs.modal',()=>bootstrap.Dropdown.getInstance(toggle)?.dispose(),{once:true});
+}
 function enhanceSelects(container){
  for(const el of container.querySelectorAll('select:not(.flatpickr-monthDropdown-months)')){
-   const searchable=['pest','customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','calendar-staff','expense-filter-employee','payroll-filter-employee','finance-explore-metric'].includes(el.id);
+   if(el.id==='field-pest')continue;
+   const searchable=['customer','staff','parentVisitId','stockChoice','employeeId','serviceId'].includes(el.name)||['filter','calendar-staff','expense-filter-employee','payroll-filter-employee','finance-explore-metric'].includes(el.id);
    const label=el.getAttribute('aria-label')||el.labels[0]?.textContent.trim()||tr('Filter records','筛选记录');
    el.dataset.toggle='select2';
    jq(el).select2({
@@ -1225,7 +1252,6 @@ function enhanceSelects(container){
      ...(el.multiple?{closeOnSelect:false}:{}),
      ...(el.id==='field-staff'?{templateResult:item=>item.element?.dataset.booked
        ?item.text+tr(' · Already booked',' · 已有安排'):item.text}:{}),
-     ...(el.name==='pest'?{placeholder:tr('Select one or more pests','请选择虫害类型（可多选）')}:{}),
      minimumResultsForSearch:searchable?0:Infinity,
      dropdownParent:el.id==='field-payment'?jq(el.parentElement).addClass('inspection-payment'):container===editor?jq(editor):jq(document.body)
    });
@@ -1522,6 +1548,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   jq([f.day,f.time,f.staff]).on('input.portal change.portal',checkSchedule);
   checkSchedule();
   f.pest.multiple=true;
+  bookingPestMenu(f.pest);
   const syncPest=()=>{
    const other=jq(f.pest).val().includes('other');
    f.otherPest.closest('.col-sm-6').hidden=f.otherPest.disabled=!other;
