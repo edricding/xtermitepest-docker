@@ -531,7 +531,7 @@ async function photoData(id,only){
 }
 function photoFields(side){
  return Object.entries(photoLabels).filter(([key])=>key===side).map(([group,label])=>`<div class="col-12 photo-field">
- <div class="form-label fw-semibold">${label}</div>
+ <div class="form-label fw-semibold">${label} <small class="text-muted fw-normal">${tr("(optional)","（选填）")}</small></div>
  <div class="dropzone photo-drop" data-group="${group}" role="button" tabindex="0" aria-label="${label}">
  <div class="dz-message">${icon('cloud-upload')} ${tr('Choose photos or drop them here','选择照片或拖放到此处')}</div></div>
  <div class="photo-list"></div><small class="text-danger" role="status"></small></div>`).join('');
@@ -636,7 +636,7 @@ function editPhotos(form,set){
  }else mount();
  editor.addEventListener('hidden.bs.modal',()=>{zones.forEach(z=>z.destroy());clearImages(form)},{once:true});
  return async ()=>{
-  if(!files[form.querySelector('.photo-drop').dataset.group].length)return null;
+  if(pending)throw Error('Photos not ready');
   return files[form.querySelector('.photo-drop').dataset.group];
  };
 }
@@ -1600,7 +1600,6 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    finally{finishSave()}
    setButtonBusy(submit,false);
    if(!form.isConnected)return;
-   if(v.uploads===null)return error(tr('Add at least one photo.','请至少上传一张照片。'));
   }
  if(kind==='customers'){
   setButtonBusy(submit,true);

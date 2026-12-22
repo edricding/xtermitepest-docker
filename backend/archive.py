@@ -122,7 +122,7 @@ def image(file, kind, tile=None, box=None):
         abort(400)
 
 def photos(service, phase, files):
-    if not 1<=len(files)<=20: abort(400)
+    if len(files)>20: abort(400)
     batch=batch_id()
     rows=[]
     for index,file in enumerate(files,1):

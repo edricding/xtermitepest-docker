@@ -114,7 +114,8 @@ if os.environ['XT_ENV']=='ci':
             os.environ['XT_ARCHIVE_DIR']=root
             report=dict(diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
                         items=[dict(description='Treatment',qty='2',unit='1.20'),dict(description='Labour',qty='1',unit='0.15')],payment='cash' if row['id']==visit['id'] else 'transfer')
-            draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),photos=picture()))
+            with_photos=row['id']==visit['id']
+            draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),**(dict(photos=picture()) if with_photos else {})))
             check(draft,200)
             assert draft.json['quote']=='2.55'
             sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',consent='Test')
@@ -137,7 +138,7 @@ if os.environ['XT_ENV']=='ci':
             check(client.get(approved.json['pdfUrl']),401)
             check(client.get(approved.json['inspectionQr']),401)
             check(staff.get(approved.json['inspectionQr']),200)
-            for resource in [approved.json['inspectionQr'],approved.json['pdfUrl'],approved.json['photoUrls']['before'][0],
+            for resource in [approved.json['inspectionQr'],approved.json['pdfUrl'],*approved.json['photoUrls']['before'],
                              approved.json['inspectionReport']['approval']['image'],url+'/invoice-settings']:
                 check(other.get(resource),403)
             assert not other.get('/api/services').json
@@ -153,7 +154,8 @@ if os.environ['XT_ENV']=='ci':
             check(client.get('/api/pdf/'+secrets.token_urlsafe(24)),404)
             assert staff.get(approved.json['pdfUrl']).data.startswith(b'%PDF')
             check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
-            check(staff.get(approved.json['photoUrls']['before'][0]),200)
+            assert len(approved.json['photoUrls']['before']) == int(with_photos)
+            if with_photos: check(staff.get(approved.json['photoUrls']['before'][0]),200)
             if row['id']==visit['id']:
                 admin=app.test_client()
                 check(admin.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)
@@ -313,9 +315,10 @@ if os.environ['XT_ENV']=='ci':
                 check(transfer(),201)
             revision=approved.json['revision']
             check(booking_admin.put(url,json={**booking,'revision':revision}),409)
-            summary=staff.post(url+'/archive/summary',data=dict(revision=revision,stage='followup',result='Monitor',photos=picture()))
+            summary=staff.post(url+'/archive/summary',data=dict(revision=revision,stage='followup',result='Monitor',**(dict(photos=picture()) if with_photos else {})))
             check(summary,200)
-            check(staff.get(summary.json['photoUrls']['after'][0]),200)
+            assert len(summary.json['photoUrls']['after']) == int(with_photos)
+            if with_photos: check(staff.get(summary.json['photoUrls']['after'][0]),200)
     review(moved.get_json())
     check(other.post('/api/services',json={**booking,'parentVisitId':visit['id'],'time':'13:00'}),403)
     follow = {**booking,'parentVisitId':visit['id']}

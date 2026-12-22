@@ -129,8 +129,8 @@
         "Inspection, quote and signature"
       ],
       [
-        "打开当前任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，上传事前照片并选择现金或银行转账。",
-        "Filter Current tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Add before photos and choose Cash or Bank transfer."
+        "打开当前任务，按日期筛选，点眼睛核对地址和客户。进入初检，记录虫害迹象、位置、处理方案，选择现金或银行转账。事前照片选填，不上传也可以生成报告。",
+        "Filter Current tasks by date and open the eye to verify the address and customer. In Initial inspection, record signs, locations and proposed treatment. Choose Cash or Bank transfer. Before photos are optional."
       ],
       [
         "搜索耗材并填写用量，库存行沿用售价。人工等项目另加描述、数量和单价。核对总报价后保存，打开初检报告交给客户阅读。此时报价尚未扣库存。",
@@ -150,8 +150,8 @@
         "Final review and PDFs"
       ],
       [
-        "在服务详情打开验收，填写实际处理结果并上传事后照片。点缩略图可放大。选完成结束本单，仍需复查则选需要跟进，写清下一步并另约日期。",
-        "Open Final review in the job, describe the result and add after photos. Open thumbnails to inspect them. Choose completed to close the work or Follow-up needed to document next steps and book another visit separately."
+        "在服务详情打开验收，填写实际处理结果。事后照片选填，不上传也能完成验收。点缩略图可放大。选完成结束本单，仍需复查则选需要跟进，写清下一步并另约日期。",
+        "Open Final review in the job, describe the result. After photos are optional. Open thumbnails to inspect them. Choose completed to close the work or Follow-up needed to document next steps and book another visit separately."
       ],
       [
         "在服务记录操作列点文件图标，再点眼睛打开已归档的签署初检报告或发票。报告页也可打印或保存 PDF。验收记录与独立的最终报告是两回事。",

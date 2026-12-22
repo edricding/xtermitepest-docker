@@ -29,7 +29,7 @@ expenses/2026/11/123/<32位随机十六进制>.png
 
 ## 接口与数据库
 
-前端见 dashboard/js 的 portal.js、inspection.js、documents.js，后端见 xtapi.py 和 archive.py。POST /api/services/{uuid}/archive/{action} 使用 multipart/form-data，必填 revision。仅管理员和指派技术员可写。单次请求最多 64 MiB，每批 1 至 20 张照片，每张最多 20 MiB、5000 万像素。
+前端见 dashboard/js 的 portal.js、inspection.js、documents.js，后端见 xtapi.py 和 archive.py。POST /api/services/{uuid}/archive/{action} 使用 multipart/form-data，必填 revision。仅管理员和指派技术员可写。单次请求最多 64 MiB，初检和最终验收均可省略 photos，每批 0 至 20 张照片，空批次表示当前阶段不附照片，每张最多 20 MiB、5000 万像素。
 
 1. inspection 接收 report JSON 和 photos。服务器从预约读取客户、技术员和地点，按分计算报价，保存 inspections 快照及事前照片，状态变为 unsigned。重新保存预约会撤下未签署草稿，须重新初检。
 2. approve 接收 name、consent、signature PNG 和 page JPEG。浏览器渲染含照片、报价和签名的长图，Pillow 转成单页 PDF。签名和 PDF 都上传成功后，在同一事务登记 approvals、documents 并锁单为 inspected。旧 PUT approve 已禁用。PDF 文字不可搜索。画面采用设备时间，数据库记录服务器 UTC 入库时间。
