@@ -1,5 +1,9 @@
 # 当前进度
 
+## v1.7.1 Stable 发布准备
+
+生产工号已独立调整，终端确认 XT000、XT001、下一号 XT002。保留特殊头像的前后端校验通过，本地 Chrome、Edge、Firefox 和 Playwright WebKit 以 390 和 1440 宽度验证头像组件，Safari 未实测。无新增迁移。
+
 ## v1.7.0 Stable 已交付
 
 [Actions 51002438428](https://github.com/edricding/xtermitepest-docker/actions/runs/51002438428) 通过。官网、后台和旧 IP 均返回 f67946ed9fa8dbb379c01bec171d460c95b2e49d。中英文官网、登录页均为 200，后台根路径 302，匿名账号目录和手册均为 401。旧测试二维码预览及下载均为 404。未使用生产账号登录。

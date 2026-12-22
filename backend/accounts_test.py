@@ -375,6 +375,14 @@ def main():
         ok(manager.post('/api/accounts/create', json=payload), 204)
         second = account_row(admin_email)
         assert second[3] == 'admin'
+        edit_special = dict(id=second[0], name='Second Admin', email=admin_email, avatar='boar')
+        ok(manager.post('/api/accounts/edit', json=edit_special), 400)
+        with db() as conn, conn.cursor() as cur:
+            cur.execute("UPDATE users SET avatar='boar' WHERE id=%s", (second[0],))
+        ok(manager.post('/api/accounts/edit', json=edit_special), 204)
+        with db() as conn, conn.cursor() as cur:
+            cur.execute('SELECT avatar FROM users WHERE id=%s', (second[0],))
+            assert cur.fetchone()[0] == 'boar'
         other, _ = login(admin_email, staff_password)
         ok(other.get('/api/document'), 200)
         for client in (staff_client, other):
