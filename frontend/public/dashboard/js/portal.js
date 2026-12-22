@@ -84,6 +84,7 @@ async function persistCustomer(id,data,fields){
  const saved=await response.json();
  ++customerRequest;
  customerList=[saved,...customerList.filter(c=>c.id!==saved.id)];
+ return saved;
 }
 
 async function linkEnquiryToCustomer(enquiryId,customerId){
@@ -1303,7 +1304,7 @@ function itemEditor(db,items,lockStock=false){
    <tbody id="invoice-items">${items.map(item=>itemRow(item,lockStock)).join('')}</tbody></table>
    <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-item">${icon('plus')} ${tr('Add item','添加项目')}</button></div>`;
 }
-async function openForm(kind,id,customer,stage='booking',prefill=null){
+async function openForm(kind,id,customer,stage='booking',prefill=null,resume=null){
  if(!isAdmin()&&(kind==='customers'||kind==='visits'&&stage==='booking'))return;
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=prefill||db[kind].find(v=>v.id===id)||{};
@@ -1373,10 +1374,33 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
   field('pest',pestLabel,pestChoices)+field('otherPest',tr('Specify the pest','请填写其他虫害名称'),'text',false)+field('issue',tr('Booking notes','预约备注'),'area',false);
  }
  const stageTitle=stage==='invoice'?register(data):stage==='inspection'?inspection:stage==='summary'?summary:'';
-  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${stageTitle|| (id?edit+' · '+labels[kind]:add[kind])}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
+  const markup=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ${kind==='visits'?'modal-lg':''}"><form novalidate class="modal-content needs-validation"><div class="modal-header bg-light"><h2 id="editor-title" class="modal-title d-flex align-items-center gap-2"><span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon({accounts:'user-cog',customers:'address-book',visits:'clipboard-list'}[kind])}</span>${stageTitle|| (id?edit+' · '+labels[kind]:add[kind])}</h2><button type="button" class="btn-close" aria-label="${cancel}"></button></div>
  <div class="modal-body" tabindex="0" role="region" aria-labelledby="editor-title"><div class="row g-3">${body}</div><div class="invalid-feedback" role="alert"></div></div>
  <div class="modal-footer gap-2"> <button type="button" class="btn btn-outline-primary cancel">${cancel}</button><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form></div>`;
+ // Reuse the same Bootstrap dialog. Retain the live booking form, including its pickers.
+ const booking=resume && editor.querySelector('form');
+ let savingCustomer=false;
+ if(booking){
+  const template=document.createElement('template');
+  template.innerHTML=markup;
+  booking.replaceWith(template.content.querySelector('form'));
+ }else editor.innerHTML=markup;
  const form=editor.querySelector('form');
+ function restoreBooking(saved){
+  editor.removeEventListener('hide.bs.modal',back);
+  duplicateUI?.destroy();
+  form.replaceWith(booking);
+  resume(saved);
+ }
+ function back(event){
+  event.preventDefault();
+  if(!savingCustomer)restoreBooking();
+ }
+ if(booking){
+  editor.addEventListener('hide.bs.modal',back);
+  form.querySelector('.cancel').textContent=tr('Back to booking','返回预约');
+  form.querySelector('.btn-secondary').textContent=tr('Save and select','保存并选用');
+ }
  let duplicateUI=null;
  editor.querySelector('.btn-close').onclick=editor.querySelector('.cancel').onclick=closeForm;
  if(form.querySelector('#invoice-items')){
@@ -1448,6 +1472,31 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
   toggle();
  }
  if(kind==='visits'&&stage==='booking'){
+  const select=form.elements.customer;
+  const create=document.createElement('button');
+  create.type='button';
+  create.className='booking-create';
+  create.innerHTML=icon('plus')+' '+add.customers;
+  select.before(create);
+  create.onclick=()=>{
+   if(select.disabled)return;
+   jq(select).select2('close');
+   openForm('customers',null,null,'booking',null,saved=>{
+    if(saved){
+     db.customers=customerList;
+     select.add(new Option(choices([saved])[saved.id],saved.id));
+     jq(select).val(saved.id).trigger('change');
+    }
+    select.nextElementSibling.querySelector('[role=combobox]').focus();
+   });
+  };
+  jq(select).on('select2:open.portal',()=>{
+   const menu=editor.querySelector('.select2-dropdown');
+   if(!menu||menu.querySelector('.booking-create'))return;
+   const action=create.cloneNode(true);
+   action.onclick=create.onclick;
+   menu.querySelector('.select2-search').after(action);
+  });
   let previousPlace=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
   jq(form.elements.customer).on('change.portal',()=>{
    const address=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
@@ -1508,7 +1557,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    const toggleBooking=()=>{
     const follow=f.bookingType.value==='followup';
     section.hidden=parent.disabled=!follow;
-    parent.required=f.customer.disabled=follow;
+    parent.required=f.customer.disabled=follow; create.hidden=follow;
     if(follow){
      draft={customer:f.customer.value,place:f.place.value,pest:jq(f.pest).val(),otherPest:f.otherPest.value};
      chooseParent();
@@ -1526,7 +1575,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    jq(parent).on('change.portal',chooseParent);
    toggleBooking();
   }else if(data.parentVisitId||db.visits.some(v=>v.parentVisitId===id)){
-   f.customer.disabled=true;
+   f.customer.disabled=true; create.hidden=true;
   }
  }
  form.onsubmit=async e=>{
@@ -1608,14 +1657,19 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    const body=prefill?{...v,enquiryId:prefill.enquiryId}:{...v};
    const confirmation=duplicateUI?.getConfirmation();
    if(confirmation){body.duplicateConfirmationToken=confirmation.token;body.duplicateReason=confirmation.reason}
-   await persistCustomer(id,data,body);
+   savingCustomer=true;
+   const saved=await persistCustomer(id,data,body);
+   if(booking){
+    if(form.isConnected)restoreBooking(saved);
+    return;
+   }
    if(form.isConnected)closeForm();
    render();
    notify(tr('Customer saved','客户已保存'));
   }catch(err){
    if(!err.duplicate||!duplicateUI?.applyConflict(err.duplicate))error(err.message);
   }
-  finally{setButtonBusy(submit,false);duplicateUI?.sync()}
+  finally{savingCustomer=false;setButtonBusy(submit,false);duplicateUI?.sync()}
   return;
  }
   const latest=read();
@@ -1691,10 +1745,12 @@ async function openForm(kind,id,customer,stage='booking',prefill=null){
    }
   }
  };
- modal=new bootstrap.Modal(editor);
+ if(!booking){
+  modal=new bootstrap.Modal(editor);
  modal.show();
  enhanceSelects(editor);
  releasePickers=attachPickers(editor,form,kind==='visits'&&stage==='booking'?data:null);
+ }else form.elements.name.focus();
  if(kind==='customers'){
   duplicateUI=customerDuplicateUI.mount({
    form,editor,customerId:id||null,enquiryId:prefill?.enquiryId||null,

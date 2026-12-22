@@ -108,8 +108,8 @@
         "Bookings and follow-ups"
       ],
       [
-        "从工作台或服务记录点预约，选新订单和客户。地址默认来自档案，异地上门时改本单地址。可同时选择多种虫害。若同时选了其他虫害，还须填写具体名称。填写日期、时间和技术员，补充门禁等说明后保存。",
-        "Book from Dashboard or Service records. Choose a new job and customer. Check the address copied from their profile and change it for this visit if needed. Select one or more pest types. If you choose Other pest, enter its name. Add the date, time, technician and access notes, then save."
+        "从工作台或服务记录点预约，选新订单和客户。搜索不到时，点「新增客户」，填写姓名、电话和地址，核对查重提示后点「保存并选用」。系统会选中新客户，保留预约草稿和手填的上门地址。发现已有档案可点「返回预约」重新搜索。最后还需保存订单。地址默认来自档案，异地上门时改本单地址。可同时选择多种虫害。若同时选了其他虫害，还须填写具体名称。填写日期、时间和技术员，补充门禁等说明后保存。",
+        "Book from Dashboard or Service records. Choose a new job and customer. If no match appears, click New customer, enter the name, phone and address, review duplicate warnings and click Save and select. Your draft and any custom visit address stay in place. For an existing customer, choose Back to booking and search again. Save the booking separately. Check the address copied from their profile and change it for this visit if needed. Select one or more pest types. If you choose Other pest, enter its name. Add the date, time, technician and access notes, then save."
       ],
       [
         "按服务编号、日期和状态找单。眼睛打开详情，铅笔编辑。只有管理员能新建和编辑预约。签署前由管理员改派，修改后复核未签报告。",
