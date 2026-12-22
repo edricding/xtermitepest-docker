@@ -22,6 +22,7 @@ with db() as conn,conn.cursor() as c:
     users=c.fetchall()
     matches=[u for u in users if u[1]==os.environ['KEEP_NAME'] and u[2].lower()==os.environ['KEEP_EMAIL'].lower()]
     require(len(matches)==1 and matches[0][3:5]==('admin',1) and matches[0][5] and not matches[0][7],'Administrator mismatch or password reset required')
+    require(len(users)==5,'Account count changed. Stop and inspect before retrying.')
     keep=matches[0]
     print('Verified active administrator. Accounts before:',len(users))
     for t in tables:
@@ -70,8 +71,11 @@ def main():
         return objects
     files=inventory()
     print('Test archive objects:',len(files),flush=True)
+    if len(files)!=28: sys.exit("Archive count changed. Inspect before retrying.")
     host=r"""
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "XT_FAILURE line=$LINENO status=$?" >&2' ERR
+handover(){
 cd /opt/xt/server
 export XT_VERSION=$(cat .current)
 [[ "$XT_VERSION" == 6120beb4a13f25944b6a26f6943951890a06018e && ! -e .paused && ! -e .handover170 ]]
@@ -84,7 +88,7 @@ PYDB
 run_db dry
 trap 'dc start web' EXIT
 dc stop web
-bash deploy.sh verify-backup | grep '^Verified gs://'
+bash deploy.sh verify-backup </dev/null | grep '^Verified gs://'
 exec 8>.deploy-lock
 flock -w 30 8
 [[ "$(cat .current)" == "$XT_VERSION" && ! -e .paused && ! -e .handover170 ]]
@@ -93,11 +97,14 @@ touch .handover170
 dc start web
 trap - EXIT
 echo XT_COMMITTED
+}
+# Parse the full function before any command can consume SSH stdin.
+handover </dev/null
 """
     host='KEEP_EMAIL='+shlex.quote(email)+'\nKEEP_NAME='+shlex.quote(name)+'\n'+host
     result=sp.run(['gcloud','compute','ssh',vm,'--zone='+zone,'--project='+project,'--tunnel-through-iap','--command=sudo bash -se'],input=host,text=True,stdout=sp.PIPE)
     print(result.stdout,flush=True)
-    if result.returncode or 'XT_COMMITTED' not in result.stdout or 'XT_DB_CLEAN' not in result.stdout: sys.exit('STOP: check VM output')
+    if result.returncode or 'XT_COMMITTED' not in result.stdout or 'XT_DB_CLEAN' not in result.stdout: sys.exit(f'STOP: check VM output (SSH exit {result.returncode})')
     for key,generation in files:
         api('/o/'+url.quote(key,safe='')+'?ifGenerationMatch='+generation,'DELETE')
     if inventory(): sys.exit('Objects remain. Review manually.')
