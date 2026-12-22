@@ -3,10 +3,10 @@ import json,subprocess as sp,sys,shlex,urllib.request as req,urllib.parse as url
 DB=r"""
 from xtapi import db
 import os,sys
-tables="""sessions notifications audit_logs customer_duplicate_confirmations customer_duplicate_challenges
+tables='''sessions notifications audit_logs customer_duplicate_confirmations customer_duplicate_challenges
 enquiries payroll_adjustments payroll_items payroll_records expenses stock_movements payments invoice_voids
 invoice_items service_media documents photos approvals final_reviews inspection_items invoices inspections
-services customers products sequences""".split()
+services customers products sequences'''.split()
 def require(ok,msg):
     if not ok: raise RuntimeError(msg)
 with db() as conn,conn.cursor() as c:
@@ -103,4 +103,3 @@ echo XT_COMMITTED
     if inventory(): sys.exit('Objects remain. Review manually.')
     print('XT_HANDOVER_READY users=1 business=0 test_files=0')
 if __name__=='__main__': main()
-
