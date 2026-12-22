@@ -1477,7 +1477,6 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   create.type='button';
   create.className='booking-create';
   create.innerHTML=icon('plus')+' '+add.customers;
-  select.labels[0].before(create);
   create.onclick=()=>{
    if(select.disabled)return;
    jq(select).select2('close');
@@ -1493,9 +1492,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   jq(select).on('select2:open.portal',()=>{
    const menu=editor.querySelector('.select2-dropdown');
    if(!menu||menu.querySelector('.booking-create'))return;
-   const action=create.cloneNode(true);
-   action.onclick=create.onclick;
-   menu.querySelector('.select2-search').after(action);
+   menu.querySelector('.select2-search').after(create);
   });
   let previousPlace=db.customers.find(c=>c.id===form.elements.customer.value)?.address||'';
   jq(form.elements.customer).on('change.portal',()=>{
@@ -1557,7 +1554,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    const toggleBooking=()=>{
     const follow=f.bookingType.value==='followup';
     section.hidden=parent.disabled=!follow;
-    parent.required=f.customer.disabled=follow; create.hidden=follow;
+    parent.required=f.customer.disabled=follow;
     if(follow){
      draft={customer:f.customer.value,place:f.place.value,pest:jq(f.pest).val(),otherPest:f.otherPest.value};
      chooseParent();
@@ -1575,7 +1572,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    jq(parent).on('change.portal',chooseParent);
    toggleBooking();
   }else if(data.parentVisitId||db.visits.some(v=>v.parentVisitId===id)){
-   f.customer.disabled=true; create.hidden=true;
+   f.customer.disabled=true;
   }
  }
  form.onsubmit=async e=>{

@@ -1264,11 +1264,8 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 #editor .flatpickr-day.visit-history-day.selected{color:white;background:var(--history-ink);box-shadow:inset 0 0 0 3px var(--history-fill)}
 
 #editor .booking-create {
- float:right; display:inline-flex; align-items:center; gap:4px; padding:0 6px;
- background:#fff4df; color:#824500; border:0; border-radius:4px;
- font-size:13px; font-weight:600; min-height:24px;
-}
-#editor .select2-dropdown .booking-create {
- float:none; width:100%; padding:10px 12px; border-radius:0;
+ display:flex; align-items:center; gap:4px; width:100%; padding:10px 12px;
+ background:#fff4df; color:#824500; border:0; border-radius:0;
+ font-size:13px; font-weight:600;
 }
 #editor .booking-create:is(:hover,:focus-visible) { background:#ffdf9e; color:#182131 }
