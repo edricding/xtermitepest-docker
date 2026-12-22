@@ -1477,7 +1477,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   create.type='button';
   create.className='booking-create';
   create.innerHTML=icon('plus')+' '+add.customers;
-  select.before(create);
+  select.labels[0].before(create);
   create.onclick=()=>{
    if(select.disabled)return;
    jq(select).select2('close');
