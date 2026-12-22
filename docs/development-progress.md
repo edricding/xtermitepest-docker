@@ -1,6 +1,8 @@
 # 当前进度
 
-## v1.7.1 Stable 发布准备
+## v1.7.1 Stable 已上线
+
+[Actions 51006480897](https://github.com/edricding/xtermitepest-docker/actions/runs/51006480897) 通过。官网、后台与 IP 版本均为 fd0553f2d70bdb8e9736d391188572324b26a16b。登录页 200，匿名账号目录 401。按部署脚本成功切换确认发布前自动备份及回读校验通过，未独立读取备份或操作生产账号。
 
 生产工号已独立调整，终端确认 XT000、XT001、下一号 XT002。保留特殊头像的前后端校验通过，本地 Chrome、Edge、Firefox 和 Playwright WebKit 以 390 和 1440 宽度验证头像组件，Safari 未实测。无新增迁移。
 
