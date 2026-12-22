@@ -1,12 +1,12 @@
 if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
     (!document.referrer || new URL(document.referrer).origin !== location.origin ||
      performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
-  document.body.insertAdjacentHTML('afterbegin', '<div id="xt-intro" aria-hidden="true"><img src="assets/images/animations/intro-van.svg" fetchpriority="high" alt=""></div>');
+  document.body.insertAdjacentHTML('afterbegin', '<div id="xt-intro" aria-hidden="true"><img src="assets/images/animations/intro-pickup.webp" fetchpriority="high" alt=""></div>');
 }
 (() => {
   const stage = document.getElementById('xt-intro');
   if (!stage) return;
-  const van = stage.querySelector('img');
+  const pickup = stage.querySelector('img');
   const events = ['keydown', 'pointerdown', 'wheel', 'pagehide'];
   function finish() {
     stage.remove();
@@ -22,6 +22,6 @@ if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
   const ready = document.readyState === 'complete'
     ? Promise.resolve()
     : new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
-  const driving = van.decode().then(() => delay(1450));
+  const driving = pickup.decode().then(() => delay(1450));
   Promise.race([Promise.all([ready, driving]), delay(4000)]).then(fade, finish);
 })();
