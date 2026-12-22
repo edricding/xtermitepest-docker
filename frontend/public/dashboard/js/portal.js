@@ -2053,7 +2053,7 @@ function accountDialog(op,id,container){
  <dt>${email}</dt><dd>${esc(a.email)}</dd></dl></div>`;
  let body='';
  if(profile){
-  body=avatarPicker(a.avatar,a.id==='admin')+textInput('name',nameLabel,'text',a.name)+textInput('email',email,'email',a.email);
+  body=avatarPicker(a.avatar,a.role==='admin'&&(a.id==='admin'||a.avatar==='boar'))+textInput('name',nameLabel,'text',a.name)+textInput('email',email,'email',a.email);
   body+=op==='create'?`<div class="col-12"><label class="form-label" for="acc-role">${tr('Role','账号角色')} <span class="text-danger">*</span></label>
    <select required id="acc-role" class="form-select" name="role"><option value="staff" selected>${roles.staff}</option><option value="admin">${roles.admin}</option></select></div>`:
    `<div class="col-12"><div class="text-muted">${role} · ${roles[a.role||'staff']}</div></div>`;

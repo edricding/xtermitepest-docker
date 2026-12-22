@@ -233,7 +233,7 @@ def manage(action):
             avatar = data.get('avatar','default')
             if not name or len(name)>160 or len(email)>254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email):
                 abort(400)
-            if not re.fullmatch('default|(male|female)-(young|middle|senior)',avatar) and not (action=='edit' and target=='admin' and avatar=='boar'):
+            if not re.fullmatch('default|(male|female)-(young|middle|senior)',avatar) and not (action=='edit' and avatar=='boar' and target_role=='admin' and (target=='admin' or target_avatar=='boar')):
                 abort(400)
             new_role=data.get('role','staff')
             if action=='create' and new_role not in ('admin','staff'):
