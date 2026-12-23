@@ -44,12 +44,16 @@ def login():
   user=c.fetchone()
   if not user or not check_password_hash(user[1],str(data.get('password',''))):abort(401)
   token=secrets.token_urlsafe(32)
-  c.execute('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()')
+  # Session cleanup runs after releasing the user lock.
   c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',(digest(token),user[0]))
   who=audit.actor_snapshot(c,user[0])
   audit.record(c,user[0],'accounts','logged_in','session',user[0],who['name'],
                f"Signed in: {who['name']}",f"登录后台：{who['name']}")
   conn.commit()
+  try:
+   c.execute('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()')
+  except pymysql.err.OperationalError:
+   app.logger.warning('Expired session cleanup deferred')
  res=session_response(token)
  if user[2]:res.headers['X-Password-Change-Required']='1'
  return res

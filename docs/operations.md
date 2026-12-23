@@ -93,3 +93,7 @@ Cloud Shell 运行经审核的固定提交 server/install-domains.sh。仅用于
 保留 IP 站点与证书，旧 /api/pdf/ 链接不跳转。另用 Certbot webroot 签发根域、www 和 db 的证书，沿用 /etc/cron.d/xt 中每日两次的续期与重载。官网 https://xtermitepest.com.au 提供公开接口与新 PDF，www 跳转根域。登录链接从官网转到 db 子域，https://db.xtermitepest.com.au/ 进入受保护后台。XT_PUBLIC_ORIGIN 使用官网域名，保持 reCAPTCHA 主机校验一致。
 
 脚本通过 verify-backup 后锁定部署，保留 /opt/xt/server/.before-domains.* 下的原始 .env 与 xt.conf。仅重建当前镜像的 api/web。激活失败回退这两个配置并重建，证书和验证码域名增补不会删除。主机 xt.conf 含新增虚拟主机，勿直接用仓库 IP 基础模板覆盖。上线后验证两个入口、登录、留言、旧二维码和新单据。不要提交密钥、备份或扫码令牌。
+
+## v1.7.4 初检链接
+
+沿用官网 /api/pdf/ 代理和私有归档。迁移 0026、0027 增加邀请表及联系邮箱摘要。切回旧应用时保留新表，旧应用无法处理远程邀请。上线后核对官网 /sign.html、无效邀请请求、后台登录保护与版本提交号。不要用真实客户记录做签署测试。
