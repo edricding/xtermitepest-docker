@@ -1297,8 +1297,7 @@ function emailSigningLink(visit,customer,send){
  <div class="mb-3 text-break"><strong>${esc(r.customer)}</strong> <span class="text-muted"> · ${esc(r.code)}</span></div>
  <label for="invite-address" class="form-label fw-semibold">${tr('Recipient email','收件邮箱')} <span class="text-danger">*</span></label>
  <input class="form-control fs-16" id="invite-address" type="email" inputmode="email" autocapitalize="none" autocomplete="off" required maxlength="254" placeholder="name@example.com">
- <small class="d-block mt-2 text-muted">${tr('The invitation and signed report go to this address. The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱，不会修改客户档案。')}</small>
- <div class="alert alert-warning text-dark mt-3 mb-0">${tr('Check the address carefully. Anyone with the link can sign within 7 days.','请核对邮箱。任何持有链接的人都能在 7 天内签署。')}</div>
+ <small class="d-block mt-2 text-muted">${tr('The invitation and signed report go to this address.<br>The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱。<br>不会修改客户档案。')}</small>
  <div class="text-danger mt-2" role="alert"></div></div>
  <div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button>
  <button type="submit" class="btn btn-secondary d-inline-flex align-items-center gap-2">${icon('send')}${tr('Send link','发送链接')}</button></div></form></div>`;
