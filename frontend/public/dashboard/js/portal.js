@@ -1284,6 +1284,48 @@ function releaseSelects(container){
  jq(container).find('select.select2-hidden-accessible').off('.portal').select2('destroy');
 }
 function closeForm(){modal.hide()}
+function emailSigningLink(visit,customer,send){
+ const r=visit.inspectionReport;
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+ <form class="modal-content">
+ <div class="modal-header bg-light">
+ <h2 id="editor-title" class="modal-title d-flex align-items-center gap-2">
+ <span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon('mail')}</span>
+ ${tr('Email signing link','发送签署链接')}</h2>
+ <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-body">
+ <div class="mb-3 text-break"><strong>${esc(r.customer)}</strong> <span class="text-muted"> · ${esc(r.code)}</span></div>
+ <label for="invite-address" class="form-label fw-semibold">${tr('Recipient email','收件邮箱')} <span class="text-danger">*</span></label>
+ <input class="form-control fs-16" id="invite-address" type="email" inputmode="email" autocapitalize="none" autocomplete="off" required maxlength="254" placeholder="name@example.com">
+ <small class="d-block mt-2 text-muted">${tr('The invitation and signed report go to this address. The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱，不会修改客户档案。')}</small>
+ <div class="alert alert-warning text-dark mt-3 mb-0">${tr('Check the address carefully. Anyone with the link can sign within 7 days.','请核对邮箱。任何持有链接的人都能在 7 天内签署。')}</div>
+ <div class="text-danger mt-2" role="alert"></div></div>
+ <div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button>
+ <button type="submit" class="btn btn-secondary d-inline-flex align-items-center gap-2">${icon('send')}${tr('Send link','发送链接')}</button></div></form></div>`;
+ const form=editor.querySelector('form'),input=form.querySelector('input'),submit=form.querySelector('[type=submit]');
+ input.value=customer?.email||'';
+ const lifetime=new AbortController();
+ editor.addEventListener('hidden.bs.modal',()=>lifetime.abort(),{once:true});
+ modal=new bootstrap.Modal(editor);
+ editor.addEventListener('hide.bs.modal',e=>{if(submit.disabled)e.preventDefault()},{signal:lifetime.signal});
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(submit.disabled)return;
+  setButtonBusy(submit,true);
+  input.readOnly=true;
+  const message=form.querySelector('[role=alert]');
+  message.textContent='';
+  try{
+   await send(input.value.trim());
+   setButtonBusy(submit,false);
+   closeForm();
+   notify(tr('Signing link sent','签署链接已发送'));
+  }catch(err){
+   message.textContent=err.message==='invalid_email'?tr('Enter a valid email address.','请输入有效的邮箱地址。'):tr('Delivery failed. Check the email address and try again.','发送失败，请核对邮箱后重试。');
+  }finally{setButtonBusy(submit,false);input.readOnly=false}
+ };
+ modal.show();
+}
 editor.addEventListener('hidden.bs.modal',()=>{
  releasePickers?.();
  releasePickers=null;
@@ -1942,15 +1984,17 @@ function drawPortal(db){
   const invites=document.querySelectorAll('[data-invite]');
   for(const button of invites)button.onclick=async()=>{
    const email=button.dataset.invite==='email';
-   if(email&&!confirm(tr('Send a new signing link to the customer’s saved email address?','确认发送新签署链接至客户档案中的邮箱？')))return;
+   async function requestInvite(recipient){
+    const response=await fetch('/api/services/'+visit.id+'/invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:visit.revision,email,recipient})});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error);
+    return result;
+   }
+   if(email)return emailSigningLink(visit,db.customers.find(c=>c.id===visit.customer),requestInvite);
    invites.forEach(b=>b.disabled=true);
    setButtonBusy(button,true);
    try{
-    const response=await fetch('/api/services/'+visit.id+'/invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:visit.revision,email})});
-    const result=await response.json();
-    if(result.error==='missing_email')return notify(tr('Add a customer email or copy the link.','请补充客户邮箱或复制链接。'));
-    if(!response.ok)throw Error();
-    if(email)return notify(tr('Signing link sent','签署链接已发送'));
+    const result=await requestInvite();
     try{await navigator.clipboard.writeText(result.url);notify(tr('Signing link copied','已复制链接'))}
     catch{prompt(tr('Copy link','复制链接'),result.url)}
    }catch{notify(tr('Could not share the report. Check the report and try again.','分享失败，请核对报告后重试。'))}

@@ -116,6 +116,6 @@ settings.contactCaptcha 独立 JSON 记录包含 key、secret（使用 mailer._c
 
 ## Remote inspection approval
 
-Authenticated POST `/api/services/<uuid>/invite` accepts the current service revision and an email boolean. Only the admin or assigned technician can invite for an unsigned inspection. Delivery uses the customer record. Issuing a link invalidates any earlier link even if SMTP later fails.
+Authenticated POST `/api/services/<uuid>/invite` accepts the current service revision and an email boolean. Only the admin or assigned technician can invite for an unsigned inspection. For email delivery, recipient defaults to the customer email when omitted. An explicit recipient must be a valid email address. Overrides apply to this invitation and its signed report only. Issuing a link invalidates any earlier link even if SMTP later fails.
 
 POST `/api/pdf/remote/{view,photo,sign,pdf}` accepts a form token from the URL fragment. Photos use a zero-based index. Signing requires a name, agree=yes and a drawn PNG signature. Set lang=zh for Chinese consent. The server uses the saved inspection and quote. The signed link provides only signed status and the verified PDF. Never log form bodies or share invite URLs in support tickets.

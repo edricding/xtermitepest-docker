@@ -1555,12 +1555,18 @@ def invite_inspection(service_id):
         report=service['inspectionReport']
         cur.execute('SELECT email FROM customers WHERE id=%s',(service['customer'],))
         address=cur.fetchone()[0] or ''
-        if data.get('email') and not address: return {'error':'missing_email'},400
+        contact_hash=digest(address)
+        if data.get('email'):
+            recipient=data.get('recipient',address)
+            if not isinstance(recipient,str): abort(400)
+            address=recipient.strip()
+            if len(address)>254 or not re.fullmatch(r'[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}',address):
+                return {'error':'invalid_email'},400
         site=site_config.read(cur)
-        cur.execute("""INSERT INTO inspection_links(inspection_id,token_hash,expires_at,recipient)
-            VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 7 DAY,%s)
+        cur.execute("""INSERT INTO inspection_links(inspection_id,token_hash,expires_at,recipient,contact_hash)
+            VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 7 DAY,%s,%s)
             ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),expires_at=VALUES(expires_at),
-            recipient=VALUES(recipient)""",(report['revision'],digest(token),address))
+            recipient=VALUES(recipient),contact_hash=VALUES(contact_hash)""",(report['revision'],digest(token),address,contact_hash))
         audit.record(cur,actor,'services','inspection_invited','service',uid,service['code'],
                      'Created remote signing link','生成远程签署链接')
         conn.commit()
@@ -1585,14 +1591,14 @@ def sign_by_link(action):
         lock=' FOR UPDATE' if signing else ''
         cur.execute('SELECT stage FROM services WHERE id=%s'+lock,(uid,))
         state=cur.fetchone()
-        cur.execute("""SELECT i.snapshot,l.expires_at>UTC_TIMESTAMP(),l.recipient,l.completed,d.object_key,d.checksum
+        cur.execute("""SELECT i.snapshot,l.expires_at>UTC_TIMESTAMP(),l.recipient,l.contact_hash,l.completed,d.object_key,d.checksum
             FROM inspection_links l JOIN inspections i ON i.id=l.inspection_id
             JOIN service_media m ON m.inspection_id=i.id
             LEFT JOIN documents d ON d.id=m.document_id AND d.status='signed'
             WHERE l.token_hash=%s AND m.service_id=%s"""+lock,(digest(token),uid))
         row=cur.fetchone()
         if not row or not state: abort(404)
-        snapshot,valid,address,completed,key,checksum=row
+        snapshot,valid,address,contact_hash,completed,key,checksum=row
         if completed and key:
             if action=='view': return {'signed':True},200,headers
             if action!='pdf': abort(409)
@@ -1622,7 +1628,8 @@ def sign_by_link(action):
         at=remote_sign.datetime.now(remote_sign.timezone.utc).replace(tzinfo=None,microsecond=0)
         cur.execute("""SELECT c.email FROM services s JOIN customers c ON c.id=s.customer_id
                        WHERE s.id=%s""",(uid,))
-        if address!=cur.fetchone()[0]: address=''
+        current=cur.fetchone()[0] or ''
+        if digest(current)!=(contact_hash or digest(address)): address=''
         sig,pdf,checksum,qr=remote_sign.build(r,keys,name,terms,at)
         doc=str(uuid.uuid4())
         cur.execute("""INSERT INTO approvals(inspection_id,signer,consent,signature_object,signed_at)

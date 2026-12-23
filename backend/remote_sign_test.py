@@ -27,7 +27,11 @@ def main():
         cur.execute("UPDATE inspection_links SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 DAY WHERE inspection_id=%s",(draft['inspectionReport']['revision'],))
     ok(call('view',old),410)
     with patch.dict(os.environ,XT_SMTP_HOST='smtp.example.invalid',XT_SMTP_FROM='office@example.invalid'),patch('mailer._deliver') as mail:
-        token=invite(True)
+        for bad in ('','bad','x@example.invalid\r\nBcc: y@example.invalid'):
+            ok(manager.post(url+'/invite',json=dict(revision=draft['revision'],email=True,recipient=bad)),400)
+        ok(call('view',old),410)
+        recipient='alternate@example.invalid'
+        token=ok(manager.post(url+'/invite',json=dict(revision=draft['revision'],email=True,recipient=recipient)),200).json['url'].split('#')[1]
         ok(call('view',old),404)
         data=ok(call('view',token),200).json
         assert data['quote']=='250.00' and 'email' not in data and 'revision' not in data
@@ -42,6 +46,10 @@ def main():
         buf.seek(0)
         ok(call('sign',token,name='Taylor West',agree='yes',signature=(buf,'signature.png'),quote='0'),200)
         assert mail.call_count==2
+        assert all(str(call.args[1]['To'])==recipient for call in mail.call_args_list)
+        with db() as conn,conn.cursor() as cur:
+            cur.execute('SELECT email FROM customers WHERE id=%s',(customer['id'],))
+            assert cur.fetchone()[0]==customer['email']
     ok(call('sign',token),409)
     assert ok(call('view',token),200).json=={'signed':True}
     pdf=ok(call('pdf',token),200).data
