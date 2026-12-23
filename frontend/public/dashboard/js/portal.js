@@ -1939,6 +1939,23 @@ function drawPortal(db){
   if(visit?.inspectionReport)displayedService=serviceSnapshot(db,view);
   $('#content').innerHTML=view;
   if($('#sign-report'))$('#sign-report').onclick=()=>signReport(visit);
+  const invites=document.querySelectorAll('[data-invite]');
+  for(const button of invites)button.onclick=async()=>{
+   const email=button.dataset.invite==='email';
+   if(email&&!confirm(tr('Send a new signing link to the customer’s saved email address?','确认发送新签署链接至客户档案中的邮箱？')))return;
+   invites.forEach(b=>b.disabled=true);
+   setButtonBusy(button,true);
+   try{
+    const response=await fetch('/api/services/'+visit.id+'/invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:visit.revision,email})});
+    const result=await response.json();
+    if(result.error==='missing_email')return notify(tr('Add a customer email or copy the link.','请补充客户邮箱或复制链接。'));
+    if(!response.ok)throw Error();
+    if(email)return notify(tr('Signing link sent','签署链接已发送'));
+    try{await navigator.clipboard.writeText(result.url);notify(tr('Signing link copied','已复制签署链接'))}
+    catch{prompt(tr('Copy signing link','复制签署链接'),result.url)}
+   }catch{notify(tr('Could not share the report. Check the report and try again.','分享失败，请核对报告后重试。'))}
+   finally{setButtonBusy(button,false);invites.forEach(b=>b.disabled=false)}
+  };
   showPhotos();
   return;
  }

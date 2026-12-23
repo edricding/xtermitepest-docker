@@ -113,3 +113,9 @@ GET /api/payments 仅管理员，按登记时间倒序，每页 10 条。参数 
 GET /api/contact 仅返回 Google reCAPTCHA 复选框公钥 key。POST 同一路径提交 JSON 字符串 title（称呼，1–60）、phone（8–15 位数字）、email（选填，最长 200）、address（选填，240）、message（选填，2000）、token。400 输入错误，403 验证无效或联系和日历模块均关闭，429 当日验证请求达到 200 次，502/503 邮件或验证服务异常。200 表示留言已入库，邮件结果单独记录。每次重试重新验证。
 
 settings.contactCaptcha 独立 JSON 记录包含 key、secret（使用 mailer._cipher 加密的兼容密钥）、day、count。按 UTC 日限制此表单对 Google 的验证请求，非整个项目的计费上限。通过受控运维通道写入，轮换 MYSQL_PASSWORD 时重新加密。更换域名时同步 Google 允许列表和 XT_PUBLIC_ORIGIN，后端核对 Google 返回的 hostname。只向 Google 发送验证凭据和令牌。验证成功后保存至 enquiries，并向启用的管理员发送 contact.new 通知，再尝试发送邮件。未自动创建客户档案。收件人取 Email settings 的内部邮箱，访客填写邮箱时设置 Reply-To，未填时省略并显示电话回拨按钮。不要记录请求正文。
+
+## Remote inspection approval
+
+Authenticated POST `/api/services/<uuid>/invite` accepts the current service revision and an email boolean. Only the admin or assigned technician can invite for an unsigned inspection. Delivery uses the customer record. Issuing a link invalidates any earlier link even if SMTP later fails.
+
+POST `/api/pdf/remote/{view,photo,sign,pdf}` accepts a form token from the URL fragment. Photos use a zero-based index. Signing requires a name, agree=yes and a drawn PNG signature. Set lang=zh for Chinese consent. The server uses the saved inspection and quote. The signed link provides only signed status and the verified PDF. Never log form bodies or share invite URLs in support tickets.

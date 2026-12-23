@@ -1,0 +1,115 @@
+"""Capability links for one initial inspection. Never accept client report data."""
+import hashlib
+import io
+import json
+import secrets
+import uuid
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from flask import request, abort, Response
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+import archive, audit, mailer, notifications, site_config
+
+def consent(r, zh):
+    total = r['quote']
+    if zh:
+        return f"我同意以上处理方案及 {total} 澳元的报价，并授权技术人员开始作业。"
+    return f"I agree to the proposed treatment and the quote of AUD ${total}. I authorise the technician to begin work."
+
+def send(site, report, address, link, signed):
+    config = mailer.configuration(site)
+    company = site['company']
+    title = 'Signed inspection report' if signed else 'Your signature is requested'
+    fields = dict(title=title, category='INITIAL INSPECTION', preheader=title,
+        greeting='Hello '+report['customer']+',',
+        message='Your signed report is ready.' if signed else 'Please review the proposed treatment and quote before signing.',
+        detail_title=report['code'], detail_text='AUD $'+report['quote'],detail_note='',
+        detail_footer='Keep this personal link private.',
+        instructions='You can download the signed PDF.' if signed else 'Sign within seven days. Anyone with this link can sign.',
+        action_url=link,action_label='View signed PDF' if signed else 'Review and sign',
+        closing='Kind regards,',sender=company['name'],phone=company['phone'],contact=company['email'],
+        origin=config['origin'],host=mailer.urlsplit(config['origin']).netloc)
+    plain='\n'.join(fields[k] for k in ('greeting','message','instructions','detail_footer','action_url'))
+    message=mailer._render(config,mailer.preferences(site),fields,'X Termite | '+title,plain,address)
+    mailer._deliver(config,message)
+
+def build(report, keys, signer, terms, signed_at):
+    data=archive.image(request.files.get('signature'),'signature')[0]
+    with Image.open(io.BytesIO(data)) as src:
+        if src.width>2000 or src.height>1000: abort(400)
+        rgba=src.convert('RGBA')
+        mark=Image.new('RGB',src.size,'white')
+        mark.paste(rgba,mask=rgba.getchannel('A'))
+    bounds=mark.convert('L').point(lambda x:255 if x<140 else 0).getbbox()
+    if not bounds or bounds[2]-bounds[0]<15 or bounds[3]-bounds[1]<5: abort(400)
+    png=io.BytesIO()
+    mark.save(png,'PNG')
+    tile,qr_hash=archive.make_qr()
+    pages=[]
+    ink='#19283b'
+    font='/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
+    body=ImageFont.truetype(font,26)
+    bold=ImageFont.truetype('DejaVuSans-Bold.ttf',26)
+    def page():
+        img=Image.new('RGB',(1240,1754),'white')
+        pages.append(img)
+        d=ImageDraw.Draw(img)
+        d.rectangle((70,62,82,100),fill='#efa137')
+        d.text((100,64),'INITIAL INSPECTION REPORT',font=bold,fill=ink)
+        d.text((1160,64),report['code'],anchor='rt',font=body,fill=ink)
+        d.text((70,1670),'X TERMITE   /   '+str(len(pages)),font=bold,fill=ink)
+        return d,140
+    draw,y=page()
+    def room(h):
+        nonlocal draw,y
+        if y+h>1620: draw,y=page()
+    def line(value,heading=False):
+        nonlocal y
+        face=bold if heading else body
+        if heading: y+=14
+        for part in str(value).splitlines():
+            while part:
+                n=min(len(part),90)
+                while n>1 and face.getlength(part[:n])>1090: n-=1
+                room(86 if heading else 42)
+                draw.text((70,y),part[:n],font=face,fill=ink if heading else '#344258')
+                y+=41
+                part=part[n:]
+    c=report['company']
+    line(c['name']+'   |   '+c['phone']+'   |   '+c['email'])
+    for title,key in [('Customer','customer'),('Service address','place'),('Technician','technician'),
+                      ('Pest type','pest'),('Inspection findings','diagnosis'),('Proposed treatment','work')]:
+        line(title,True)
+        line(report[key])
+        if key=='place': line(report['day']+'   '+report['time']+'   Adelaide')
+    line('Quote / AUD',True)
+    for item in report['items']:
+        line(f"{item['description']}    {item['qty']} x ${item['unit']}")
+    line('Total AUD $'+report['quote']+'   /   '+('Cash' if report['payment']=='cash' else 'Bank transfer'),True)
+    for key in keys:
+        with Image.open(io.BytesIO(archive.get(key))) as pic:
+            pic.thumbnail((1030,480))
+            photo=ImageOps.exif_transpose(pic)
+            photo.thumbnail((1030,480))
+            room(photo.height+80)
+            line('Before treatment',True)
+            pages[-1].paste(photo,(70,y))
+            y+=photo.height+16
+    room(620)
+    line('Electronic approval',True)
+    line(terms)
+    line(signer)
+    line(signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'))
+    room(210)
+    mark=mark.crop(bounds)
+    mark.thumbnail((610,180))
+    pages[-1].paste(mark,(70,y))
+    pages[-1].paste(tile.resize((200,200),Image.Resampling.NEAREST),(960,y))
+    buf=io.BytesIO()
+    pages[0].save(buf,'PDF',resolution=150,quality=92,save_all=True,append_images=pages[1:])
+    pdf=buf.getvalue()
+    base=archive.prefix(report)+'/initial-inspection/'+archive.batch_id()
+    sig=archive.put(base+'/signature.png',png.getvalue(),'image/png')
+    key=archive.put(base+'/'+report['code']+'-signed.pdf',pdf,'application/pdf')
+    archive.save_qr(key,tile)
+    return sig,key,hashlib.sha256(pdf).digest(),qr_hash

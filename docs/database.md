@@ -197,3 +197,7 @@ inspection_items.parent_id 对应 inspections.id（每次保存的新版本）�
 ## 第四阶段 B 财务统计后端
 
 直接读取 invoices、payments、stock_movements、products、expense_finance_read、payroll_cost_read、payroll_cashflow_read。沿用 0018 及以前的迁移，无新表。不能从当前支付状态推算历史欠款。详见[口径](financial-reports.md)。
+
+### inspection_links (0026)
+
+One row per inspection revision stores the signing token hash, UTC expiry, recipient and completion flag. Only the current inspection is accessible. Remote completion grants read-only access to the archived signed PDF after expiry.

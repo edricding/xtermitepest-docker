@@ -1,0 +1,55 @@
+"""Disposable CI database only. No SMTP delivery."""
+from notifications_test import (app, db, login, ok, picture, today, timedelta, run,
+                                create_booking, get_service, patch, io, json, os, Image)
+from PIL import ImageDraw
+from pypdf import PdfReader
+
+def main():
+    manager=login('admin@example.invalid')
+    customer=ok(manager.post('/api/customers',json=dict(name='Taylor West',phone='04'+str(int(run,16))[-8:].zfill(8),
+        address='28 Willow Street, Adelaide',email=run+'@example.invalid')),201).json
+    s=create_booking(manager,customer['id'],'admin',today+timedelta(days=20))
+    url='/api/services/'+s['id']
+    report=dict(diagnosis='Termite activity near the back fence.',work='Install monitoring stations and inspect in four weeks.',
+        payment='cash',company=dict(name='ignored',phone='1',email='a@example.invalid'),
+        items=[dict(description='Termite monitoring',qty='2',unit='125.00')])
+    draft=ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(report),photos=picture())),200).json
+    client=app.test_client()
+    def invite(email=False):
+        return ok(manager.post(url+'/invite',json=dict(revision=draft['revision'],email=email)),200).json['url'].split('#')[1]
+    def call(action,token,**kw):
+        return client.post('/api/pdf/remote/'+action,data=dict(token=token,**kw))
+    ok(client.post(url+'/invite',json={}),401)
+    old=invite()
+    ok(call('view','x'*43),404)
+    ok(call('sign',old,name='Taylor',agree='yes'),400)
+    with db() as conn,conn.cursor() as cur:
+        cur.execute("UPDATE inspection_links SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 DAY WHERE inspection_id=%s",(draft['inspectionReport']['revision'],))
+    ok(call('view',old),410)
+    with patch.dict(os.environ,XT_SMTP_HOST='smtp.example.invalid',XT_SMTP_FROM='office@example.invalid'),patch('mailer._deliver') as mail:
+        token=invite(True)
+        ok(call('view',old),404)
+        data=ok(call('view',token),200).json
+        assert data['quote']=='250.00' and 'email' not in data and 'revision' not in data
+        ok(call('photo',token,index='0'),200)
+        ok(call('photo',token,index='1'),404)
+        ok(call('pdf',token),404)
+        ok(call('sign',token,name='Taylor'),400)
+        img=Image.new('RGB',(400,120),'white')
+        ImageDraw.Draw(img).line([(10,100),(82,20),(98,90),(198,60)],fill='black',width=5)
+        buf=io.BytesIO()
+        img.save(buf,'PNG')
+        buf.seek(0)
+        ok(call('sign',token,name='Taylor West',agree='yes',signature=(buf,'signature.png'),quote='0'),200)
+        assert mail.call_count==2
+    ok(call('sign',token),409)
+    assert ok(call('view',token),200).json=={'signed':True}
+    pdf=ok(call('pdf',token),200).data
+    assert len(PdfReader(io.BytesIO(pdf)).pages)>=1
+    assert get_service(manager,s['id'])['inspectionReport']['quote']=='250.00'
+    print('Remote signature OK')
+
+if __name__=='__main__':
+    from archive import fixture_directory
+    with fixture_directory() as folder, patch.dict(os.environ,XT_ARCHIVE_DIR=folder):
+        main()

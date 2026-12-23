@@ -31,3 +31,6 @@
 !audit_test.py
 !handbook.json
 !handbook.version
+
+!remote_sign.py
+!remote_sign_test.py

@@ -1537,3 +1537,108 @@ def audit_log_detail(audit_id):
         if role!='admin': abort(403)
         result=audit.get_log(cur,audit_id)
     return result,200,{'Cache-Control':'private, no-store'}
+
+import remote_sign
+
+@app.post('/api/services/<uuid:service_id>/invite')
+def invite_inspection(service_id):
+    uid=str(service_id)
+    data=request.get_json()
+    if not isinstance(data,dict): abort(400)
+    token=secrets.token_urlsafe(32)
+    url=mailer._origin()+'/sign.html#'+token
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,_=identity(cur)
+        service=check_write(cur,uid,data)
+        if service['stage']!='unsigned': abort(409)
+        report=service['inspectionReport']
+        cur.execute('SELECT email FROM customers WHERE id=%s',(service['customer'],))
+        address=cur.fetchone()[0] or ''
+        if data.get('email') and not address: return {'error':'missing_email'},400
+        site=site_config.read(cur)
+        cur.execute("""INSERT INTO inspection_links(inspection_id,token_hash,expires_at,recipient)
+            VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 7 DAY,%s)
+            ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),expires_at=VALUES(expires_at),
+            recipient=VALUES(recipient)""",(report['revision'],digest(token),address))
+        audit.record(cur,actor,'services','inspection_invited','service',uid,service['code'],
+                     'Created remote signing link','生成远程签署链接')
+        conn.commit()
+    if data.get('email'):
+        remote_sign.send(site,report,address,url,False)
+    return {'url':url},200,{'Cache-Control':'no-store'}
+
+@app.post('/api/pdf/remote/<action>')
+def sign_by_link(action):
+    request.max_content_length=524288
+    token=request.form.get('token','')
+    if len(token)!=43: abort(404)
+    headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
+    with db() as conn,conn.cursor() as cur:
+        cur.execute("""SELECT m.service_id FROM inspection_links l JOIN service_media m
+            ON m.inspection_id=l.inspection_id WHERE l.token_hash=%s""",(digest(token),))
+        row=cur.fetchone()
+        if not row: abort(404)
+        uid=row[0]
+        signing=action=='sign'
+        if signing: conn.begin()
+        lock=' FOR UPDATE' if signing else ''
+        cur.execute('SELECT stage FROM services WHERE id=%s'+lock,(uid,))
+        state=cur.fetchone()
+        cur.execute("""SELECT i.snapshot,l.expires_at>UTC_TIMESTAMP(),l.recipient,l.completed,d.object_key,d.checksum
+            FROM inspection_links l JOIN inspections i ON i.id=l.inspection_id
+            JOIN service_media m ON m.inspection_id=i.id
+            LEFT JOIN documents d ON d.id=m.document_id AND d.status='signed'
+            WHERE l.token_hash=%s AND m.service_id=%s"""+lock,(digest(token),uid))
+        row=cur.fetchone()
+        if not row or not state: abort(404)
+        snapshot,valid,address,completed,key,checksum=row
+        if completed and key:
+            if action=='view': return {'signed':True},200,headers
+            if action!='pdf': abort(409)
+            pdf=archive.get(key)
+            if hashlib.sha256(pdf).digest()!=checksum: abort(503)
+            return Response(pdf,mimetype='application/pdf',headers=headers)
+        if not valid or state[0]!='unsigned' or key: abort(410)
+        r=json.loads(snapshot)
+        cur.execute("SELECT object_key FROM photos WHERE service_id=%s AND phase='before' ORDER BY object_key",(uid,))
+        keys=[row[0] for row in cur.fetchall()]
+        if action=='view':
+            public={k:r[k] for k in ('code','day','time','customer','place','technician','pest','diagnosis','work','payment','quote')}
+            public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]
+            public.update(photos=len(keys),terms=[remote_sign.consent(r,z) for z in (False,True)],
+                          company={k:r['company'][k] for k in ('name','phone','email')})
+            return public,200,headers
+        if action=='photo':
+            index=request.form.get('index',type=int)
+            if index is None or not 0<=index<len(keys): abort(404)
+            raw=archive.get(keys[index])
+            with remote_sign.Image.open(remote_sign.io.BytesIO(raw)) as image:
+                return Response(raw,mimetype=remote_sign.Image.MIME[image.format],headers=headers)
+        if not signing: abort(404)
+        name=request.form.get('name','').strip()
+        if not name or not name.isprintable() or len(name)>160 or request.form.get('agree')!='yes': abort(400)
+        terms=remote_sign.consent(r,request.form.get('lang')=='zh')
+        at=remote_sign.datetime.now(remote_sign.timezone.utc).replace(tzinfo=None,microsecond=0)
+        cur.execute("""SELECT c.email FROM services s JOIN customers c ON c.id=s.customer_id
+                       WHERE s.id=%s""",(uid,))
+        if address!=cur.fetchone()[0]: address=''
+        sig,pdf,checksum,qr=remote_sign.build(r,keys,name,terms,at)
+        doc=str(uuid.uuid4())
+        cur.execute("""INSERT INTO approvals(inspection_id,signer,consent,signature_object,signed_at)
+                       VALUES(%s,%s,%s,%s,%s)""",(r['revision'],name,terms,sig,at))
+        cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status,token_hash)
+                       VALUES(%s,%s,'inspection',1,%s,%s,'signed',%s)""",(doc,uid,pdf,checksum,qr))
+        cur.execute('UPDATE service_media SET document_id=%s,version=%s WHERE service_id=%s',(doc,uuid.uuid4().hex,uid))
+        cur.execute("UPDATE services SET stage='inspected' WHERE id=%s",(uid,))
+        cur.execute("UPDATE inspection_links SET completed=TRUE WHERE inspection_id=%s",(r['revision'],))
+        notifications.inspection_signed(cur,uid,r['revision'])
+        audit.record(cur,None,'services','inspection_signed','service',uid,r['code'],
+                     'Customer signed remotely','客户远程签署初检报告',before={'stage':'unsigned'},
+                     after={'stage':'inspected','signer_name':name,'signer_role':'customer','signed_at':at})
+        site=site_config.read(cur)
+        conn.commit()
+    if address:
+        try: remote_sign.send(site,r,address,mailer._origin()+'/sign.html#'+token,True)
+        except Exception: app.logger.warning('Signed report email failed for service %s',uid)
+    return {'signed':True},200,headers
