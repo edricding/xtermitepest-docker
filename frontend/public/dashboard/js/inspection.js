@@ -31,11 +31,11 @@ function inspectionView(v){
  <div class="d-flex align-items-center flex-wrap gap-3">${approvalStatus(v)}
  ${a?`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
  ${a?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
- <div class="d-flex flex-wrap align-items-center gap-2">
- <strong class="me-auto">${tr('Remote signature','远程签署')}</strong>
- <button class="btn btn-outline-primary" data-invite="copy">${icon('link')} ${tr('Copy signing link','复制签署链接')}</button>
- <button class="btn btn-secondary" data-invite="email">${icon('mail')} ${tr('Email signing link','发送签署邮件')}</button></div>
+ <strong>${tr('Remote signature','远程签署')}</strong>
  <small class="d-block mt-2">${tr('Each action replaces the previous link. Anyone with the new link can sign for 7 days and view the PDF after signing.','每次操作都会替换旧链接。持有新链接的人可在 7 天内签署，签后可查看 PDF。')}</small>
+ <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+ <button class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center gap-2 flex-grow-1 flex-sm-grow-0 px-2 px-sm-3" data-invite="copy">${icon('link')} ${tr('Copy link','复制链接')}</button>
+ <button class="btn btn-secondary d-inline-flex align-items-center justify-content-center gap-2 flex-grow-1 flex-sm-grow-0 px-2 px-sm-3" data-invite="email">${icon('mail')} ${tr('Email link','邮件发送')}</button></div>
  </aside>`}
  <article class="inspection-paper">
  <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">

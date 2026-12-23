@@ -1951,8 +1951,8 @@ function drawPortal(db){
     if(result.error==='missing_email')return notify(tr('Add a customer email or copy the link.','请补充客户邮箱或复制链接。'));
     if(!response.ok)throw Error();
     if(email)return notify(tr('Signing link sent','签署链接已发送'));
-    try{await navigator.clipboard.writeText(result.url);notify(tr('Signing link copied','已复制签署链接'))}
-    catch{prompt(tr('Copy signing link','复制签署链接'),result.url)}
+    try{await navigator.clipboard.writeText(result.url);notify(tr('Signing link copied','已复制链接'))}
+    catch{prompt(tr('Copy link','复制链接'),result.url)}
    }catch{notify(tr('Could not share the report. Check the report and try again.','分享失败，请核对报告后重试。'))}
    finally{setButtonBusy(button,false);invites.forEach(b=>b.disabled=false)}
   };
