@@ -371,3 +371,7 @@ Customers hides archived profiles by default. Apply migration 0028 before deploy
 远程报告和签名弹窗禁用文字选择，姓名框保留编辑。仅前端变更，无迁移。Chrome、Edge、Firefox、WebKit 在 390 和 1440 宽度通过手写、清除重签、提交及 PDF 重开测试。未测 iPhone 真机。
 
 The remote report and signature dialog suppress text selection except in the name field. No API or database changes.
+
+## v1.7.5 Stable 发布准备
+
+客户归档与远程签署防误选。隔离目录比对 876476b，未包含 Staff 手机端开发。Chrome、Edge、Firefox 和 WebKit 已通过中英文、桌面与手机宽度回归及已签 PDF 重开。Safari 真机待验证。主机备份校验后执行 0028，回退保留新增列。
