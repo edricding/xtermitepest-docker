@@ -427,7 +427,7 @@ Home and Calendar now leave more space below the two aligned availability dots. 
 
 On a private device, select Remember me to stay signed in. The session renews during use and expires after 365 days of inactivity. Otherwise it lasts eight hours. Signing out or clearing site cookies requires a new login.
 
-## 外勤启动与首页（开发分支）
+## v1.8.4 外勤启动与首页
 
 首页不生成后台标题。首次启动与语言切换共用固定定位的 X，进度条和文字独立排版。启动入口预加载霓虹动图，开启减少动态效果时只使用静态图。
 
