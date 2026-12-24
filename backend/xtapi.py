@@ -28,11 +28,17 @@ def expense_receipt_storage_failed(_):
 def db():
  return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
 def digest(s):return hashlib.sha256(s.encode()).digest()
-def session_response(token):
- res=make_response('',204)
- res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=28800)
+REMEMBER_PREFIX='field.remember.'
+REMEMBER_SECONDS=365*86400
+
+def set_session_cookie(res,token):
+ age=REMEMBER_SECONDS if token.startswith(REMEMBER_PREFIX) else 28800
+ res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=age)
  res.headers['Cache-Control']='private, no-store'
  return res
+
+def session_response(token):
+ return set_session_cookie(make_response('',204),token)
 
 @app.post('/api/login')
 def login():
@@ -44,9 +50,12 @@ def login():
   user=c.fetchone()
   if not user or not check_password_hash(user[1],str(data.get('password',''))):abort(401)
   # The prefix is part of the hashed session key. Removing it invalidates the session.
-  token=('field.' if data.get('mode')=='field' else '')+secrets.token_urlsafe(32)
+  prefix='field.' if data.get('mode')=='field' else ''
+  if prefix and data.get('remember')=='true':
+   prefix='field.pending.' if user[2] else REMEMBER_PREFIX
+  token=prefix+secrets.token_urlsafe(32)
   # Session cleanup runs after releasing the user lock.
-  c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',(digest(token),user[0]))
+  c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL %s SECOND)',(digest(token),user[0],REMEMBER_SECONDS if prefix==REMEMBER_PREFIX else 28800))
   who=audit.actor_snapshot(c,user[0])
   audit.record(c,user[0],'accounts','logged_in','session',user[0],who['name'],
                f"Signed in: {who['name']}",f"登录后台：{who['name']}")
@@ -117,9 +126,16 @@ def directory():
                        WHERE password_hash IS NOT NULL AND (id=%s OR %s='admin' OR
                        (active=1 AND role IN ('staff','admin'))) ORDER BY employee_no""",
                     (uid,role,uid,role))
-        return dict(me=uid,field=field_session(),accounts=[dict(id=i,name=n,role=role if i==uid else r,avatar=a,
+        result=dict(me=uid,field=field_session(),accounts=[dict(id=i,name=n,role=role if i==uid else r,avatar=a,
                     employeeNo=(no or '').removeprefix('XT'),active='yes' if active else 'no',
                     email=email or '') for i,n,r,a,no,active,email in cur.fetchall() if not field_session() or i==uid])
+        token=request.cookies.get('__Host-xt','')
+        if token.startswith(REMEMBER_PREFIX):
+            cur.execute('''UPDATE sessions SET expires_at=UTC_TIMESTAMP()+INTERVAL %s SECOND
+                WHERE token_hash=%s AND expires_at>UTC_TIMESTAMP()
+                AND expires_at<UTC_TIMESTAMP()+INTERVAL 364 DAY''',(REMEMBER_SECONDS,digest(token)))
+            return set_session_cookie(make_response(result),token)
+        return result
 
 def password_value(value):
     if not isinstance(value,str) or not 12 <= len(value) <= 128 or not value.strip():
@@ -163,9 +179,10 @@ def manage(action):
                          'Completed the required password change',
                          '完成首次登录后的必需密码修改',
                          after={'password_changed':True,'must_change_password':False,'sessions_revoked':True})
-            token=('field.' if field_session() else '')+secrets.token_urlsafe(32)
-            cur.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',
-                        (digest(token),uid))
+            remember=request.cookies.get('__Host-xt','').startswith('field.pending.')
+            token=(REMEMBER_PREFIX if remember else 'field.' if field_session() else '')+secrets.token_urlsafe(32)
+            cur.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL %s SECOND)',
+                        (digest(token),uid,REMEMBER_SECONDS if remember else 28800))
             conn.commit()
             return session_response(token)
         if action != 'change' and role != 'admin':

@@ -137,3 +137,5 @@ Field sessions use the existing secure session cookie and staff permissions. The
 ### Field preview PDF delivery
 
 POST `/api/services/<service_id>/files/<file_id>/deliver` requires service access and a signed inspection or issued invoice. JSON `{"action":"share"}` returns a relative path valid for seven days. Anyone with it can read that PDF. GET rechecks document status and checksum. Keep paths out of logs. JSON `{"action":"email","recipient":"user@example.invalid"}` submits the archived PDF to SMTP (204), without updating the customer. Do not automatically retry. Delivery actions currently have no separate audit event.
+
+Field login accepts the string `remember: "true"` with `mode: "field"`. The secure session renews on authenticated directory requests at most daily for another 365 days. Other sessions retain the 8-hour limit. Mandatory password changes complete before persistent access starts.

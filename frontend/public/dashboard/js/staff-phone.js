@@ -187,9 +187,11 @@ async function phDeliver(btn){
   if(!res.ok)throw Error(res.status===400?'invalid_email':'unavailable');
   if(action==='share')return location.origin+(await res.json()).path;
  }
- if(action==='email')return emailSigningLink(v,db.customers.find(c=>c.id===v.customer)||v.assignedContact,deliver,doc);
+ const customer=db.customers.find(c=>c.id===v.customer)||v.assignedContact;
+ if(action==='email')return emailSigningLink(v,customer,deliver,doc);
+ if(action==='share')return phShare(v,customer,deliver);
  const dialog=document.createElement('dialog');
- dialog.className=action==='view'?'ph-preview':'ph-share';
+ dialog.className='ph-preview';
  const close=document.createElement('button');
  close.className='btn btn-light';close.textContent=tr('Close','关闭');close.onclick=()=>dialog.close();
  dialog.append(close);
@@ -204,27 +206,35 @@ async function phDeliver(btn){
   save.href=path;save.download=(doc==='invoice'?v.invoiceNo:v.code)+'.pdf';
   save.className='btn btn-light';save.textContent=tr('Save PDF','保存 PDF');
   dialog.append(print,save,frame);
- }else{
-  btn.disabled=true;
-  let url;
-  try{url=await deliver()}catch{return notify(tr('Cannot share this PDF.','暂时无法分享此 PDF。'))}
-  finally{btn.disabled=false}
-  if(!btn.isConnected)return;
-  const info=document.createElement('p');
-  info.textContent=tr('Anyone with this link can view this PDF for 7 days.','持有链接的人可在 7 天内查看此 PDF。');
-  dialog.prepend(info);
-  for(const native of navigator.share?[false,true]:[false]){
-   const b=document.createElement('button');
-   b.className='btn btn-secondary';b.textContent=native?tr('Share','分享'):tr('Copy link','复制链接');
-   b.onclick=async()=>{
-    try{
-     if(native)await navigator.share({url});
-     else{await navigator.clipboard.writeText(url);notify(tr('Link copied','链接已复制'))}
-     dialog.close();
-    }catch(err){if(err.name!=='AbortError')prompt(tr('Copy link','复制链接'),url)}
-   };
-   dialog.append(b);
-  }
  }
  document.body.append(dialog);dialog.showModal();
+}
+
+function phShare(visit,customer,deliver){
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+ <div class="modal-content">
+ <div class="modal-header bg-light">
+ <h2 id="editor-title" class="modal-title d-flex align-items-center gap-2">
+ <span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon('share')}</span>
+ ${tr('Share PDF','分享 PDF')}</h2>
+ <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-body">
+ <div class="text-break"><strong>${esc(customer?.name||visit.billTo||'—')}</strong> <span class="text-muted"> · ${esc(visit.code)}</span></div>
+ <small class="d-block mt-2 text-muted">${tr('Anyone with this link can view the PDF for 7 days.','持有链接的人可在 7 天内查看此 PDF。')}</small>
+ <div role="alert" class="text-danger"></div></div>
+ <div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button>
+ <button type="button" class="btn btn-secondary d-inline-flex align-items-center gap-2" disabled data-copy-pdf>${icon('link')}${tr('Copy link','复制链接')}</button></div>
+ </div></div>`;
+ const copy=editor.querySelector('[data-copy-pdf]'),error=editor.querySelector('[role=alert]');
+ modal=new bootstrap.Modal(editor);
+ modal.show();
+ // Resolve before the tap so Safari can copy inside the user gesture.
+ deliver().then(url=>{
+  copy.disabled=false;
+  copy.onclick=async()=>{
+   try{await navigator.clipboard.writeText(url)}
+   catch{prompt(tr('Copy link','复制链接'),url);return}
+   if(copy.isConnected){closeForm();notify(tr('Link copied','链接已复制'))}
+  };
+ }).catch(()=>{error.textContent=tr('Cannot share this PDF. Reopen to retry.','暂时无法分享，请重新打开后再试。')});
 }

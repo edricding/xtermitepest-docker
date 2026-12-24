@@ -18,3 +18,8 @@ button:disabled{opacity:.65}
 [role=alert]{color:#a2311e;line-height:1.45}
 :focus-visible{outline:3px solid #3683d8;outline-offset:2px}
 @media(max-height:680px){svg{margin-top:0;height:115px}section{padding-top:24px}}
+
+.remember:not([hidden]){display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;cursor:pointer}
+.remember input{width:21px;height:21px;min-height:0;margin:0;padding:0;accent-color:#16283e}
+.remember + [role=alert]:empty{display:none}
+.remember ~ button{margin-top:10px}

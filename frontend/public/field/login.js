@@ -8,6 +8,8 @@ const language=document.querySelector('#lang');
 language.href='?lang='+local('zh','en');
 language.textContent=local('中文','EN');
 function paint(){
+ form.querySelector('.remember').hidden=reset;
+ form.querySelector('.remember span').textContent=local('Remember me','保持登录');
  title.textContent=reset?local('Set a new password','设置新密码'):local('Field sign in','外勤登录');
  first.previousElementSibling.textContent=reset?local('New password (12–128 characters)','新密码（12 至 128 位）'):local('Email','邮箱');
  second.previousElementSibling.textContent=reset?local('Confirm password','确认新密码'):local('Password','密码');
@@ -26,7 +28,7 @@ form.onsubmit=async e=>{
  try{
   const response=await fetch(reset?'/api/accounts/complete-reset':'/api/login',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify(reset?{password:first.value,confirm:second.value}:{email:first.value.trim(),password:second.value,mode:'field'})
+   body:JSON.stringify(reset?{password:first.value,confirm:second.value}:{email:first.value.trim(),password:second.value,mode:'field',remember:String(form.elements.remember.checked)})
   });
   if(!response.ok){
    alertText.textContent=response.status===429?local('Too many attempts. Try again later.','尝试次数过多，请稍后再试。'):reset?local('Choose a different password or sign in again.','请更换密码或重新登录。'):response.status===401?local('Check your email and password.','请检查邮箱和密码。'):local('Sign in unavailable. Try again later.','暂时无法登录，请稍后重试。');

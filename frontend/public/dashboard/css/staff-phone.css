@@ -236,6 +236,6 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .ph-preview iframe{width:100%;height:calc(100% - 64px);border:none}
 .ph-preview button{margin:8px;min-height:44px}
 
-.ph-share{border:0;border-radius:18px;padding:18px;width:min(92vw,360px);color:#16283e}
-.ph-share::backdrop{background:#10253888}
-.ph-share button{margin:3px;min-height:44px}
+
+.staff-phone .ph-doc-actions .btn-light{background:#d8e3ee!important;border:1px solid #b8cadd!important;color:#152b42!important}
+.staff-phone .ph-doc-actions .btn-light:active{background:#c1d3e4!important}
