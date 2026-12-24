@@ -2,11 +2,11 @@
  const work=location.pathname.startsWith('/dashboard/');
  if(work&&!new URLSearchParams(location.search).has('field'))return;
  document.documentElement.setAttribute('data-field','');
- document.documentElement.style.backgroundColor='#16283e';
+ document.documentElement.style.backgroundColor='#050918';
  for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=180'],['manifest','/field/app.webmanifest']]){
   document.head.append(Object.assign(document.createElement('link'),{rel,href}));
  }
- for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#16283e']]){
+ for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#050918']]){
   document.head.append(Object.assign(document.createElement('meta'),{name,content}));
  }
  for(const type of ['gesturestart','touchmove'])document.addEventListener(type,e=>{
@@ -23,44 +23,24 @@
  centerLaunch();
  addEventListener('resize',centerLaunch);
  window.mountFieldLaunch=()=>{
-  document.body.insertAdjacentHTML('beforeend',`<div id="launch">
-   <canvas class="launch-mark" width="288" height="288" role="img" aria-label="XTERMITE"></canvas>
+  if(!document.getElementById('launch'))document.body.insertAdjacentHTML('beforeend',`<div id="launch">
+   <div class="launch-mark" role="img" aria-label="XTERMITE"></div>
  <progress aria-label="Loading"></progress>
  <div role="status" aria-live="polite"></div>
  <button type="button" hidden></button>
 </div>
 `);
   const launch=document.getElementById('launch');
-  const canvas=launch.querySelector('canvas');
-  const motion=matchMedia('(prefers-reduced-motion: no-preference)');
-  const context=canvas.getContext('2d');
-  let timer;
-  function play(){
-   clearTimeout(timer);
-   if(!motion.matches || !context || launch.hidden || !launch.isConnected)return;
-   // Both documents sample the same 4.8 s loop across the navigation.
-   const atlas=new Image();
-   atlas.onload=()=>{
-    let last=-1;
-    function tick(){
-     if(!launch.isConnected || !motion.matches || launch.hidden)return;
-     const index=Math.floor(Date.now()/50)%96;
-     if(index!==last){
-      context.drawImage(atlas,index%12*288,Math.floor(index/12)*288,288,288,0,0,288,288);
-      last=index;
-     }
-     timer=setTimeout(tick,50-Date.now()%50);
-    }
-    tick();
-   };
-   atlas.src='/field/glass-181.webp';
-  }
-  launch.startGlass=play;
-  play();
-  if(work){
+  launch.started??=performance.now();
+  if(work || location.pathname.startsWith('/dashboard/')){
+   document.documentElement.dataset.sidenavSize='full';
+   installBanner();
    launch.className='field-handoff';
    launch.querySelector('[role=status]').textContent=new URLSearchParams(location.search).get('lang')==='zh'?'正在进入外勤版…':'Opening XTERMITE…';
-   launch.querySelector('button').remove();
+   launch.querySelector('button')?.remove();
+   function motionDelay(){
+    return matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.max(0,launch.started+1600-performance.now());
+   }
    const timeout=setTimeout(()=>{
     document.documentElement.style.removeProperty('background-color');
     launch.remove();
@@ -72,15 +52,16 @@
    },30000);
    window.finishFieldLaunch=()=>{
     clearTimeout(timeout);
-    document.querySelector('meta[name=theme-color]').content='#ffffff';
-    document.documentElement.style.removeProperty('background-color');
-    launch.remove();
+    const delay=motionDelay();
+    setTimeout(()=>{
+     document.querySelector('meta[name=theme-color]').content='#ffffff';
+     document.documentElement.style.removeProperty('background-color');
+     launch.remove();
+    },delay);
    };
   }
  };
- if(!work)return;
- document.documentElement.dataset.sidenavSize='full';
- addEventListener('DOMContentLoaded',()=>{
+ function installBanner(){
   const banner=document.createElement('div');
   banner.className='field-network';banner.setAttribute('role','status');document.body.append(banner);
   function update(){
@@ -88,5 +69,5 @@
    banner.textContent=document.documentElement.lang.startsWith('zh')?'当前离线，联网后再保存。':'Offline. Reconnect before saving.';
   }
   update();addEventListener('offline',update);addEventListener('online',update);
- });
+ }
 })();

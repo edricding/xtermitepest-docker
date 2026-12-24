@@ -1,3 +1,4 @@
+(()=>{
 window.mountFieldLaunch();
 const form=document.querySelector('form'), title=document.querySelector('h1'), submit=form.querySelector('button');
 const first=form.elements.email,second=form.elements.password,alertText=form.querySelector('[role=alert]');
@@ -20,10 +21,10 @@ paint();
 const signIn=document.querySelector('#sign-in'),launch=document.querySelector('#launch');
 const retry=launch.querySelector('button'),statusText=launch.querySelector('[role=status]'),progress=launch.querySelector('progress');
 retry.textContent=local('Try again','重新尝试');
-let started=performance.now();
+
 function loading(message){
  signIn.hidden=true;
- if(launch.hidden){started=performance.now();launch.hidden=false;launch.startGlass();}
+ if(launch.hidden){launch.hidden=false;launch.started=performance.now();}
  retry.hidden=true;
  progress.hidden=false;
  progress.setAttribute('aria-label',message);
@@ -31,12 +32,51 @@ function loading(message){
 }
 async function openHome(){
  loading(local('Opening XTERMITE…','正在进入外勤版…'));
- // Count the time already spent checking the session.
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const left=1600-(performance.now()-started);
-  if(left>0)await new Promise(resolve=>setTimeout(resolve,left));
- }
- location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
+ // Keep the same visible launcher while downloading the authenticated shell.
+ const target='/dashboard/?field=1&lang='+local('en','zh')+'#home';
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(target,{cache:'no-store',signal:controller.signal,redirect:'error'});
+  if(!response.ok)throw Error();
+  const shell=new DOMParser().parseFromString(await response.text(),'text/html');
+  if(!shell.querySelector('#content')||!shell.querySelector('#editor'))throw Error();
+  history.replaceState(null,'',target);
+  signIn.remove();
+  document.querySelector('#login-style,link[href*="login.css"]')?.remove();
+  for(const {name,value} of shell.documentElement.attributes){
+   if(name.startsWith('data-'))document.documentElement.setAttribute(name,value);
+  }
+  for(const node of shell.body.querySelectorAll(':scope > div'))document.body.append(node);
+  const resources=[];
+  function add(node){
+   resources.push(new Promise((resolve,reject)=>{
+    node.onload=resolve;
+    node.onerror=reject;
+    document.head.append(node);
+   }));
+  }
+  for(const link of shell.querySelectorAll('link[rel=stylesheet]')){
+   const href=link.getAttribute('href');
+   if(href.startsWith('/field/'))continue;
+   add(Object.assign(document.createElement('link'),{rel:'stylesheet',href}));
+  }
+  // Dynamic classic scripts with async=false download in parallel and run in order.
+  for(const node of [...shell.querySelectorAll('body script[src]'),...shell.querySelectorAll('head script[defer][src]')]){
+   const script=document.createElement('script');
+   script.async=false;
+   script.src=node.getAttribute('src');
+   add(script);
+  }
+  await Promise.all(resources);
+ }catch{
+  if(!launch.isConnected)return;
+  progress.hidden=true;
+  statusText.textContent=local('Could not open XTERMITE. Check your connection.','无法打开 XTERMITE，请检查网络。');
+  const button=launch.querySelector('button')||launch.appendChild(retry);
+  button.hidden=false;
+  button.onclick=()=>location.replace('/field/?lang='+local('en','zh'));
+ }finally{clearTimeout(timeout)}
 }
 async function checkSession(){
  loading(local('Checking your session…','正在检查登录状态…'));
@@ -84,3 +124,5 @@ form.onsubmit=async e=>{
  }catch{alertText.textContent=local('Check your connection and try again.','请检查网络后重试。')}
  finally{submit.disabled=false;paint()}
 };
+
+})();

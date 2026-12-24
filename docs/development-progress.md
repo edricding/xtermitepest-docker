@@ -401,12 +401,16 @@ XT Field 中英文日期范围、日期弹窗、时间提示和标准虫害名�
 
 外勤版入口 https://db.xtermitepest.com.au/field/ 。后台下载按钮打开中英文 iPhone 安装教程。图标来自官网 favicon，启动描边从左上角尖端向右。生产环境沿用后台域名和 HTTPS，不使用局域网证书或测试邮箱。外勤账号按本人范围访问，管理员也一样。网页后台与外勤版共用域名，同一浏览器内重新登录会替换当前会话。
 
-## XTERMITE 启动和日历调整（开发分支）
-
-外勤入口和后台衔接共用 X，按 iPhone 独立窗口与屏幕的高度差校正中心。外勤版跳过桌面 GIF，数据就绪或发生错误时再移除启动画面。任务、日历、记录、发票共用 46px 标题区。首页和月历分别平衡日期与圆点留白。
-
-安装教程的复制按钮复制含语言参数的完整外勤入口，文字链接在新标签页打开。
-
 ## v1.8.1
 
 外勤启动采用尖角玻璃 X，96 帧循环，首屏与后台共用时间轴。静态封面用于减少动态效果和资源加载失败。启动时补偿独立窗口状态栏高度。无数据库迁移。
+
+## v1.8.2 XTERMITE
+
+启动时显示橙白霓虹 X。检查登录状态和加载任务共用一个启动画面，减少切换时的停顿和位置跳动。为常用 iPhone 尺寸提供竖屏启动图。开启减少动态效果后显示静态 X。
+
+后台下载图标打开安装教程。点「复制」获取安装地址，点文字链接在新标签页打开，原页面保持不变。
+
+The orange and white neon X stays in place while XTERMITE checks your session and loads your tasks. The app includes portrait launch images for common iPhone sizes. Reduce Motion shows a still X.
+
+In the dashboard installation guide, choose Copy to copy the installation URL. Select the link to open it in a new tab without leaving your current page.
