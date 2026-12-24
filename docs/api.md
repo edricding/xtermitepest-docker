@@ -125,3 +125,5 @@ POST `/api/pdf/remote/{view,photo,sign,pdf}` accepts a form token from the URL f
 管理员 POST /api/customers/{uuid}/archive，JSON 传 confirmed=true 和 revision。未确认 400，Staff 403，资料过期 409，成功或已归档 204。列表与保存响应含 archived。
 
 Admins must confirm the current revision. Archived customers remain available for bookings and duplicate checks.
+
+普通客户编辑忽略只读 archived 字段。Customer updates ignore the read-only archived flag.

@@ -167,7 +167,7 @@ def main():
     changed = ok(manager.put('/api/customers/'+created['id'], json=changed_payload), 200).get_json()
     check_customer_archive(manager, staff, changed)
     edited = ok(manager.put('/api/customers/'+created['id'],
-                            json=dict(changed_payload, revision=changed['revision'])), 200).get_json()
+                            json=dict(changed_payload, archived=False, revision=changed['revision'])), 200).get_json()
     assert edited['archived'] is True
     ok(staff.post('/api/logout', json={}), 204)
     ok(manager.post('/api/accounts/status', json=dict(id=staff_id, active='no')), 204)

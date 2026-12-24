@@ -393,7 +393,13 @@ def save_customer(customer_id=None):
             conn.begin()
             actor,role=identity(cur)
             if role!='admin': abort(403)
-            data = payload()
+            # Clients may PUT the complete GET response. Archive state is read-only here.
+            data = request.get_json()
+            if not isinstance(data, dict):
+                abort(400)
+            data = {k:v for k,v in data.items() if k != 'archived'}
+            if any(not isinstance(v,str) for v in data.values()):
+                abort(400)
             source=data.get('enquiryId')
             if source:
                 if role!='admin': abort(403)
