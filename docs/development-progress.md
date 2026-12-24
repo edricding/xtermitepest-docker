@@ -404,3 +404,13 @@ XT Field 中英文日期范围、日期弹窗、时间提示和标准虫害名�
 ## v1.8.1
 
 外勤启动采用尖角玻璃 X，96 帧循环，首屏与后台共用时间轴。静态封面用于减少动态效果和资源加载失败。启动时补偿独立窗口状态栏高度。无数据库迁移。
+
+## v1.8.2 XTERMITE
+
+启动时显示橙白霓虹 X。检查登录状态和加载任务共用一个启动画面，减少切换时的停顿和位置跳动。为常用 iPhone 尺寸提供竖屏启动图。开启减少动态效果后显示静态 X。
+
+后台下载图标打开安装教程。点「复制」获取安装地址，点文字链接在新标签页打开，原页面保持不变。
+
+The orange and white neon X stays in place while XTERMITE checks your session and loads your tasks. The app includes portrait launch images for common iPhone sizes. Reduce Motion shows a still X.
+
+In the dashboard installation guide, choose Copy to copy the installation URL. Select the link to open it in a new tab without leaving your current page.
