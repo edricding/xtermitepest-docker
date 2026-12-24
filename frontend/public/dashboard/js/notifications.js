@@ -297,6 +297,17 @@
   const {page,pages,total,limit}=state.page;
   if(!total)return '';
   const start=(page-1)*limit+1,end=Math.min(total,page*limit);
+  if(document.body.classList.contains('staff-phone')){
+   if(pages<=1)return '';
+   return `<nav class="ph-pages" aria-label="${tr('Notification pages','通知分页')}">
+    <small>${start===end?start:start+"–"+end} ${tr('of '+total,'共 '+total+' 条')}</small>
+    <span>
+     <button type="button" data-notification-page="${page-1}" aria-label="${tr('Previous page','上一页')}" ${page<=1?'disabled':''}>${icon('chevron-left')}</button>
+     <b aria-current="page">${page} / ${pages}</b>
+     <button type="button" data-notification-page="${page+1}" aria-label="${tr('Next page','下一页')}" ${page>=pages?'disabled':''}>${icon('chevron-right')}</button>
+    </span>
+   </nav>`;
+  }
   const control=(number,content,label)=>`<li class="page-item${number===page?' active':''}">
    <button type="button" class="page-link" data-notification-page="${number}" aria-label="${esc(label)}" ${number===page?'aria-current="page"':''} ${number<1||number>pages?'disabled':''}>${content}</button></li>`;
   const first=Math.max(1,Math.min(page-2,pages-4));
@@ -559,7 +570,13 @@
    return;
   }
   const pageButton=event.target.closest('[data-notification-page]');
-  if(pageButton){event.preventDefault();loadList({page:Number(pageButton.dataset.notificationPage)});return;}
+  if(pageButton){
+   event.preventDefault();
+   const field=pageButton.closest('.ph-pages');
+   await loadList({page:Number(pageButton.dataset.notificationPage)});
+   if(field)document.querySelector('#notification-results')?.scrollIntoView({block:'start'});
+   return;
+  }
   if(event.target.closest('#notification-reset-filters')){event.preventDefault();resetFilters();}
  });
  document.addEventListener('change',event=>{

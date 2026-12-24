@@ -223,10 +223,18 @@ function menu(show){
   $('#shade').hidden=!(small&&show);
 }
 function resetMenu(){menu(innerWidth>=992)}
-resetMenu();
-matchMedia('(min-width:992px)').onchange=resetMenu;
-$('#shade').onclick=resetMenu;
-document.addEventListener('keydown',e=>{if(e.key==='Escape')resetMenu()});
+function mountDesktopNavigation(){
+ if($('#nav'))return;
+ $('.page-content').insertAdjacentHTML('beforebegin',`<div id="shade" hidden></div>
+<aside class="sidenav-menu">
+<a href="#home" class="brand"><img width="39" height="39" src="../assets/images/brand/logo-light.svg" alt="X"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
+<nav id="nav"></nav>
+</aside>`);
+ resetMenu();
+ matchMedia('(min-width:992px)').onchange=resetMenu;
+ $('#shade').onclick=resetMenu;
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')resetMenu()});
+}
 const flag=code=>`<img src="images/flags/${code}.svg" height="18" width="19" alt="">`;
 const outline='btn btn-outline-primary';
 const drop=(key,title,trigger,body,wide=false)=>`<div class="topbar-item dropdown">
@@ -284,7 +292,7 @@ function shell(db){
  const phone=staffPhone();
  document.body.classList.toggle('staff-phone',phone);
  if(phone)return phoneShell(user);
- $('.ph-tabs')?.remove();
+ mountDesktopNavigation();
  // Keep open menus and keyboard focus during polling. Notifications update independently.
  const key=JSON.stringify([directory.me,isAdmin(),user.name,user.avatar]);
  if(key!==topbarKey||!$('#bar .quickbar')){

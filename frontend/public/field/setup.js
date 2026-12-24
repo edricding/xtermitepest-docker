@@ -10,6 +10,7 @@
  }
  if(!work&&'serviceWorker' in navigator)navigator.serviceWorker.register('/field/sw.js',{updateViaCache:'none'}).catch(()=>{});
  if(!work)return;
+ document.documentElement.dataset.sidenavSize='full';
  addEventListener('DOMContentLoaded',()=>{
   const banner=document.createElement('div');
   banner.className='field-network';banner.setAttribute('role','status');document.body.append(banner);

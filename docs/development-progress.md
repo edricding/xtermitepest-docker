@@ -387,3 +387,6 @@ GitHub Actions 51536535268 通过。修复整份客户资料回传的兼容问�
 本机隔离测试通过 Chrome、Firefox、Edge、WebKit 的中英文界面、通知操作、日历、初检及签名弹窗、两种角色隔离、登出和桌面管理员菜单。未在真机安装或测试现场完成全流程。
 
 Field preview only. Release both components together on HTTPS. Before rolling back to an API without Field restrictions, revoke Field sessions or wait for them to expire. No business data is stored by the service worker.
+
+### XT Field 移动端布局复核
+桌面导航仅在普通后台创建。外勤空列表置顶，报价与照片分隔 14px，筛选重置靠右，单页通知隐藏分页。Chrome、Firefox、Edge、WebKit 通过刷新 DOM、间距、模拟多页翻页和桌面导航回归。未测 iPhone 真机。

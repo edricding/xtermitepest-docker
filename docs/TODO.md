@@ -149,3 +149,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 
 - XT Field 预览待验收。用 iPhone Safari 在可信 HTTPS 下验证主屏安装、更新、软键盘、相机、签字和网络中断。未获授权不得上线。
 - Check XT Field installation, updates, keyboard, camera, signing and interrupted connections on an iPhone over trusted HTTPS before release.
+
+- XT Field 真机检查冷启动侧栏残影、通知翻页和空列表。
