@@ -29,7 +29,7 @@ function inspectionView(v){
  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
  <a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')} ${tr('Service details','服务详情')}</a>
  <div class="d-flex align-items-center flex-wrap gap-3">${approvalStatus(v)}
- ${a?`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
+ ${a?staffPhone()&&v.pdfUrl?phDocument(v,'inspection'):`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
  ${a?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
  <strong>${tr('Remote signature','远程签署')}</strong>
  <small class="d-block mt-2">${tr('Each action replaces the previous link. Anyone with the new link can sign for 7 days and view the PDF after signing.','每次操作都会替换旧链接。持有新链接的人可在 7 天内签署，签后可查看 PDF。')}</small>

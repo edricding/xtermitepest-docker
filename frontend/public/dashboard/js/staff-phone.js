@@ -105,7 +105,8 @@ function phList(db){
  <details class="ph-filter"><summary>${icon('filter')} ${tr('Filters','筛选')}<span></span></summary>
  <div class="ph-options">${Object.entries(choices).map(([id,label])=>`<label><input type="checkbox" value="${id}" ${f.states.includes(id)?'checked':''}>${label}</label>`).join('')}</div>
  <div class="ph-dates">${[['from',tr('From','从')],['to',tr('To','至')]].map(([k,l])=>`<label>${l}<span class="ph-date"><input type="text" name="${k}" aria-label="${l}" placeholder="${tr('DD/MM/YYYY','年/月/日')}" readonly>${icon('calendar-event')}</span></label>`).join('')}</div>
- <button type="button" class="btn btn-light">${tr('Reset filters','重置筛选')}</button></details>
+ <div class="ph-apply"><button type="button" class="btn btn-light">${tr('Reset','重置')}</button>
+ <button type="button" class="btn btn-secondary" data-confirm>${tr('Confirm','确认')}</button></div></details>
  <div id="ph-results"></div>`;
  function draw(){
   const term=f.q.toLowerCase().trim();
@@ -121,10 +122,11 @@ function phList(db){
   if(more)more.onclick=()=>{f.limit+=20;draw()};
  }
  $('.ph-search input').oninput=e=>{f.q=e.target.value;f.limit=20;draw()};
- $('.ph-filter').onchange=e=>{
-  if(e.target.type!=='checkbox')return;
-  f.states=[...root.querySelectorAll('.ph-options input:checked')].map(i=>i.value);
-  f.limit=20;draw();
+ const draft={from:f.from,to:f.to};
+ $('.ph-filter [data-confirm]').onclick=()=>{
+  if(draft.from && draft.to && draft.from>draft.to)return notify(tr('Check the date range.','结束日期不能早于开始日期。'));
+  Object.assign(f,draft,{limit:20,states:[...root.querySelectorAll('.ph-options input:checked')].map(i=>i.value)});
+  draw();$('.ph-filter').open=false;
  };
  for(const input of root.querySelectorAll('.ph-dates input')){
   const key=input.name;
@@ -133,12 +135,11 @@ function phList(db){
    dateFormat:zh?'Y/m/d':'d/m/Y',
    defaultDate:f[key]?flatpickr.parseDate(f[key],'Y-m-d'):undefined,
    onChange:([date],_,picker)=>{
-    f[key]=date?picker.formatDate(date,'Y-m-d'):'';
-    f.limit=20;draw();
+    draft[key]=date?picker.formatDate(date,'Y-m-d'):'';
    }
   });
  }
- $('.ph-filter button').onclick=()=>{phoneFilters.delete(key);phList(db)};
+ $('.ph-filter button').onclick=()=>{root.querySelectorAll('.ph-options input').forEach(i=>i.checked=false);root.querySelectorAll('.ph-dates input').forEach(i=>i._flatpickr.clear())};
  draw();
 }
 function phService(db,v,c,tools,billing,history){
@@ -165,4 +166,65 @@ function phService(db,v,c,tools,billing,history){
 function phCalendar(controls,days,db,state,appointments){
  return `<section class="ph-month"><div class="ph-calendar-bar">${controls}</div><div class="grid7">${tr('M T W T F S S','一 二 三 四 五 六 日').split(' ').map(d=>`<b>${d}</b>`).join('')}${days}</div>${legend()}</section>
  <section class="card ph-day"><h2>${fmt(selected,{weekday:'long',day:'numeric',month:'short'})}</h2>${daySchedule(db,state,appointments)}</section>`;
+}
+
+function phDocument(v,type){
+ const actions=[['view','printer',tr('Print / Save PDF','打印 / 另存 PDF')]];
+ if(type!=='invoice'||invoiceStatus(v)!=='cancelled'){
+  actions.push(['share','share',tr('Share','分享')],['email','mail',tr('Email','邮件发送')]);
+ }
+ return `<div class="ph-doc-actions d-print-none" data-doc="${type}" data-service="${esc(v.id)}" data-file="${esc(type==='invoice'?v.invoicePdf:v.pdfUrl)}">${actions.map(([action,i,label])=>
+  `<button type="button" class="btn btn-${action==='view'?'secondary':'light'}" data-delivery="${action}">${icon(i)}${label}</button>`).join('')}</div>`;
+}
+async function phDeliver(btn){
+ const {service,doc,file}=btn.closest('.ph-doc-actions').dataset;
+ const db=read(),v=doc==='invoice'?invoices(db).find(x=>x.id===service&&x.invoicePdf===file):db.visits.find(x=>x.id===service);
+ const path=doc==='invoice'?v?.invoicePdf:v?.pdfUrl;
+ if(!path||path!==file)return notify(tr('PDF unavailable','PDF 暂不可用'));
+ const action=btn.dataset.delivery;
+ async function deliver(recipient){
+  const res=await fetch(path+'/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,recipient})});
+  if(!res.ok)throw Error(res.status===400?'invalid_email':'unavailable');
+  if(action==='share')return location.origin+(await res.json()).path;
+ }
+ if(action==='email')return emailSigningLink(v,db.customers.find(c=>c.id===v.customer)||v.assignedContact,deliver,doc);
+ const dialog=document.createElement('dialog');
+ dialog.className=action==='view'?'ph-preview':'ph-share';
+ const close=document.createElement('button');
+ close.className='btn btn-light';close.textContent=tr('Close','关闭');close.onclick=()=>dialog.close();
+ dialog.append(close);
+ dialog.onclose=()=>dialog.remove();
+ if(action==='view'){
+  const frame=document.createElement('iframe');
+  frame.src=path;frame.title='PDF';
+  const print=document.createElement('button');
+  print.className='btn btn-secondary';print.textContent=tr('Print','打印');
+  print.onclick=()=>frame.contentWindow.print();
+  const save=document.createElement('a');
+  save.href=path;save.download=(doc==='invoice'?v.invoiceNo:v.code)+'.pdf';
+  save.className='btn btn-light';save.textContent=tr('Save PDF','保存 PDF');
+  dialog.append(print,save,frame);
+ }else{
+  btn.disabled=true;
+  let url;
+  try{url=await deliver()}catch{return notify(tr('Cannot share this PDF.','暂时无法分享此 PDF。'))}
+  finally{btn.disabled=false}
+  if(!btn.isConnected)return;
+  const info=document.createElement('p');
+  info.textContent=tr('Anyone with this link can view this PDF for 7 days.','持有链接的人可在 7 天内查看此 PDF。');
+  dialog.prepend(info);
+  for(const native of navigator.share?[false,true]:[false]){
+   const b=document.createElement('button');
+   b.className='btn btn-secondary';b.textContent=native?tr('Share','分享'):tr('Copy link','复制链接');
+   b.onclick=async()=>{
+    try{
+     if(native)await navigator.share({url});
+     else{await navigator.clipboard.writeText(url);notify(tr('Link copied','链接已复制'))}
+     dialog.close();
+    }catch(err){if(err.name!=='AbortError')prompt(tr('Copy link','复制链接'),url)}
+   };
+   dialog.append(b);
+  }
+ }
+ document.body.append(dialog);dialog.showModal();
 }

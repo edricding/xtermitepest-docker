@@ -1016,6 +1016,78 @@ def document_qr(service_id,file_id):
     return Response(archive.get(row[0]+'.qr.png'),mimetype='image/png',
                     headers={'Cache-Control':'private, no-store'})
 
+def active_document(cur, file_id, service_id):
+    cur.execute("""SELECT object_key,checksum,kind,token_hash FROM documents
+        WHERE id=%s AND service_id=%s AND token_hash IS NOT NULL AND
+        ((kind='inspection' AND status='signed') OR (kind='invoice' AND status='issued'))""",
+        (file_id,service_id))
+    row=cur.fetchone()
+    if not row: abort(404)
+    return row
+
+
+def pdf_signer(secret):
+    from itsdangerous import URLSafeTimedSerializer
+    return URLSafeTimedSerializer(secret,salt='xt-field-document-v1',signer_kwargs={'digest_method':hashlib.sha256})
+
+
+def verified_pdf(row):
+    pdf=archive.get(row[0])
+    if not secrets.compare_digest(hashlib.sha256(pdf).digest(),row[1]): abort(503)
+    return pdf
+
+
+@app.post('/api/services/<uuid:service_id>/files/<file_id>/deliver')
+def deliver_document(service_id,file_id):
+    data=request.get_json()
+    if not isinstance(data,dict): abort(400)
+    uid,doc=str(service_id),file_id
+    if not re.fullmatch('[a-f0-9]{32}',doc): abort(404)
+    with db() as conn,conn.cursor() as cur:
+        check_file_access(cur,uid)
+        row=active_document(cur,doc,uid)
+        if data.get('action')=='share':
+            token=pdf_signer(row[3]).dumps([uid,doc])
+            return {'path':f'/api/pdf/view/{uid}/{doc}/{token}'},200,{'Cache-Control':'no-store'}
+        if data.get('action')!='email': abort(400)
+        address=data.get('recipient')
+        if not isinstance(address,str) or len(address)>254 or not re.fullmatch(r'[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}',address):
+            return {'error':'invalid_email'},400
+        site=site_config.read(cur)
+    from email.message import EmailMessage
+    from email.headerregistry import Address
+    config=mailer.configuration(site)
+    prefs=mailer.preferences(site)
+    title='Invoice' if row[2]=='invoice' else 'Signed inspection report'
+    msg=EmailMessage()
+    msg['From']=Address(prefs['name'],addr_spec=config['sender'])
+    if prefs['reply']: msg['Reply-To']=Address(addr_spec=prefs['reply'])
+    msg['To']=address
+    msg['Subject']='X Termite | '+title
+    msg.set_content('Hello,\n\nYour '+title.lower()+' is attached as a PDF.\n\n'+site['company']['name'])
+    msg.add_attachment(verified_pdf(row),maintype='application',subtype='pdf',filename=f'{row[2]}-{doc}.pdf')
+    mailer._deliver(config,msg)
+    return '',204
+
+
+@app.get('/api/pdf/view/<uuid:service_id>/<file_id>/<token>')
+def view_document(service_id,file_id,token):
+    from itsdangerous import BadData
+    uid,doc=str(service_id),file_id
+    if not re.fullmatch('[a-f0-9]{32}',doc): abort(404)
+    with db() as conn,conn.cursor() as cur:
+        row=active_document(cur,doc,uid)
+    try:
+        if pdf_signer(row[3]).loads(token,max_age=604800)!=[uid,doc]: abort(404)
+    except BadData:
+        abort(404)
+    return Response(verified_pdf(row),mimetype='application/pdf',headers={
+        'Content-Disposition':f'inline; filename="{row[2]}-{doc}.pdf"',
+        'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
+        'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive',
+        'X-Frame-Options':'DENY'})
+
+
 @app.get('/api/pdf/<token>')
 def shared_pdf(token):
     if not re.fullmatch('[a-zA-Z0-9_-]{32}',token): abort(404)

@@ -1002,7 +1002,7 @@ function invoiceReady(v){
 }
 function invoicePage(v,back){
  const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('clipboard-check')} ${esc(v.code)}</a>
- ${v.invoicePdf?`<a class="btn btn-secondary" target="_blank" rel="noopener" href="${esc(v.invoicePdf)}">${icon('file-type-pdf')} ${tr('View original PDF','查看原始 PDF')}</a>`:''}${invoiceMenu(v)}${back}</div>`;
+ ${v.invoicePdf?staffPhone()?phDocument(v,'invoice'):`<a class="btn btn-secondary" target="_blank" rel="noopener" href="${esc(v.invoicePdf)}">${icon('file-type-pdf')} ${tr('View original PDF','查看原始 PDF')}</a>`:''}${invoiceMenu(v)}${back}</div>`;
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
  const state=invoiceStatus(v),discount=Math.round(v.discount*100);
  const balance=state==='cancelled'?null:Math.max(0,v.cents-v.paidCents);
@@ -1325,23 +1325,23 @@ function releaseSelects(container){
  jq(container).find('select.select2-hidden-accessible').off('.portal').select2('destroy');
 }
 function closeForm(){modal.hide()}
-function emailSigningLink(visit,customer,send){
- const r=visit.inspectionReport;
+function emailSigningLink(visit,customer,send,pdf=''){
+ const r=pdf?{customer:customer?.name,code:visit.invoiceNo&&pdf==='invoice'?visit.invoiceNo:visit.code}:visit.inspectionReport;
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
  <form class="modal-content">
  <div class="modal-header bg-light">
  <h2 id="editor-title" class="modal-title d-flex align-items-center gap-2">
  <span class="avatar-sm bg-secondary rounded d-inline-flex align-items-center justify-content-center text-dark fs-20">${icon('mail')}</span>
- ${tr('Email signing link','发送签署链接')}</h2>
+ ${pdf?tr('Email PDF','发送 PDF 附件'):tr('Email signing link','发送签署链接')}</h2>
  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body">
  <div class="mb-3 text-break"><strong>${esc(r.customer)}</strong> <span class="text-muted"> · ${esc(r.code)}</span></div>
  <label for="invite-address" class="form-label fw-semibold">${tr('Recipient email','收件邮箱')} <span class="text-danger">*</span></label>
  <input class="form-control fs-16" id="invite-address" type="email" inputmode="email" autocapitalize="none" autocomplete="off" required maxlength="254" placeholder="name@example.com">
- <small class="d-block mt-2 text-muted">${tr('The invitation and signed report go to this address.<br>The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱。<br>不会修改客户档案。')}</small>
+ <small class="d-block mt-2 text-muted">${pdf?tr('Check the address. The original PDF will be attached.','请核对邮箱，原始 PDF 将作为附件发送。'):tr('The invitation and signed report go to this address.<br>The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱。<br>不会修改客户档案。')}</small>
  <div class="text-danger mt-2" role="alert"></div></div>
  <div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button>
- <button type="submit" class="btn btn-secondary d-inline-flex align-items-center gap-2">${icon('send')}${tr('Send link','发送链接')}</button></div></form></div>`;
+ <button type="submit" class="btn btn-secondary d-inline-flex align-items-center gap-2">${icon('send')}${pdf?tr('Send PDF','发送 PDF'):tr('Send link','发送链接')}</button></div></form></div>`;
  const form=editor.querySelector('form'),input=form.querySelector('input'),submit=form.querySelector('[type=submit]');
  input.value=customer?.email||'';
  const lifetime=new AbortController();
@@ -1359,7 +1359,7 @@ function emailSigningLink(visit,customer,send){
    await send(input.value.trim());
    setButtonBusy(submit,false);
    closeForm();
-   notify(tr('Signing link sent','签署链接已发送'));
+   notify(pdf?tr('PDF sent','PDF 已发送'):tr('Signing link sent','签署链接已发送'));
   }catch(err){
    message.textContent=err.message==='invalid_email'?tr('Enter a valid email address.','请输入有效的邮箱地址。'):tr('Delivery failed. Check the email address and try again.','发送失败，请核对邮箱后重试。');
   }finally{setButtonBusy(submit,false);input.readOnly=false}
@@ -2180,6 +2180,7 @@ $('#content').onclick=e=>{
    window.scrollBy(0,updated.getBoundingClientRect().top-document.querySelector('.app-topbar').getBoundingClientRect().bottom-12);
   return;
  }
+ if(btn.dataset.delivery)return phDeliver(btn);
  const {kind,id,customer,day}=btn.dataset;
  if(btn.hasAttribute('data-visit-history'))$('#visit-history')?.scrollIntoView({block:'start'});
  if(btn.dataset.invoiceState)return confirmInvoiceState(btn);

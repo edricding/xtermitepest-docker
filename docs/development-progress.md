@@ -392,3 +392,7 @@ Field preview only. Release both components together on HTTPS. Before rolling ba
 桌面导航仅在普通后台创建。外勤空列表置顶，报价与照片分隔 14px，筛选重置靠右，单页通知隐藏分页。Chrome、Firefox、Edge、WebKit 通过刷新 DOM、间距、模拟多页翻页和桌面导航回归。未测 iPhone 真机。
 XT Field 任务、记录和发票日期选择器跟随界面语言。Chrome、Edge、Firefox、WebKit 双语选取与重置通过。
 XT Field 中英文日期范围、日期弹窗、时间提示和标准虫害名称跟随界面语言。保留自定义内容和客户文件。四浏览器通过通知日期范围、任务、记录、发票筛选回归，未测真机。
+
+### Field 预览版（未发布）
+
+任务、记录和发票的筛选条件需确认后应用。登录入口复用有效的 8 小时外勤会话，密码由设备管理。应用内预览 PDF，支持分享和发送附件。分享链接 7 天有效，作废后停止访问。局域网测试使用隔离 SMTP，真机需复核独立窗口、系统缩放及 PDF 打印。

@@ -14,6 +14,9 @@ function paint(){
  submit.textContent=reset?local('Save and continue','保存并继续'):local('Sign in','登录');
 }
 paint();
+fetch('/api/directory',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+ if(data?.field&&!submit.disabled&&!first.value&&!second.value&&!reset)location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
+}).catch(()=>{});
 form.onsubmit=async e=>{
  e.preventDefault();
  if(submit.disabled)return;

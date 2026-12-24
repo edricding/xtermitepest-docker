@@ -8,6 +8,10 @@
  for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XT Field'],['theme-color',work?'#ffffff':'#16283e']]){
   document.head.append(Object.assign(document.createElement('meta'),{name,content}));
  }
+ for(const type of ['gesturestart','touchmove'])document.addEventListener(type,e=>{
+  if((type==='gesturestart'||e.touches.length>1)&&!e.target.closest?.('canvas,dialog,img'))e.preventDefault();
+ },{passive:false});
+ document.addEventListener('DOMContentLoaded',()=>{document.body.style.touchAction='manipulation'});
  if(!work&&'serviceWorker' in navigator)navigator.serviceWorker.register('/field/sw.js',{updateViaCache:'none'}).catch(()=>{});
  if(!work)return;
  document.documentElement.dataset.sidenavSize='full';
