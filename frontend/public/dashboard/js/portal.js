@@ -304,10 +304,18 @@ function showFieldInstall(){
  <ol class="install-steps">${steps.map(step=>`<li>${step}</li>`).join('')}</ol>
  <div class="d-flex gap-3 align-items-center border-top pt-3">
  ${location.hostname==='db.xtermitepest.com.au'?'<img width="112" height="112" src="/field/install.png" alt="XTERMITE QR">':''}
- <div class="text-break"><a href="${url}" class="fw-semibold">${esc(location.host)}/field/</a>
+ <div class="text-break"><a href="${url}" target="_blank" rel="noopener noreferrer" class="fw-semibold">${esc(location.host)}/field/ ${icon("external-link")}</a>
  <small class="d-block text-muted mt-2">${tr('Both staff and admins see only their own jobs in the app.','员工和管理员在应用内都只能查看自己的任务。')}</small></div></div></div>
  <div class="modal-footer"><button class="btn btn-outline-primary" data-bs-dismiss="modal">${tr('Close','关闭')}</button>
- <a class="btn btn-secondary" href="${url}">${tr('Open XTERMITE','打开 XTERMITE')}</a></div></div></div>`;
+ <button type="button" class="btn btn-secondary" data-copy-install>${tr('Copy','复制')}</button></div></div></div>`;
+ const copy=editor.querySelector('[data-copy-install]');
+ copy.onclick=async()=>{
+  const link=new URL(url,location.origin).href;
+  try{
+   await navigator.clipboard.writeText(link);
+   copy.textContent=tr('Copied','已复制');
+  }catch{prompt(tr('Copy link','复制链接'),link)}
+ };
  modal=new bootstrap.Modal(editor);
  modal.show();
 }
