@@ -2,6 +2,9 @@
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), form=$('form');
 const token=location.hash.slice(1), t=(en,cn)=>zh?cn:en;
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+document.addEventListener('selectstart',e=>{
+ if(!e.target.closest?.('input[type=text]'))e.preventDefault();
+});
 let zh=false, report, pdf, photos=[], error=false;
 async function api(action,values={},binary=false){
  const data=new FormData();
@@ -69,7 +72,9 @@ function sign(){
   return [(e.clientX-b.left)*canvas.width/b.width,(e.clientY-b.top)*canvas.height/b.height];
  }
  canvas.onpointerdown=e=>{
+  e.preventDefault();
   if(pen!==null)return;
+  window.getSelection()?.removeAllRanges();
   pen=e.pointerId;canvas.setPointerCapture(pen);ctx.beginPath();ctx.moveTo(...point(e));
  };
  canvas.onpointermove=e=>{

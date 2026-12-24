@@ -366,3 +366,8 @@ GitHub Actions 51357866170 测试和发布成功。官网及后台 version.txt �
 从 1d8809a 开发。Customers 默认只显示未归档客户，双确认，状态多选，归档置底。迁移 0028 在 API 更新前执行，旧版可忽略新列，回退保留数据。Chrome、Edge、Firefox、WebKit 本地验证 1366 和 390 布局、归档、筛选及关联订单、发票、预约。未测 Safari 真机。
 
 Customers hides archived profiles by default. Apply migration 0028 before deploying the API. Keep the column on rollback.
+
+## 远程签署 / Remote signing
+远程报告和签名弹窗禁用文字选择，姓名框保留编辑。仅前端变更，无迁移。Chrome、Edge、Firefox、WebKit 在 390 和 1440 宽度通过手写、清除重签、提交及 PDF 重开测试。未测 iPhone 真机。
+
+The remote report and signature dialog suppress text selection except in the name field. No API or database changes.

@@ -144,3 +144,5 @@
 上线前备份，核对 0028 迁移和 Safari 真机操作。
 
 Before release, verify the backup, migration 0028 and Safari on device.
+
+- iPhone Safari 真机复测远程签名区长按和跨边界书写。Verify long presses and strokes across the pad edge on iPhone Safari.
