@@ -27,8 +27,17 @@ function loading(message){
  progress.setAttribute('aria-label',message);
  statusText.textContent=message;
 }
-function openHome(){
+async function openHome(){
  loading(local('Opening Field…','正在进入外勤版…'));
+ // Wait only for the initial contours. The glow continues on slow connections.
+ const paths=launch.querySelectorAll('.launch-trace path');
+ const strokes=Array.from(paths).flatMap(path=>path.getAnimations?.()||[]);
+ if(strokes.length){
+  await Promise.race([
+   Promise.allSettled(strokes.map(animation=>animation.finished)),
+   new Promise(resolve=>setTimeout(resolve,2000))
+  ]);
+ }
  location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
 }
 async function checkSession(){
@@ -72,7 +81,7 @@ form.onsubmit=async e=>{
    for(const input of [first,second]){input.value='';input.type='password';input.autocomplete='new-password';input.minLength=12;input.maxLength=128}
    first.focus();return;
   }
-  form.reset();openHome();
+  form.reset();await openHome();
  }catch{alertText.textContent=local('Check your connection and try again.','请检查网络后重试。')}
  finally{submit.disabled=false;paint()}
 };

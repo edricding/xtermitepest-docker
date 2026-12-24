@@ -25,34 +25,39 @@ button:disabled{opacity:.65}
 .remember ~ button{margin-top:10px}
 
 [hidden]{display:none!important}
-#launch{position:fixed;inset:0;display:grid;justify-items:center;align-content:center;gap:16px;background:#16283e;color:white;text-align:center;padding:24px}
+#launch{position:fixed;inset:0;display:grid;justify-items:center;align-content:start;gap:16px;background:#16283e;color:white;text-align:center;padding:calc(50dvh + 68px) 24px 24px;overflow-y:auto}
 .launch-mark{
- width:88px;margin:0 0 22px;overflow:visible;
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:88px;height:88px;margin:0;overflow:visible;
  fill:none;stroke-linejoin:round;stroke-linecap:round;
 }
 .launch-track{stroke:#cd772e;stroke-width:11;fill:#ff9c22;fill-opacity:.09}
 .launch-trace{stroke:#ff9e21;stroke-width:16;filter:drop-shadow(0 0 30px #ff7400)}
-.launch-spark{stroke:#fff5cc;stroke-width:12;filter:drop-shadow(0 0 14px #ffad38)}
+.launch-spark{stroke:#ffb32c;stroke-width:12;filter:drop-shadow(0 0 14px #ffad38)}
 .launch-trace path,.launch-spark path{
  stroke-dasharray:var(--length) var(--length);
- animation:field-trace 2.4s cubic-bezier(.37,0,.24,1) infinite;
+ animation:field-trace 1.4s cubic-bezier(.37,0,.24,1) both;
 }
 .launch-spark path{
  stroke-dasharray:84 calc(var(--length) - 84);
  animation-name:field-spark;
 }
-.launch-mark path:first-child{animation-delay:-.21s}
-.launch-mark path:nth-child(2){animation-delay:-.12s}
+.launch-mark path:last-child{animation-delay:.2s}
+.launch-mark path:nth-child(2){animation-delay:.09s}
 @keyframes field-trace{
  0%{stroke-dashoffset:var(--length);fill:#ff9200;fill-opacity:0}
- 52%,68%{stroke-dashoffset:0;fill:#ff9b19;fill-opacity:.22}
- 100%{stroke-dashoffset:calc(-1 * var(--length));fill:#ff9200;fill-opacity:0}
+ 86%,100%{stroke-dashoffset:0;fill:#ff9b19;fill-opacity:.22}
+
 }
 @keyframes field-spark{
  0%{stroke-dashoffset:84;opacity:0}
- 8%,40%{opacity:1}
- 52%,100%{stroke-dashoffset:calc(84 - var(--length));opacity:0}
+ 8%,64%{opacity:1}
+ 86%,100%{stroke-dashoffset:calc(84 - var(--length));opacity:0}
 }
+@supports not (height:100dvh){#launch{padding-top:calc(50vh + 68px)}}
+@media(prefers-reduced-motion:no-preference){
+ .launch-trace{animation:field-glow 1.6s 1.6s ease-in-out infinite alternate}
+}
+@keyframes field-glow{to{opacity:.68}}
 @media(prefers-reduced-motion:reduce){
  .launch-mark path{animation:none}
  .launch-spark,#launch progress{visibility:hidden}
