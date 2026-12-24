@@ -20,9 +20,10 @@ paint();
 const signIn=document.querySelector('#sign-in'),launch=document.querySelector('#launch');
 const retry=launch.querySelector('button'),statusText=launch.querySelector('[role=status]'),progress=launch.querySelector('progress');
 retry.textContent=local('Try again','重新尝试');
+let started=performance.now();
 function loading(message){
  signIn.hidden=true;
- launch.hidden=false;
+ if(launch.hidden){started=performance.now();launch.hidden=false;launch.startGlass();}
  retry.hidden=true;
  progress.hidden=false;
  progress.setAttribute('aria-label',message);
@@ -30,14 +31,10 @@ function loading(message){
 }
 async function openHome(){
  loading(local('Opening XTERMITE…','正在进入外勤版…'));
- // Wait only for the initial contours. The glow continues on slow connections.
- const paths=launch.querySelectorAll('.launch-trace path');
- const strokes=Array.from(paths).flatMap(path=>path.getAnimations?.()||[]);
- if(strokes.length){
-  await Promise.race([
-   Promise.allSettled(strokes.map(animation=>animation.finished)),
-   new Promise(resolve=>setTimeout(resolve,2000))
-  ]);
+ // Count the time already spent checking the session.
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const left=1600-(performance.now()-started);
+  if(left>0)await new Promise(resolve=>setTimeout(resolve,left));
  }
  location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
 }

@@ -23,24 +23,40 @@
  centerLaunch();
  addEventListener('resize',centerLaunch);
  window.mountFieldLaunch=()=>{
-  const paths=`
-   <path style="--length:1188" d="M0,0 259,0 388,250.66667 288,384Z"/>
-   <path style="--length:2593" d="M315,420 375,420 430,493.33331 800,0 595,0 25,800 165,800 400,533.33337Z"/>
-   <path style="--length:1359" d="M390,380 450,380 494.5,439.33334 512,416 800,800 627,800 412,549.33331 464.5,479.33334Z"/>
-  `;
   document.body.insertAdjacentHTML('beforeend',`<div id="launch">
- <svg class="launch-mark" viewBox="-24 -24 848 848" role="img" aria-label="X Termite">
-  <!-- Original contours from assets/images/brand/logo-light.svg. -->
-  <g class="launch-track">${paths}</g>
-  <g class="launch-trace">${paths}</g>
-  <g class="launch-spark">${paths}</g>
- </svg>
+   <canvas class="launch-mark" width="288" height="288" role="img" aria-label="XTERMITE"></canvas>
  <progress aria-label="Loading"></progress>
  <div role="status" aria-live="polite"></div>
  <button type="button" hidden></button>
 </div>
 `);
   const launch=document.getElementById('launch');
+  const canvas=launch.querySelector('canvas');
+  const motion=matchMedia('(prefers-reduced-motion: no-preference)');
+  const context=canvas.getContext('2d');
+  let timer;
+  function play(){
+   clearTimeout(timer);
+   if(!motion.matches || !context || launch.hidden || !launch.isConnected)return;
+   // Both documents sample the same 4.8 s loop across the navigation.
+   const atlas=new Image();
+   atlas.onload=()=>{
+    let last=-1;
+    function tick(){
+     if(!launch.isConnected || !motion.matches || launch.hidden)return;
+     const index=Math.floor(Date.now()/50)%96;
+     if(index!==last){
+      context.drawImage(atlas,index%12*288,Math.floor(index/12)*288,288,288,0,0,288,288);
+      last=index;
+     }
+     timer=setTimeout(tick,50-Date.now()%50);
+    }
+    tick();
+   };
+   atlas.src='/field/glass-181.webp';
+  }
+  launch.startGlass=play;
+  play();
   if(work){
    launch.className='field-handoff';
    launch.querySelector('[role=status]').textContent=new URLSearchParams(location.search).get('lang')==='zh'?'正在进入外勤版…':'Opening XTERMITE…';
