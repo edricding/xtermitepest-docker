@@ -2138,7 +2138,7 @@ function drawPortal(db){
    }else view=table(db);
  }
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):page==='inventory'&&location.hash.split('/')[1]==='item'?tr('Inventory item','库存商品'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
- $('#content').innerHTML=`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
+ $('#content').innerHTML=staffPhone()&&page==='home'?view:`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
  if(page==='personal')accountDialog('change',directory.me,$('#personal-password'));
  if($('#mail-test'))$('#mail-test').onclick=sendMailTest;
  for(const form of document.querySelectorAll('#bank-form,#company-form,#email-form'))form.onsubmit=saveSettings;

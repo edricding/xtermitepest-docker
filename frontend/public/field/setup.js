@@ -21,6 +21,8 @@
   document.documentElement.style.setProperty('--launch-offset',offset+'px');
  }
  centerLaunch();
+ requestAnimationFrame(centerLaunch);
+ window.visualViewport?.addEventListener("resize",centerLaunch);
  addEventListener('resize',centerLaunch);
  window.mountFieldLaunch=()=>{
   if(!document.getElementById('launch'))document.body.insertAdjacentHTML('beforeend',`<div id="launch">
@@ -31,7 +33,7 @@
 </div>
 `);
   const launch=document.getElementById('launch');
-  launch.started??=performance.now();
+  launch.started??=performance.getEntriesByName('first-contentful-paint')[0]?.startTime||performance.now();
   if(work || location.pathname.startsWith('/dashboard/')){
    document.documentElement.dataset.sidenavSize='full';
    installBanner();

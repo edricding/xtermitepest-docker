@@ -426,3 +426,9 @@ Home and Calendar now leave more space below the two aligned availability dots. 
 仅在私人设备上勾选“保持登录”。使用期间自动续期，连续 365 天未使用后需重新登录。未勾选时会话有效期为 8 小时。退出登录或清除网站 Cookie 后需要重新登录。
 
 On a private device, select Remember me to stay signed in. The session renews during use and expires after 365 days of inactivity. Otherwise it lasts eight hours. Signing out or clearing site cookies requires a new login.
+
+## 外勤启动与首页（开发分支）
+
+首页不生成后台标题。首次启动与语言切换共用固定定位的 X，进度条和文字独立排版。启动入口预加载霓虹动图，开启减少动态效果时只使用静态图。
+
+The field home screen omits the dashboard heading. Startup and language changes use the same fixed X position. The launcher preloads the animation unless Reduce Motion is enabled.
