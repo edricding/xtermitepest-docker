@@ -16,9 +16,42 @@ function paint(){
  submit.textContent=reset?local('Save and continue','保存并继续'):local('Sign in','登录');
 }
 paint();
-fetch('/api/directory',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
- if(data?.field&&!submit.disabled&&!first.value&&!second.value&&!reset)location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
-}).catch(()=>{});
+const signIn=document.querySelector('#sign-in'),launch=document.querySelector('#launch');
+const retry=launch.querySelector('button'),statusText=launch.querySelector('[role=status]'),progress=launch.querySelector('progress');
+retry.textContent=local('Try again','重新尝试');
+function loading(message){
+ signIn.hidden=true;
+ launch.hidden=false;
+ retry.hidden=true;
+ progress.hidden=false;
+ progress.setAttribute('aria-label',message);
+ statusText.textContent=message;
+}
+function openHome(){
+ loading(local('Opening Field…','正在进入外勤版…'));
+ location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
+}
+async function checkSession(){
+ loading(local('Checking your session…','正在检查登录状态…'));
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch('/api/directory',{cache:'no-store',signal:controller.signal});
+  if(response.ok){
+   const data=await response.json();
+   if(data.field===true)return openHome();
+   if(data.field!==false)throw Error();
+  }else if(response.status!==401&&response.status!==403)throw Error();
+  launch.hidden=true;
+  signIn.hidden=false;
+ }catch{
+  progress.hidden=true;
+  statusText.textContent=local('Could not check your session. Check your connection and try again.','暂时无法检查登录状态，请检查网络后重试。');
+  retry.hidden=false;
+ }finally{clearTimeout(timer)}
+}
+retry.onclick=checkSession;
+checkSession();
 form.onsubmit=async e=>{
  e.preventDefault();
  if(submit.disabled)return;
@@ -39,7 +72,7 @@ form.onsubmit=async e=>{
    for(const input of [first,second]){input.value='';input.type='password';input.autocomplete='new-password';input.minLength=12;input.maxLength=128}
    first.focus();return;
   }
-  form.reset();location.replace('/dashboard/?field=1&lang='+local('en','zh')+'#home');
+  form.reset();openHome();
  }catch{alertText.textContent=local('Check your connection and try again.','请检查网络后重试。')}
  finally{submit.disabled=false;paint()}
 };

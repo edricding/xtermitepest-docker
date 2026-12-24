@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>X Termite · Field</title>
 <script src="setup.js"></script>
-<link rel="stylesheet" href="login.css">
-<script defer src="login.js"></script>
+<link rel="stylesheet" href="login.css?v=launch1">
+<script defer src="login.js?v=launch1"></script>
 </head>
 <body>
+<div id="sign-in" hidden>
 <header><strong><img src="/assets/images/brand/logo-light.svg" width="35" alt="X"> TERMITE<small>&amp; PEST CONTROL</small></strong><a id="lang"></a></header>
 <main>
 <svg viewBox="0 0 390 156" aria-hidden="true">
@@ -37,4 +38,11 @@
 <button></button>
 </form>
 </section>
-</main></body></html>
+</main></div>
+<div id="launch">
+ <div class="launch-name">XT <span>Field</span></div>
+ <progress aria-label="Loading"></progress>
+ <div role="status" aria-live="polite"></div>
+ <button type="button" hidden></button>
+</div>
+</body></html>

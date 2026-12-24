@@ -171,7 +171,7 @@ function phCalendar(controls,days,db,state,appointments){
 function phDocument(v,type){
  const actions=[['view','printer',tr('Print / Save PDF','打印 / 另存 PDF')]];
  if(type!=='invoice'||invoiceStatus(v)!=='cancelled'){
-  actions.push(['share','share',tr('Share','分享')],['email','mail',tr('Email','邮件发送')]);
+  actions.push(['share','share',tr('Share','分享')],['email','mail',tr('Email',type==='invoice'?'邮件':'邮件发送')]);
  }
  return `<div class="ph-doc-actions d-print-none" data-doc="${type}" data-service="${esc(v.id)}" data-file="${esc(type==='invoice'?v.invoicePdf:v.pdfUrl)}">${actions.map(([action,i,label])=>
   `<button type="button" class="btn btn-${action==='view'?'secondary':'light'}" data-delivery="${action}">${icon(i)}${label}</button>`).join('')}</div>`;
