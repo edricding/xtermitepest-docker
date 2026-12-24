@@ -127,3 +127,9 @@ POST `/api/pdf/remote/{view,photo,sign,pdf}` accepts a form token from the URL f
 Admins must confirm the current revision. Archived customers remain available for bookings and duplicate checks.
 
 普通客户编辑忽略只读 archived 字段。Customer updates ignore the read-only archived flag.
+
+## XT Field 外勤版预览 / Field preview
+
+独立入口 /field/。POST /api/login 传 mode=field，服务端将 field. 前缀纳入令牌摘要，首次改密后保留该限制。identity 对两种账号统一返回 staff 权限，/api/directory 仅返回本人，field=true。普通后台入口保留原角色。同一浏览器同源登录会替换原会话，请用独立浏览器配置测试。无需数据库迁移。
+
+Field sessions use the existing secure session cookie and staff permissions. The directory returns only the current user. The regular dashboard retains its normal roles. Signing in again on the same origin replaces the session.

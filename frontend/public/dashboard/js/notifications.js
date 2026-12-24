@@ -1,6 +1,6 @@
 'use strict';
 (() => {
- const TYPES=['service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new','ops.server','ops.backup','ops.disk','ops.recovered'];
+ const TYPES=document.documentElement.hasAttribute("data-field")?["service.assigned","inspection.signed","followup.required"]:['service.assigned','inspection.signed','followup.required','invoice.overdue','stock.low','contact.new','ops.server','ops.backup','ops.disk','ops.recovered'];
  const META={
   'ops.server':{icon:'server',tone:'stock',en:'Service check failed',zh:'服务器检查异常'},
   'ops.backup':{icon:'database',tone:'stock',en:'Backup failed or overdue',zh:'备份失败或超期'},
@@ -213,7 +213,7 @@
   const serial=++summarySequence;
   try{
    const response=await fetch('/api/notifications/summary',{cache:'no-store'});
-   if(response.status===401){location.replace('../login.html');return;}
+   if(response.status===401){loginExpired();return;}
    if(!response.ok)throw Error('Summary unavailable');
    const data=await response.json();
    if(serial!==summarySequence)return;
@@ -310,7 +310,41 @@
     ${control(page-1,icon('chevron-left'),tr('Previous page','上一页'))}${numbers}${control(page+1,icon('chevron-right'),tr('Next page','下一页'))}
    </ul></nav></div>`;
  }
+ function fieldNotice(item){
+  const data=item.payload||{};
+  const unread=!item.readAt;
+  const lines=[];
+  const line=(symbol,value)=>{if(value)lines.push(`<span>${icon(symbol)}${esc(value)}</span>`)};
+  if(item.type==='service.assigned'){
+   line('calendar-event',serviceWhen(data.day,data.time));
+   line('bug',data.pest);
+  }else if(item.type==='inspection.signed'){
+   line('writing-sign',stamp(data.signedAt));
+   line('receipt',tr('Quote ','报价 ')+money(Number(data.quoteCents)||0));
+  }else if(item.type==='followup.required'){
+   line('bug',data.pest);
+   line('clock',data.plan);
+  }else line('info-circle',summaryFor(item));
+  return `<article class="ph-message">
+   <a class="ph-event" href="${esc(notificationLink(item))}" data-notification-open="${esc(item.id)}">
+    <div class="ph-event-head">
+     <b>${esc(typeLabel(item.type))}</b>
+     <time title="${esc(stamp(item.createdAt))}">${esc(relativeTime(item.createdAt))}</time>
+    </div>
+    <div class="ph-event-body">
+     <div class="ph-event-name">${unread?`<span class="ph-unread"><span class="visually-hidden">${tr('Unread','未读')}</span></span>`:''}<strong>${esc(data.customerName||'—')}</strong>${icon('chevron-right')}</div>
+     <div class="ph-event-lines">${lines.join('')}</div>
+     ${data.code?`<small>${tr('Service','服务编号')} <bdi>${esc(data.code)}</bdi></small>`:''}
+    </div>
+   </a>
+   <div>${statusMarkup(item)}
+    ${unread?`<button class="btn btn-light" data-notification-read="${esc(item.id)}">${icon('check')} ${tr('Mark as read','标为已读')}</button>`:''}</div>
+  </article>`;
+ }
  function tableMarkup(){
+  if(document.body.classList.contains('staff-phone')){
+   return state.page.items.map(fieldNotice).join('')+paginationMarkup();
+  }
   const headers=[tr('Type','类型'),tr('Notification','通知'),tr('Received','接收时间'),tr('Status','状态'),tr('Actions','操作')];
   const rows=state.page.items.map(item=>{
    const unread=!item.readAt,link=notificationLink(item),title=item.payload?.monitorGap?tr('Monitoring gap','监控中断'):typeLabel(item.type);
@@ -391,7 +425,7 @@
   }
   try{
    const response=await fetch('/api/notifications?'+queryForPage(nextPage||state.page.page),{cache:'no-store'});
-   if(response.status===401){location.replace('../login.html');return;}
+   if(response.status===401){loginExpired();return;}
    if(!response.ok)throw Error('List unavailable');
    const data=await response.json();
    if(serial!==listSequence)return;
@@ -438,7 +472,7 @@
   pendingReads.add(id);
   try{
    const response=await fetch('/api/notifications/'+id+'/read',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-   if(response.status===401){location.replace('../login.html');return false;}
+   if(response.status===401){loginExpired();return false;}
    if(response.status===404){showActionError(tr('This notification is no longer available.','该通知已不可用。'));await refresh({list:page==='notifications'});return false;}
    if(!response.ok)throw Error('Read failed');
    const changed=syncLocalRead(id,new Date().toISOString());
@@ -462,7 +496,7 @@
   const now=new Date().toISOString();
   try{
    const response=await fetch('/api/notifications/read-all',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-   if(response.status===401){location.replace('../login.html');return;}
+   if(response.status===401){loginExpired();return;}
    if(!response.ok)throw Error('Read all failed');
    ++listSequence;++summarySequence;
    const mark=item=>item.readAt?item:{...item,readAt:now,unread:false};

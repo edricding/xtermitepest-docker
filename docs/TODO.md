@@ -146,3 +146,6 @@
 Before release, verify the backup, migration 0028 and Safari on device.
 
 - iPhone Safari 真机复测远程签名区长按和跨边界书写。Verify long presses and strokes across the pad edge on iPhone Safari.
+
+- XT Field 预览待验收。用 iPhone Safari 在可信 HTTPS 下验证主屏安装、更新、软键盘、相机、签字和网络中断。未获授权不得上线。
+- Check XT Field installation, updates, keyboard, camera, signing and interrupted connections on an iPhone over trusted HTTPS before release.

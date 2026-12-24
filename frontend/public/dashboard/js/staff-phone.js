@@ -1,0 +1,143 @@
+'use strict';
+function staffPhone(){
+ return directory.field===true;
+}
+function loginExpired(){
+ location.replace(staffPhone()||new URLSearchParams(location.search).has('field')?fieldLogin():'../login.html');
+}
+function fieldLogin(){
+ return '/field/?lang='+(zh?'zh':'en');
+}
+function phoneShell(user){
+ const tabs=[
+  ['home','dashboard',tr('Home','首页')],['tasks','clipboard-check',tr('Tasks','任务')],
+  ['calendar','calendar-event',tr('Calendar','日历')],['visits','clipboard-list',tr('Records','记录')],
+  ['invoices','file-invoice',tr('Invoices','发票')]
+ ];
+ document.title=tabs.find(t=>t[0]===page)?.[2]||labels[page]||'XT Field';
+ const bar=$('#bar');
+ if(!bar.querySelector('.ph-header')){
+  bar.innerHTML=`<div class="ph-header">
+   <a href="#home" class="ph-brand"><img width="29" height="29" alt="X" src="../assets/images/brand/logo-dark.svg"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
+   <a id="ph-lang" lang="${zh?'en':'zh'}">${zh?'EN':'中文'}</a>
+   <a href="#notifications" class="ph-bell" aria-label="${labels.notifications}">${icon('bell')}<sup id="notification-badge" hidden></sup></a>
+   <a href="#personal" aria-label="${labels.settings}"><img width="34" height="34" class="rounded-circle" src="${avatarUrl(user.avatar)}" alt=""></a>
+  </div>`;
+  document.querySelector('.wrapper').insertAdjacentHTML('beforeend',`<nav class="ph-tabs" aria-label="${tr('Staff services','员工服务')}">${tabs.map(([id,i,title])=>`<a href="#${id}">${icon(i)}${title}</a>`).join('')}</nav>`);
+ }
+ const langUrl=new URL(location.href);
+ langUrl.searchParams.set('lang',zh?'en':'zh');
+ $('#ph-lang').href=langUrl.href;
+ for(const a of document.querySelectorAll('.ph-tabs a'))a.setAttribute('aria-current',a.hash==='#'+page?'page':'false');
+ document.body.dataset.phonePage=page;
+}
+function phHeading(label,path){
+ return `<div class="ph-heading"><h2>${label}</h2><a href="#${path}">${tr('View all','查看全部')} ${icon('chevron-right')}</a></div>`;
+}
+function phEmpty(text){
+ return `<p class="ph-empty">${icon('clipboard-check')} ${text}</p>`;
+}
+function phContact(v,c){
+ const number=String(c?.phone||'').replace(/[^+0-9]/g,'');
+ return `<div class="ph-contact">
+ ${number?`<a href="tel:${esc(number)}">${icon('phone')} ${tr('Call','致电')}</a>`:''}
+ ${v.place?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(v.place)}" target="_blank" rel="noopener noreferrer">${icon('map-pin')} ${tr('Directions','导航')}</a>`:''}</div>`;
+}
+function phRow(db,v,kind){
+ const bill=kind==='invoices',when=bill?v.issuedOn:v.day;
+ const date=fmt(when,{day:'numeric',month:'short'});
+ const state=bill?invoiceStatus(v):stageOf(v);
+ return `<article class="ph-row"><a href="${bill?invoiceLink(v):'#'+kind+'/detail/'+encodeURIComponent(v.id)}">
+ <div class="ph-line"><b>${bill?money(v.cents):esc(v.time||'—')}</b><small>${date}</small>${statusDot(state,bill?billingStates:stages)}</div>
+ <strong>${esc(owner(db,v))}</strong>
+ <span>${esc(bill?v.invoiceNo:v.pest||v.issue)}</span>
+ <small>${bill?dueLabel+' · '+fmt(v.payBy):esc(v.place)}</small>
+ ${kind==='visits'?`<small>${esc(v.code)}</small>`:''}
+ ${v.plan&&!bill?`<span class="ph-plan">${icon('clock')} ${esc(v.plan)}</span>`:''}
+ ${icon('chevron-right')}</a>
+ ${kind==='visits'&&documentsAction(v)?`<a class="ph-doc" href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>`:''}</article>`;
+}
+function phHome(db){
+ const day=today(),tasks=currentTasks(db),jobs=tasks.filter(v=>v.day===day),follow=pending(db);
+ const next=jobs[0]||tasks.find(v=>v.day>day)||tasks[0];
+ const bills=invoices(db).filter(v=>['open','overdue'].includes(invoiceStatus(v)));
+ const c=next&&db.customers.find(x=>x.id===next.customer);
+ return `<div class="ph-intro"><small>${fmt(day,{weekday:'long',day:'numeric',month:'long'})} · ${tr('Adelaide','阿德莱德')}</small>
+ <h1>${tr('Hi, ','你好，')}${esc(myAccount().name)}</h1></div>
+ <section class="ph-hero">
+ ${next?`<a href="#tasks/detail/${next.id}"><div class="ph-line"><span>${next.day===day?tr('Today','今天'):fmt(next.day)}</span> <b>${esc(next.time)}</b><span>${stages[stageOf(next)]}</span></div>
+ <h2>${esc(owner(db,next))} ${icon('chevron-right')}</h2><p>${esc(next.pest)}</p><small>${esc(next.place)}</small></a>${phContact(next,c)}`:
+ `<h2>${tr('No current tasks','暂无当前任务')}</h2><a href="#calendar">${labels.calendar} ${icon('chevron-right')}</a>`}
+ </section>
+ <div class="ph-counts">${[['tasks',labels.tasks,tasks.length],['visits/pending',tr('Follow-ups','待跟进'),follow.length],['invoices',tr('Unpaid','待收款'),bills.length]].map(([id,label,n])=>`<a href="#${id}"><b>${n}</b>${label}</a>`).join('')}</div>
+ ${phHeading(tr('Next seven days','未来七天'),'calendar')}
+ <div class="ph-week">${Array.from({length:7},(_,i)=>dayButton(plus(day,i),store.read(db.visits),true)).join('')}</div>${legend()}
+ ${phHeading(labels.tasks,'tasks')}${tasks.slice(0,3).map(v=>phRow(db,v,'tasks')).join('')||phEmpty(tr('No tasks assigned','暂无指派任务'))}
+ ${phHeading(tr('Follow-ups','待跟进'),'visits/pending')}${follow.slice(0,3).map(v=>phRow(db,v,'visits')).join('')||empty()}
+ ${phHeading(tr('Recent services','近期服务'),'visits')}${recent(db).slice(0,3).map(v=>phRow(db,v,'visits')).join('')||empty()}
+ ${phHeading(labels.invoices,'invoices')}${bills.slice(0,3).map(v=>phRow(db,v,'invoices')).join('')||phEmpty(tr('No unpaid invoices','暂无待收款发票'))}`;
+}
+const phoneFilters=new Map();
+function phList(db){
+ const bill=page==='invoices',follow=location.hash==='#visits/pending';
+ const source=bill?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):page==='tasks'?currentTasks(db):follow?pending(db):recent(db);
+ const key=page+(follow?'/pending':'');
+ const f=phoneFilters.get(key)||{q:'',from:'',to:'',states:[],limit:20};
+ phoneFilters.set(key,f);
+ const choices=bill?billingStates:stages;
+ const root=$('#content');
+ root.innerHTML=`<h1>${labels[page]}</h1>
+ ${page==='visits'?`<div class="ph-switch"><a href="#visits" aria-pressed="${!follow}">${tr('All records','全部记录')}</a><a href="#visits/pending" aria-pressed="${follow}">${tr('Follow-ups','待跟进')}</a></div>`:''}
+ <div class="ph-search">${icon('search')}<input type="search" aria-label="${tr('Search','搜索')}" placeholder="${tr('Name, address or reference','姓名、地址或编号')}" value="${esc(f.q)}"></div>
+ <details class="ph-filter"><summary>${icon('filter')} ${tr('Filters','筛选')}<span></span></summary>
+ <div class="ph-options">${Object.entries(choices).map(([id,label])=>`<label><input type="checkbox" value="${id}" ${f.states.includes(id)?'checked':''}>${label}</label>`).join('')}</div>
+ <div class="ph-dates">${[['from',tr('From','从')],['to',tr('To','至')]].map(([k,l])=>`<label>${l}<input type="date" name="${k}" value="${f[k]}"></label>`).join('')}</div>
+ <button type="button" class="btn btn-light">${tr('Reset filters','重置筛选')}</button></details>
+ <div id="ph-results"></div>`;
+ function draw(){
+  const term=f.q.toLowerCase().trim();
+  const list=source.filter(v=>{
+   const date=bill?v.issuedOn:v.day;
+   return (!f.from||date>=f.from)&&(!f.to||date<=f.to)&&(!f.states.length||f.states.includes(bill?invoiceStatus(v):stageOf(v)))&&
+    [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,v.cents/100].join(' ').toLowerCase().includes(term);
+  });
+  $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(' results',' 条');
+  $('#ph-results').innerHTML=(list.slice(0,f.limit).map(v=>phRow(db,v,page)).join('')||phEmpty(tr('No matching records','暂无匹配记录')))+
+    (list.length>f.limit?`<button class="btn btn-light w-100">${tr('Show more','加载更多')}</button>`:'');
+  const more=$('#ph-results button');
+  if(more)more.onclick=()=>{f.limit+=20;draw()};
+ }
+ $('.ph-search input').oninput=e=>{f.q=e.target.value;f.limit=20;draw()};
+ $('.ph-filter').onchange=e=>{
+  if(e.target.type==='date')f[e.target.name]=e.target.value;
+  f.states=[...root.querySelectorAll('.ph-options input:checked')].map(i=>i.value);
+  f.limit=20;draw();
+ };
+ $('.ph-filter button').onclick=()=>{phoneFilters.delete(key);phList(db)};
+ draw();
+}
+function phService(db,v,c,tools,billing,history){
+ const signed=approved(v),r=v.inspectionReport;
+ return `<article class="order-detail ph-service">
+ <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${stages[stageOf(v)]}</span></div>
+ <h2>${esc(c.name)}</h2><p>${esc(v.pest||v.issue)}</p><small>${esc(v.place)}</small>
+ ${phContact(v,c)}</div>
+ <div class="ph-actions">${tools}</div>
+ <small>${esc(v.code)} · ${esc(myAccount().name)}</small>
+ <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
+ ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
+ ${c.email?`<a href="mailto:${esc(c.email)}">${icon('mail')} ${esc(c.email)}</a>`:''}
+ <p>${esc(v.issue||'—')}</p>
+ ${history?`<button class="btn btn-light" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}</section>
+ ${r?`<section class="ph-sheet"><div class="ph-line"><h2>${inspection}</h2>${approvalStatus(v)}</div>
+ <b>${tr('Findings','初检结果')}</b><p>${esc(r.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(r.work)}</p>
+ ${signed?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
+ </section>`:''}
+ ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
+ <div class="photos">${photoCards(v.photoSet)}</div>
+ <div class="visit-billing">${billing}</div>${history}</article>`;
+}
+function phCalendar(controls,days,db,state,appointments){
+ return `<section class="ph-month"><div class="ph-calendar-bar">${controls}</div><div class="grid7">${tr('M T W T F S S','一 二 三 四 五 六 日').split(' ').map(d=>`<b>${d}</b>`).join('')}${days}</div>${legend()}</section>
+ <section class="card ph-day"><h2>${fmt(selected,{weekday:'long',day:'numeric',month:'short'})}</h2>${daySchedule(db,state,appointments)}</section>`;
+}

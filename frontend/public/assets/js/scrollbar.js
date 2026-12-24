@@ -1,4 +1,5 @@
 (()=>{
+ if(document.documentElement.hasAttribute('data-field'))return;
  function attach(viewport,host,content){
  const root=viewport===document.documentElement;
  const rail=document.createElement('div');

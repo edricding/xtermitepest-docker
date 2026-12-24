@@ -43,7 +43,8 @@ def login():
   c.execute("SELECT id,password_hash,must_change_password FROM users WHERE email=%s AND active=1 AND role IN ('admin','staff') AND password_hash IS NOT NULL FOR UPDATE",(str(data.get('email','')),))
   user=c.fetchone()
   if not user or not check_password_hash(user[1],str(data.get('password',''))):abort(401)
-  token=secrets.token_urlsafe(32)
+  # The prefix is part of the hashed session key. Removing it invalidates the session.
+  token=('field.' if data.get('mode')=='field' else '')+secrets.token_urlsafe(32)
   # Session cleanup runs after releasing the user lock.
   c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',(digest(token),user[0]))
   who=audit.actor_snapshot(c,user[0])
@@ -92,6 +93,9 @@ def payload():
         abort(400)
     return data
 
+def field_session():
+    return request.cookies.get('__Host-xt','').startswith('field.')
+
 def identity(cur,allow_password_change=False):
     cur.execute("""SELECT u.id,u.role,u.must_change_password FROM sessions s JOIN users u ON s.user_id=u.id
                    WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()
@@ -102,7 +106,7 @@ def identity(cur,allow_password_change=False):
         abort(401)
     if row[2] and not allow_password_change:
         raise PasswordChangeRequired()
-    return row[0],row[1]
+    return row[0], 'staff' if field_session() else row[1]
 
 @app.get('/api/directory')
 def directory():
@@ -113,9 +117,9 @@ def directory():
                        WHERE password_hash IS NOT NULL AND (id=%s OR %s='admin' OR
                        (active=1 AND role IN ('staff','admin'))) ORDER BY employee_no""",
                     (uid,role,uid,role))
-        return dict(me=uid,accounts=[dict(id=i,name=n,role=r,avatar=a,
+        return dict(me=uid,field=field_session(),accounts=[dict(id=i,name=n,role=role if i==uid else r,avatar=a,
                     employeeNo=(no or '').removeprefix('XT'),active='yes' if active else 'no',
-                    email=email or '') for i,n,r,a,no,active,email in cur.fetchall()])
+                    email=email or '') for i,n,r,a,no,active,email in cur.fetchall() if not field_session() or i==uid])
 
 def password_value(value):
     if not isinstance(value,str) or not 12 <= len(value) <= 128 or not value.strip():
@@ -159,7 +163,7 @@ def manage(action):
                          'Completed the required password change',
                          '完成首次登录后的必需密码修改',
                          after={'password_changed':True,'must_change_password':False,'sessions_revoked':True})
-            token=secrets.token_urlsafe(32)
+            token=('field.' if field_session() else '')+secrets.token_urlsafe(32)
             cur.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 8 HOUR)',
                         (digest(token),uid))
             conn.commit()

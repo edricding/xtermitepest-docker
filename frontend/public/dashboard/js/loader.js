@@ -34,7 +34,7 @@ const portalBusy = (() => {
     const fallback = setTimeout(() => boot.remove(), 8000);
     window.addEventListener('load', () => {
       clearTimeout(fallback);
-      setTimeout(() => fade(boot), Math.max(0, 1350 + started - performance.now()));
+      setTimeout(() => fade(boot), Math.max(0, (document.documentElement.hasAttribute('data-field') ? 0 : 1350) + started - performance.now()));
     }, {once:true});
   }
 

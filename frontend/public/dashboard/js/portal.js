@@ -25,7 +25,7 @@ function applySettings(cfg){
 }
 async function fetchSettings(url='/api/settings',options={}){
  const response=await fetch(url,{cache:'no-store',...options});
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(response.status===502&&url==='/api/settings/email')throw Error(tr('SMTP verification failed. Check your server, username and app password. No changes were saved.','SMTP 验证失败，请核对服务器、账号和应用专用密码。原配置未变。'));
  if(response.status===409)throw Error(tr('Settings changed. Reload before saving.','设置已变更，请刷新后再保存。'));
  if(response.status===403)throw Error(tr('You do not have permission.','当前账号无权操作。'));
@@ -50,7 +50,7 @@ async function loadCustomers(){
  if(!isAdmin())return;
  const serial=++customerRequest;
  const response=await fetch('/api/customers',{cache:'no-store'});
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(!response.ok)throw Error(tr('Could not load customers.','无法加载客户列表。'));
  const rows=await response.json();
  if(serial===customerRequest)customerList=rows;
@@ -60,7 +60,7 @@ async function persistCustomer(id,data,fields){
   method:id?'PUT':'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({...fields,revision:data.revision})
  });
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(response.status===409){
   const body=await response.clone().json().catch(()=>null);
   if(body?.error==='duplicate_customers'){
@@ -94,7 +94,7 @@ async function linkEnquiryToCustomer(enquiryId,customerId){
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerId,confirm:'yes'})
   });
  }catch{throw Error(tr('Could not link this enquiry. Check the connection and try again.','无法关联该留言，请检查网络后重试。'))}
- if(response.status===401){location.replace('../login.html');return}
+ if(response.status===401){loginExpired();return}
  const body=await response.json().catch(()=>null);
  if(response.ok){
   closeForm();render();
@@ -129,7 +129,7 @@ function setServices(rows){
 async function loadServices(){
  const serial=++serviceRequest;
  const response=await fetch('/api/services',{cache:'no-store'});
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(!response.ok)throw Error(tr('Could not load services.','无法加载服务记录。'));
  const rows=await response.json();
  if(serial===serviceRequest)setServices(rows);
@@ -142,7 +142,7 @@ async function persistService(action,v,original){
  const response=await fetch('/api/services'+(original?'/'+original.id:''),{
   method:original?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
  });
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(response.status===409){
   await loadServices();
   throw Error(tr('This booking changed or is locked. Reopen the service to check it.','预约已变更或锁定，请重新打开订单核对。'));
@@ -159,7 +159,7 @@ async function persistService(action,v,original){
 async function saveArchive(action,service,body){
  body.set('revision',service.revision);
  const response=await fetch('/api/services/'+service.id+'/archive/'+action,{method:'POST',body});
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(response.status===409)throw Error(tr('Service changed. Reload the page.','订单已变更，请刷新页面。'));
  if(response.status===403)throw Error(tr('Only the assigned technician or administrator can save this report.','仅指派技术员或管理员可保存报告。'));
  if(response.status===413)throw Error(tr('Reduce the file size and try again.','文件过大，请压缩后重试。'));
@@ -173,7 +173,7 @@ let ledgerData={inventory:[],movements:[],bills:[]}, ledgerSerial=0;
 async function loadLedger(){
  const serial=++ledgerSerial;
  const response=await fetch('/api/ledger',{cache:'no-store'});
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(!response.ok)throw Error(tr('Unable to load invoices and inventory.','无法读取发票与库存。'));
  const rows=await response.json();
  if(serial===ledgerSerial){ledgerData=rows}
@@ -181,7 +181,7 @@ async function loadLedger(){
 async function writeLedger(url,data){
  const options=data instanceof FormData?{body:data}:{body:JSON.stringify(data),headers:{'Content-Type':'application/json'}};
  const response=await fetch(url,{method:'POST',...options});
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  if(response.status===403)throw Error(tr('You do not have permission for this action.','当前账号无权执行此操作。'));
  if(response.status===409){
   await loadLedger();
@@ -281,6 +281,10 @@ function quickbar(db,user){
 let topbarKey;
 function shell(db){
  const user=myAccount();
+ const phone=staffPhone();
+ document.body.classList.toggle('staff-phone',phone);
+ if(phone)return phoneShell(user);
+ $('.ph-tabs')?.remove();
  // Keep open menus and keyboard focus during polling. Notifications update independently.
  const key=JSON.stringify([directory.me,isAdmin(),user.name,user.avatar]);
  if(key!==topbarKey||!$('#bar .quickbar')){
@@ -757,6 +761,10 @@ function orderDetails(db,v,c){
  ${quoteSummary(v)}${invoice}
  <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
  ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
+ if(staffPhone()){
+  const tools=!report?inspect:!signed?viewReport+inspect:review;
+  return phService(db,v,c,tools,billing,history);
+ }
  return `<div class="order-detail">
  <section class="card visit-overview">
  <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v))}</div>
@@ -1009,7 +1017,7 @@ function invoicePage(v,back){
  <dl class="ledger-sums">${line(tr('Outstanding balance','剩余应收'),balance===null?'—':money(balance))}</dl>
  <p>${note}</p>${paymentPanel(v)}
  <div class="ledger-notice">${icon('file-text')}<span>${v.invoicePdf?tr('Open the original PDF to print or save the invoice as issued. Later payments and refunds do not change the PDF.','查看原始 PDF 可打印或保存开票时的原件。后续收退款不会改写原件。'):tr('Original PDF unavailable.','原始 PDF 暂不可用。')}</span></div></aside>`;
- return {action:tools,view:`<div class="invoice-ledger">${summary}${items}${account}</div>`};
+ return {action:tools,view:`<div class="invoice-ledger">${summary}${staffPhone()?account+items:items+account}</div>`};
 }
 function documentQR(src,capturing){
  if(capturing)return '<span class="document-qr" data-qr-box aria-hidden="true"></span>';
@@ -1178,7 +1186,7 @@ async function archiveCustomer(id){
   const res=await fetch('/api/customers/'+encodeURIComponent(id)+'/archive',{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true,revision:c.revision})
   });
-  if(res.status===401)return location.replace('../login.html');
+  if(res.status===401)return loginExpired();
   if(!res.ok&&res.status!==409)throw Error(tr('Could not archive this customer.','客户归档失败。'));
   await loadCustomers();
   if(page==='customers')render();
@@ -1885,6 +1893,7 @@ function calendarBounds(db){
  }
  return {min,max:month(12)};
 }
+const todayButton=()=>`<button class="btn btn-outline-primary" data-day="${today()}">${tr('Today','今天')}</button>`;
 function calendar(db){
  const staff=isAdmin()?calendarStaff:directory.me;
  const appointments=isAdmin()&&!staff?db.visits:db.visits.filter(v=>v.staff===staff);
@@ -1905,9 +1914,10 @@ function calendar(db){
  const monthField=`<span class="month-field"><select aria-label="${tr('Month','月份')}" id="month">${options(choices,first)}</select></span>`;
  const yearField=`<span class="year-field"><select aria-label="${tr('Year','年份')}" id="year">${options(years,year)}</select></span>`;
  const heading=`<span class="calendar-period">${zh?yearField+monthField:monthField+yearField}</span>`;
- const controls=`<div class="tools"><button class="btn btn-outline-primary" data-day="${today()}">${tr('Today','今天')}</button>
- <button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===min?'disabled':''}>${icon('chevron-left')}</button>
- <button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===max?'disabled':''}>${icon('chevron-right')}</button></div>`;
+ const prevButton=`<button class="btn btn-outline-primary" data-day="${plus(first,-1)}" aria-label="${tr('Previous month','上个月')}" ${first===min?'disabled':''}>${icon('chevron-left')}</button>`;
+ const nextButton=`<button class="btn btn-outline-primary" data-day="${next}" aria-label="${tr('Next month','下个月')}" ${first===max?'disabled':''}>${icon('chevron-right')}</button>`;
+ if(staffPhone())return phCalendar(prevButton+heading+nextButton,days,db,state,appointments);
+ const controls=`<div class="tools">${todayButton()}${prevButton}${nextButton}</div>`;
  return `<div class="row"><div class="col-xl-8">${card(heading,`<div class="grid7">${tr('Mon Tue Wed Thu Fri Sat Sun','一 二 三 四 五 六 日').split(' ').map(d=>'<b>'+d+'</b>').join('')}${days}</div>`+legend(),controls)}</div>
  <div class="col-xl-4">${card(fmt(selected),daySchedule(db,state,appointments))}
  ${isAdmin()?card(settingsPages.home,`<p>${tr('Only this month and next month appear on the website. Service times automatically reserve a morning or afternoon.','官网仅显示本月和下月。时段由服务记录自动占用。')}</p>${go('settings',settingsPages.home)}`,status(state.visible)):''}</div></div>`;
@@ -2049,8 +2059,10 @@ function drawPortal(db){
  const pageTitle=page==='inventory'?stockPages()[stockSection()]:page==='settings'?settingsPages[settingsSection()]:labels[page];
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&isAdmin()?create(page):'';
- if(page==='home'){view=dashboard(db,state);if(isAdmin())action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
- else if(page==='personal')view='<div id="personal-password"></div>';
+ if(staffPhone()&&['tasks','visits','invoices'].includes(page)&&section!=='detail')return phList(db);
+ if(staffPhone()&&page==='home')view=phHome(db);
+ else if(page==='home'){view=dashboard(db,state);if(isAdmin())action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
+ else if(page==='personal')view='<div id="personal-password"></div>'+(staffPhone()?`<div class="ph-settings"><a href="../${zh?'login-zh':'login'}.html">${icon('logout')} ${tr('Log out','退出登录')}</a></div>`:'');
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
    const record=location.hash.split('/')[2];
    if(record){
@@ -2066,7 +2078,8 @@ function drawPortal(db){
       if(customer)displayedService=serviceSnapshot(db,view);
      }
     }else{
-     if(isAdmin())action=calendarFilter(db);
+     if(staffPhone())action=todayButton();
+     else if(isAdmin())action=calendarFilter(db);
      view=calendar(db);
    }
  }else if(page==='inventory'){
@@ -2168,7 +2181,7 @@ $('#content').onclick=e=>{
  if(kind)return withBusyButton(btn,()=>openForm(kind,id,customer,btn.dataset.stage));
  if(day){selected=day;
  if(page==='calendar')history.replaceState(null,'','#calendar/'+selected);
- if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash='calendar'}
+ if(page==='calendar'){render();if(innerWidth<768)document.querySelector('.schedule-group').closest('.card').scrollIntoView({block:'nearest',behavior:'instant'})}else location.hash=staffPhone()?'calendar/'+day:'calendar'}
 };
 const myAccount=()=>directory.accounts.find(a=>a.id===directory.me);
 const isAdmin=()=>myAccount()?.role==='admin';
@@ -2180,12 +2193,12 @@ async function accountRequest(action,data){
  const response=await fetch(action?'/api/accounts/'+action:'/api/directory',{
   cache:'no-store',...(action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  });
- if(response.status===401)location.replace('../login.html');
+ if(response.status===401)loginExpired();
  let code='';
  if(!response.ok){try{code=(await response.clone().json()).error||''}catch{}}
  if(code==='password_change_required'){
   passwordChangeRedirecting=true;
-  location.replace((zh?'../login-zh.html':'../login.html')+'?change=required');
+  location.replace(location.search.includes('field=')?fieldLogin():(zh?'../login-zh.html':'../login.html')+'?change=required');
   throw Error(tr('You must set a new password before continuing.','请先设置新密码后再继续。'));
  }
  if(!response.ok)throw Error(({
@@ -2196,7 +2209,15 @@ async function accountRequest(action,data){
   503:code==='mail_not_configured'?tr('The email service is not configured. Ask an administrator to set up mail before using the default password.','邮件服务尚未配置，请管理员先完成邮件设置再使用默认密码。'):
    tr('Could not complete the request.','操作失败，请重试。')
  })[response.status]||tr('Could not complete the request.','操作失败，请重试。'));
- if(!action)directory=await response.json();
+ if(!action){
+  const next=await response.json();
+  if((new URLSearchParams(location.search).has('field')&&!next.field)||
+     (directory.me&&(next.me!==directory.me||next.field!==directory.field))){
+   location.replace(next.field?'/dashboard/?field=1':fieldLogin());
+   throw Error(tr('Session changed.','登录状态已变化。'));
+  }
+  directory=next;
+ }
 }
 function accountActions(a){
  const button=(op,label,symbol)=>`<button type="button" class="${tableButton}" data-account-op="${op}" data-uid="${esc(a.id)}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
@@ -2368,7 +2389,7 @@ function accountDialog(op,id,container){
   submit.append(op==='delete'?tr('Deleting…','删除中…'):tr('Saving…','保存中…'));
   try{
    await accountRequest(op,data);
-   if((op==='change'||op==='reset')&&id===directory.me){location.replace(zh?'../login-zh.html':'../login.html');return}
+   if((op==='change'||op==='reset')&&id===directory.me){location.replace(staffPhone()?fieldLogin():zh?'../login-zh.html':'../login.html');return}
    if(form.isConnected)closeForm();
    await accountRequest();
    render();notify(success);
@@ -2455,13 +2476,22 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
  window.xtNotifications?.init();
 }).catch(err=>{
  if(passwordChangeRedirecting)return;
- $('#content').textContent=err.message;console.error(err);
+ $('#content').textContent=err.message;
+ if(document.documentElement.hasAttribute('data-field')){
+  const retry=document.createElement('button');
+  retry.className='btn btn-secondary d-block mt-3';
+  retry.textContent=tr('Try again','重试');
+  retry.onclick=()=>location.reload();
+  $('#content').append(retry);
+ }
+ console.error(err);
 });
 function refreshDirectory(){
  window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
  Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{
   if(editor.classList.contains('show')||!['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses','payroll'].includes(page))return;
+  if(staffPhone()&&($('#content input:focus,#content select:focus,#content details[open]')||location.hash.includes('/pdf/')))return;
   if(displayedService&&displayedService===serviceSnapshot(read()))return;
   render();
  }).catch(err=>notify(err.message));
@@ -2571,7 +2601,7 @@ document.addEventListener('click', async event => {
   event.preventDefault();
   return withBusyButton(link,async()=>{
   const response = await fetch('/api/logout',{method:'POST', headers:{'Content-Type':'application/json'},body:'{}'});
-  if (response.status === 204) location.replace(link.href);
+  if (response.status === 204) location.replace(staffPhone()?fieldLogin():link.href);
   });
 });
 

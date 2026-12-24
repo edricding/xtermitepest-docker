@@ -379,3 +379,11 @@ The remote report and signature dialog suppress text selection except in the nam
 ## v1.7.5 Stable 已上线
 
 GitHub Actions 51536535268 通过。修复整份客户资料回传的兼容问题和审计测试变量冲突。官网、后台 version.txt 均为 f15afa5a4794ee35d066100079bcbf50f4d4d11e。官网、登录、签署页 200，签署 CSS 和 JS 已更新。匿名后台 302，客户接口 401。沿用主机自动备份回读校验，未独立读取私有桶日志。未操作生产客户数据。
+
+## XT Field 外勤版预览
+
+仅开发分支。/field/ 提供登录、首次改密、清单、主屏图标和离线启动提示。进入 /dashboard/?field=1 后按服务端会话选择外勤界面。工作台、任务、日历、记录、发票、通知与个人设置共用业务接口。通知卡片点开订单，已读操作独立。日历标题与今天同一行，年月在翻页箭头中间，上午状态靠右上。仅启动入口有服务工作线程，不写入业务缓存。上线需可信 HTTPS，前后端同步更新。回退前撤销 field 会话或等待它们全部过期，旧 API 无法识别降权会话。
+
+本机隔离测试通过 Chrome、Firefox、Edge、WebKit 的中英文界面、通知操作、日历、初检及签名弹窗、两种角色隔离、登出和桌面管理员菜单。未在真机安装或测试现场完成全流程。
+
+Field preview only. Release both components together on HTTPS. Before rolling back to an API without Field restrictions, revoke Field sessions or wait for them to expire. No business data is stored by the service worker.
