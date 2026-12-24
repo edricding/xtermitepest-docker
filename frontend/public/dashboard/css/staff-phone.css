@@ -70,10 +70,10 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .ph-heading h2,.ph-sheet h2,.ph-day h2{font-size:18px;font-weight:700;margin:0;color:var(--ink)}
 .ph-heading a{font-size:13px;min-height:44px;font-weight:650}
 .ph-week,.ph-month .grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
-.staff-phone .day{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 6px;min-height:46px;gap:5px;line-height:17px;border-radius:10px;border:1px solid var(--line);font-size:15px;min-width:0}
-.staff-phone .day .marks{margin:0;align-items:center}
+.staff-phone .day{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 0 9px;min-height:48px;gap:5px;line-height:17px;border-radius:10px;border:1px solid var(--line);font-size:15px;min-width:0}
+.staff-phone .day .marks{margin:0;align-items:center;flex:none;height:7px;line-height:0}
 .staff-phone .day .marks .dot{width:7px;height:7px}
-.staff-phone .ph-week .day{min-height:69px;gap:4px;padding-top:7px}
+.staff-phone .ph-week .day{min-height:70px;gap:4px;padding:8px 0 10px}
 .staff-phone .ph-week .day small{line-height:14px}
 .ph-week .day[aria-current=date]{background:var(--ink);color:#fff}
 .staff-phone .day small{font-size:11px}

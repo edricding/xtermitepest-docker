@@ -29,10 +29,12 @@ def db():
  return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
 def digest(s):return hashlib.sha256(s.encode()).digest()
 REMEMBER_PREFIX='field.remember.'
+WEB_REMEMBER='web.remember.'
+REMEMBERED=(REMEMBER_PREFIX, WEB_REMEMBER)
 REMEMBER_SECONDS=365*86400
 
 def set_session_cookie(res,token):
- age=REMEMBER_SECONDS if token.startswith(REMEMBER_PREFIX) else 28800
+ age=REMEMBER_SECONDS if token.startswith(REMEMBERED) else 28800
  res.set_cookie('__Host-xt',token,secure=True,httponly=True,samesite='Lax',max_age=age)
  res.headers['Cache-Control']='private, no-store'
  return res
@@ -51,11 +53,14 @@ def login():
   if not user or not check_password_hash(user[1],str(data.get('password',''))):abort(401)
   # The prefix is part of the hashed session key. Removing it invalidates the session.
   prefix='field.' if data.get('mode')=='field' else ''
-  if prefix and data.get('remember')=='true':
-   prefix='field.pending.' if user[2] else REMEMBER_PREFIX
+  if data.get('remember')=='true':
+   if prefix:
+    prefix='field.pending.' if user[2] else REMEMBER_PREFIX
+   else:
+    prefix='web.pending.' if user[2] else WEB_REMEMBER
   token=prefix+secrets.token_urlsafe(32)
   # Session cleanup runs after releasing the user lock.
-  c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL %s SECOND)',(digest(token),user[0],REMEMBER_SECONDS if prefix==REMEMBER_PREFIX else 28800))
+  c.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL %s SECOND)',(digest(token),user[0],REMEMBER_SECONDS if prefix in REMEMBERED else 28800))
   who=audit.actor_snapshot(c,user[0])
   audit.record(c,user[0],'accounts','logged_in','session',user[0],who['name'],
                f"Signed in: {who['name']}",f"登录后台：{who['name']}")
@@ -76,6 +81,7 @@ def auth():
  res=make_response('',204)
  res.headers['Cache-Control']='private, no-store'
  if row[0]:res.headers['X-Password-Change-Required']='1'
+ elif request.cookies.get('__Host-xt','').startswith(WEB_REMEMBER):res.headers['X-Web-Remembered']='1'
  return res
 @app.post('/api/logout')
 def logout():
@@ -130,7 +136,7 @@ def directory():
                     employeeNo=(no or '').removeprefix('XT'),active='yes' if active else 'no',
                     email=email or '') for i,n,r,a,no,active,email in cur.fetchall() if not field_session() or i==uid])
         token=request.cookies.get('__Host-xt','')
-        if token.startswith(REMEMBER_PREFIX):
+        if token.startswith(REMEMBERED):
             cur.execute('''UPDATE sessions SET expires_at=UTC_TIMESTAMP()+INTERVAL %s SECOND
                 WHERE token_hash=%s AND expires_at>UTC_TIMESTAMP()
                 AND expires_at<UTC_TIMESTAMP()+INTERVAL 364 DAY''',(REMEMBER_SECONDS,digest(token)))
@@ -179,8 +185,9 @@ def manage(action):
                          'Completed the required password change',
                          '完成首次登录后的必需密码修改',
                          after={'password_changed':True,'must_change_password':False,'sessions_revoked':True})
-            remember=request.cookies.get('__Host-xt','').startswith('field.pending.')
-            token=(REMEMBER_PREFIX if remember else 'field.' if field_session() else '')+secrets.token_urlsafe(32)
+            remember=request.cookies.get('__Host-xt','').startswith(('field.pending.', 'web.pending.'))
+            remembered_prefix=REMEMBER_PREFIX if field_session() else WEB_REMEMBER
+            token=(remembered_prefix if remember else 'field.' if field_session() else '')+secrets.token_urlsafe(32)
             cur.execute('INSERT INTO sessions VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL %s SECOND)',
                         (digest(token),uid,REMEMBER_SECONDS if remember else 28800))
             conn.commit()

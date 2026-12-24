@@ -28,7 +28,7 @@
 
 | 方法和路径 | 参数或结果 |
 | --- | --- |
-| POST /api/login | email、password |
+| POST /api/login | email、password，可选 remember 字符串 true。网页会话保留原角色，首次强制改密后才延长。 |
 | GET /api/auth | 校验会话和启用状态；待首次改密时带 `X-Password-Change-Required: 1` |
 | POST /api/logout | 空 JSON 对象 |
 | GET /api/directory | me、accounts，员工只收到本人的邮箱及派单所需人员目录 |
@@ -139,3 +139,5 @@ Field sessions use the existing secure session cookie and staff permissions. The
 POST `/api/services/<service_id>/files/<file_id>/deliver` requires service access and a signed inspection or issued invoice. JSON `{"action":"share"}` returns a relative path valid for seven days. Anyone with it can read that PDF. GET rechecks document status and checksum. Keep paths out of logs. JSON `{"action":"email","recipient":"user@example.invalid"}` submits the archived PDF to SMTP (204), without updating the customer. Do not automatically retry. Delivery actions currently have no separate audit event.
 
 Field login accepts the string `remember: "true"` with `mode: "field"`. The secure session renews on authenticated directory requests at most daily for another 365 days. Other sessions retain the 8-hour limit. Mandatory password changes complete before persistent access starts.
+
+GET /api/auth returns X-Web-Remembered: 1 for valid remembered browser sessions after mandatory reset. GET /api/directory renews remembered sessions. Field sessions retain staff scope.

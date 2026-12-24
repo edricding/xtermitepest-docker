@@ -414,3 +414,15 @@ XT Field 中英文日期范围、日期弹窗、时间提示和标准虫害名�
 The orange and white neon X stays in place while XTERMITE checks your session and loads your tasks. The app includes portrait launch images for common iPhone sizes. Reduce Motion shows a still X.
 
 In the dashboard installation guide, choose Copy to copy the installation URL. Select the link to open it in a new tab without leaving your current page.
+
+## v1.8.3 XTERMITE
+
+首页和月历增加圆点下方留白，上午和下午的状态点水平对齐。任务、日历、记录和发票页共用相同的标题高度。
+
+Home and Calendar now leave more space below the two aligned availability dots. Tasks, Calendar, Records and Invoices share the same title position.
+
+## Web login
+
+仅在私人设备上勾选“保持登录”。使用期间自动续期，连续 365 天未使用后需重新登录。未勾选时会话有效期为 8 小时。退出登录或清除网站 Cookie 后需要重新登录。
+
+On a private device, select Remember me to stay signed in. The session renews during use and expires after 365 days of inactivity. Otherwise it lasts eight hours. Signing out or clearing site cookies requires a new login.

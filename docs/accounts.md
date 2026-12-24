@@ -30,7 +30,9 @@
 | `POST /api/accounts/complete-reset` | 仅待改密的有效会话可调用；JSON 为 `password`、`confirm`，校验长度和一致性。成功后保存新哈希、清除标志并删除该账号全部旧会话，仅为当前浏览器创建新的 8 小时会话，返回 204。旧令牌再次使用为 401。正常账号调用返回 409，未登录 401。 |
 | `POST /api/accounts/change` | 本人主动改密沿用原流程：必须提供正确 `current` 和有效新 `password`，成功后清除标志并撤销全部会话；待改密会话不能绕过首次改密直接调用。 |
 
-登录页默认不记住账号。勾选后，仅在登录成功时将邮箱写入当前浏览器的 xt.login.email。取消勾选立即清除，登录失败不覆盖旧值。浏览器禁止本地存储时仍可登录。此功能不保存密码或延长会话。
+仅在私人设备上勾选“保持登录”。使用期间自动续期，连续 365 天未使用后需重新登录。未勾选时会话有效期为 8 小时。退出登录或清除网站 Cookie 后需要重新登录。 仅保存邮箱用于预填，不保存密码。旧版预填不自动勾选。
+
+On a private device, select Remember me to stay signed in. The session renews during use and expires after 365 days of inactivity. Otherwise it lasts eight hours. Signing out or clearing site cookies requires a new login.
 
 登录页在收到需要改密的响应头后弹出原生 `<dialog>` 重设密码窗口；刷新登录页或直接访问 `/dashboard/` 时，服务端 403 会让客户端转到带 `change=required` 的登录页，登录页再用有效待改密会话恢复弹窗。窗口不能通过 Escape 关闭，只能完成改密或退出登录。校验失败在对应字段下方显示，成功后弹窗提示密码已更新，倒数 3 秒后按当前语言进入后台首页。原临时密码随即失效，使用新密码登录不再出现弹窗。直接访问后台只会短暂加载无业务数据的静态壳，所有数据请求仍被服务端拒绝。
 

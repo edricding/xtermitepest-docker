@@ -162,6 +162,9 @@ async function checkPendingPasswordReset() {
   try {
     const response = await fetch('/api/auth', {cache:'no-store'});
     if (response.status === 204 && response.headers.get('X-Password-Change-Required') === '1') openPasswordDialog();
+    else if (response.status === 204 && response.headers.get('X-Web-Remembered') === '1' && !form.hasAttribute('aria-busy')) {
+      location.replace('/dashboard/?lang=' + (chinese ? 'zh' : 'en'));
+    }
   } catch {}
 }
 
@@ -191,7 +194,7 @@ try {
   const saved = localStorage.getItem(emailKey);
   if (saved) {
     email.value = saved;
-    remember.checked = true;
+
   }
 } catch {}
 remember.addEventListener('change', () => {
@@ -214,7 +217,7 @@ form.onsubmit = async event => {
     try {
       response = await fetch('/api/login', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({email:account, password:password.value})
+        body: JSON.stringify({email:account, password:password.value, remember:String(remember.checked)})
       });
     } catch {
       showError(messages.network);
