@@ -28,12 +28,12 @@ jobs:
         name: Validate release title
         run: |
           title=$(cat RELEASE_TITLE)
-          pattern='^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*) (Stable|Alpha|Beta)$'
+          pattern='^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)( (Stable|Alpha|Beta))?$'
           [[ "$title" =~ $pattern && "$title" != *[[:cntrl:]]* ]] || {
-            echo "::error::Expected RELEASE_TITLE format v1.2.3 Stable, Alpha or Beta"
+            echo "::error::Expected RELEASE_TITLE format v1.2.3, optionally followed by Stable, Alpha or Beta"
             exit 1
           }
-          notes="docs/releases/${title%% *}-${title##* }"
+          notes="docs/releases/${title/ /-}"
           notes="${notes,,}.md"
           grep -q '[^[:space:]]' "$notes" || {
             echo "::error::Missing or empty release notes: $notes"
@@ -45,7 +45,7 @@ jobs:
           for name in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD DEV_PASSWORD; do
             echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
-          find frontend/public/dashboard/js frontend/public/assets/js -name '*.js' -not -path '*/vendor/*' -print0 | xargs -0 -n1 node --check
+          find frontend/public/field frontend/public/dashboard/js frontend/public/assets/js -name '*.js' -not -path '*/vendor/*' -print0 | xargs -0 -n1 node --check
           node --check frontend/public/dashboard/js/portal.js
           node frontend/tests/handbook.cjs
           node --check frontend/public/assets/js/login.js
@@ -108,7 +108,7 @@ jobs:
           fi
           test -s release-notes.md
           flags=()
-          if [[ "$RELEASE_TITLE" != "$version Stable" ]]; then
+          if [[ "$RELEASE_TITLE" == *" Alpha" || "$RELEASE_TITLE" == *" Beta" ]]; then
             flags+=(--prerelease --latest=false)
           fi
           gh release create "deploy-$GITHUB_SHA" images.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file release-notes.md "${flags[@]}"

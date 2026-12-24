@@ -277,6 +277,7 @@ function quickbar(db,user){
  return `<div class="quickbar">
  ${drop('languages',tr('Language','语言'),flag(zh?'cn':'us'),['en','zh'].map((l,i)=>`<a class="dropdown-item" data-lang="${l}" href="?lang=${l}">${flag(i?'cn':'us')} ${i?'简体中文':'English'}</a>`).join(''))}
  ${isAdmin()?`<div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#document" aria-label="${labels.document}" title="${labels.document}">${icon('book')}</a></div>`:''}
+ <div class="topbar-item"><button type="button" class="topbar-link ${outline} btn-icon" id="install-field" title="${tr('Install XTERMITE','安装 XTERMITE')}" aria-label="${tr('Install XTERMITE','安装 XTERMITE')}">${icon('download')}</button></div>
  ${window.xtNotifications.bell()}
  ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),actions+pages.map(([id,i])=>item('#'+id,id==='personal'?changeLabel:labels[id],i)).join(''))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
@@ -285,6 +286,30 @@ function quickbar(db,user){
    item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')+item('#personal',changeLabel,'key')):''}
  ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
+}
+function showFieldInstall(){
+ const url='/field/?lang='+(zh?'zh':'en');
+ const steps=[
+  tr('Open the link below in Safari on your iPhone.','在 iPhone 上用 Safari 打开下方链接。'),
+  tr('Tap Share, then Add to Home Screen. If needed, open More first.','轻点“分享”，选择“添加到主屏幕”。找不到时先点“更多”。'),
+  tr('Turn on Open as Web App if shown, then tap Add.','如有“作为网页 App 打开”选项，请开启，再点“添加”。'),
+  tr('Open XTERMITE from your Home Screen and sign in with your work account.','从主屏幕打开 XTERMITE，用工作账号登录。')
+ ];
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+ <div class="modal-content">
+ <div class="modal-header bg-light gap-2"><img src="/assets/images/icons/favicon.svg" alt="" width="36" height="36">
+ <h2 id="editor-title" class="modal-title">${tr('Install XTERMITE','安装 XTERMITE')}</h2>
+ <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-body">
+ <ol class="install-steps">${steps.map(step=>`<li>${step}</li>`).join('')}</ol>
+ <div class="d-flex gap-3 align-items-center border-top pt-3">
+ ${location.hostname==='db.xtermitepest.com.au'?'<img width="112" height="112" src="/field/install.png" alt="XTERMITE QR">':''}
+ <div class="text-break"><a href="${url}" class="fw-semibold">${esc(location.host)}/field/</a>
+ <small class="d-block text-muted mt-2">${tr('Both staff and admins see only their own jobs in the app.','员工和管理员在应用内都只能查看自己的任务。')}</small></div></div></div>
+ <div class="modal-footer"><button class="btn btn-outline-primary" data-bs-dismiss="modal">${tr('Close','关闭')}</button>
+ <a class="btn btn-secondary" href="${url}">${tr('Open XTERMITE','打开 XTERMITE')}</a></div></div></div>`;
+ modal=new bootstrap.Modal(editor);
+ modal.show();
 }
 let topbarKey;
 function shell(db){
@@ -301,6 +326,7 @@ function shell(db){
      $('#record').onclick=()=>openForm('visits');
      $('#quick-customer').onclick=()=>openForm('customers');
    }
+   $('#install-field').onclick=showFieldInstall;
    $('#toggle').onclick=()=>menu(innerWidth<992?$('#shade').hidden:document.documentElement.dataset.sidenavSize==='full');
    topbarKey=key;
  }

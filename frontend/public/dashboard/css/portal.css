@@ -1279,3 +1279,8 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 #editor .booking-pests .dropdown-item:has(:checked){background:#fff4df;color:#182131}
 #editor .booking-pests .dropdown-item:focus-within{outline:2px solid #efa137;outline-offset:-2px}
 #editor .was-validated #field-pest:invalid + .booking-pests{border-color:var(--bs-danger)}
+
+.install-steps{list-style:none;counter-reset:install;padding:0}
+.install-steps li{counter-increment:install;display:flex;gap:12px;align-items:baseline;margin-bottom:14px;line-height:1.5}
+.install-steps li:before{content:counter(install);flex:none;background:#fff0d8;color:#874400;width:26px;line-height:26px;text-align:center;font-weight:700;border-radius:50%}
+@media(max-width:380px){#bar .quickbar{gap:4px}#bar .quickbar .btn,#bar #toggle{width:clamp(30px,9.8vw,37px)}}

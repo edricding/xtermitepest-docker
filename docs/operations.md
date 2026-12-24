@@ -1,6 +1,6 @@
 # 本地开发和上线
 
-每次发布前更新根目录 RELEASE_TITLE，标题只写版本号和阶段，例如 v1.4.0 Stable（可选 Alpha、Beta、Stable）。在 docs/releases/v1.4.0-stable.md 这样的对应文件中写明功能变化、使用方法和注意事项，文件名中的阶段用小写。发布流程将正文用作 Release notes，Alpha 和 Beta 标为预发布。新增功能升次版本，修复升修订号，重大升级升主版本。保留 deploy-<SHA> 标签和镜像命名。
+每次发布前更新根目录 RELEASE_TITLE，正式版可仅写版本号（如 v1.8.0，对应 docs/releases/v1.8.0.md），也可写版本号和阶段，例如 v1.4.0 Stable（可选 Alpha、Beta、Stable）。在 docs/releases/v1.4.0-stable.md 这样的对应文件中写明功能变化、使用方法和注意事项，文件名中的阶段用小写。发布流程将正文用作 Release notes，Alpha 和 Beta 标为预发布。新增功能升次版本，修复升修订号，重大升级升主版本。保留 deploy-<SHA> 标签和镜像命名。
 
 
 公司、银行和官网模块以[设置与上线核对](settings.md)为准。浏览器设置仅用于旧版迁移盘点。

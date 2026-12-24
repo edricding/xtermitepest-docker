@@ -2,10 +2,10 @@
  const work=location.pathname.startsWith('/dashboard/');
  if(work&&!new URLSearchParams(location.search).has('field'))return;
  document.documentElement.setAttribute('data-field','');
- for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png'],['manifest','/field/app.webmanifest']]){
+ for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=180'],['manifest','/field/app.webmanifest']]){
   document.head.append(Object.assign(document.createElement('link'),{rel,href}));
  }
- for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XT Field'],['theme-color',work?'#ffffff':'#16283e']]){
+ for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color',work?'#ffffff':'#16283e']]){
   document.head.append(Object.assign(document.createElement('meta'),{name,content}));
  }
  for(const type of ['gesturestart','touchmove'])document.addEventListener(type,e=>{

@@ -34,11 +34,12 @@ button:disabled{opacity:.65}
 .launch-trace{stroke:#ff9e21;stroke-width:16;filter:drop-shadow(0 0 30px #ff7400)}
 .launch-spark{stroke:#ffb32c;stroke-width:12;filter:drop-shadow(0 0 14px #ffad38)}
 .launch-trace path,.launch-spark path{
- stroke-dasharray:var(--length) var(--length);
+ stroke-dasharray:var(--length) calc(var(--length) + 84);
  animation:field-trace 1.4s cubic-bezier(.37,0,.24,1) both;
 }
 .launch-spark path{
- stroke-dasharray:84 calc(var(--length) - 84);
+ /* Keep the leading dash from wrapping around the closed contour. */
+ stroke-dasharray:84 calc(var(--length) + 84);
  animation-name:field-spark;
 }
 .launch-mark path:last-child{animation-delay:.2s}
@@ -50,7 +51,7 @@ button:disabled{opacity:.65}
 }
 @keyframes field-spark{
  0%{stroke-dashoffset:84;opacity:0}
- 8%,64%{opacity:1}
+ 6%,64%{opacity:1}
  86%,100%{stroke-dashoffset:calc(84 - var(--length));opacity:0}
 }
 @supports not (height:100dvh){#launch{padding-top:calc(50vh + 68px)}}

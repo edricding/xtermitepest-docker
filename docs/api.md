@@ -134,7 +134,7 @@ Admins must confirm the current revision. Archived customers remain available fo
 
 Field sessions use the existing secure session cookie and staff permissions. The directory returns only the current user. The regular dashboard retains its normal roles. Signing in again on the same origin replaces the session.
 
-### Field preview PDF delivery
+### XTERMITE PDF delivery
 
 POST `/api/services/<service_id>/files/<file_id>/deliver` requires service access and a signed inspection or issued invoice. JSON `{"action":"share"}` returns a relative path valid for seven days. Anyone with it can read that PDF. GET rechecks document status and checksum. Keep paths out of logs. JSON `{"action":"email","recipient":"user@example.invalid"}` submits the archived PDF to SMTP (204), without updating the customer. Do not automatically retry. Delivery actions currently have no separate audit event.
 

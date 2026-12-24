@@ -10,7 +10,7 @@ language.textContent=local('中文','EN');
 function paint(){
  form.querySelector('.remember').hidden=reset;
  form.querySelector('.remember span').textContent=local('Remember me','保持登录');
- title.textContent=reset?local('Set a new password','设置新密码'):local('Field sign in','外勤登录');
+ title.textContent=reset?local('Set a new password','设置新密码'):local('Sign in','外勤登录');
  first.previousElementSibling.textContent=reset?local('New password (12–128 characters)','新密码（12 至 128 位）'):local('Email','邮箱');
  second.previousElementSibling.textContent=reset?local('Confirm password','确认新密码'):local('Password','密码');
  submit.textContent=reset?local('Save and continue','保存并继续'):local('Sign in','登录');
@@ -28,7 +28,7 @@ function loading(message){
  statusText.textContent=message;
 }
 async function openHome(){
- loading(local('Opening Field…','正在进入外勤版…'));
+ loading(local('Opening XTERMITE…','正在进入外勤版…'));
  // Wait only for the initial contours. The glow continues on slow connections.
  const paths=launch.querySelectorAll('.launch-trace path');
  const strokes=Array.from(paths).flatMap(path=>path.getAnimations?.()||[]);
