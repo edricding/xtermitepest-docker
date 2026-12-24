@@ -1,0 +1,45 @@
+#launch{position:fixed;inset:0;z-index:10000;box-sizing:border-box;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;justify-items:center;align-content:start;gap:16px;background:#16283e;color:white;text-align:center;padding:calc(50dvh + 68px - var(--launch-offset,0px)) 24px 24px;overflow-y:auto}
+.launch-mark{
+ position:absolute;top:calc(50% - var(--launch-offset,0px));left:50%;transform:translate(-50%,-50%);width:88px;height:88px;margin:0;overflow:visible;
+ fill:none;stroke-linejoin:round;stroke-linecap:round;
+}
+.launch-track{stroke:#cd772e;stroke-width:11;fill:#ff9c22;fill-opacity:.09}
+.launch-trace{stroke:#ff9e21;stroke-width:16;filter:drop-shadow(0 0 30px #ff7400)}
+.launch-spark{stroke:#ffb32c;stroke-width:12;filter:drop-shadow(0 0 14px #ffad38)}
+.launch-trace path,.launch-spark path{
+ stroke-dasharray:var(--length) calc(var(--length) + 84);
+ animation:field-trace 1.4s cubic-bezier(.37,0,.24,1) both;
+}
+.launch-spark path{
+ /* Keep the leading dash from wrapping around the closed contour. */
+ stroke-dasharray:84 calc(var(--length) + 84);
+ animation-name:field-spark;
+}
+.launch-mark path:last-child{animation-delay:.2s}
+.launch-mark path:nth-child(2){animation-delay:.09s}
+@keyframes field-trace{
+ 0%{stroke-dashoffset:var(--length);fill:#ff9200;fill-opacity:0}
+ 86%,100%{stroke-dashoffset:0;fill:#ff9b19;fill-opacity:.22}
+
+}
+@keyframes field-spark{
+ 0%{stroke-dashoffset:84;opacity:0}
+ 6%,64%{opacity:1}
+ 86%,100%{stroke-dashoffset:calc(84 - var(--length));opacity:0}
+}
+@supports not (height:100dvh){#launch{padding-top:calc(50vh + 68px - var(--launch-offset,0px))}}
+@media(prefers-reduced-motion:no-preference){
+ .launch-trace{animation:field-glow 1.6s 1.6s ease-in-out infinite alternate}
+}
+@keyframes field-glow{to{opacity:.68}}
+@media(prefers-reduced-motion:reduce){
+ .launch-mark path{animation:none}
+ .launch-spark,#launch progress{visibility:hidden}
+}
+#launch progress{margin:0;padding:0;border:0;width:144px;height:5px;accent-color:#ffad3c}
+#launch [role=status]{color:#d9e3ee;font-size:15px;line-height:1.5}
+#launch button{color:#16283e;width:auto;min-width:140px;margin:0}
+
+#launch.field-handoff .launch-mark path{animation:none}
+#launch.field-handoff .launch-trace{fill:#ff9b19;fill-opacity:.22}
+#launch.field-handoff .launch-spark{display:none}

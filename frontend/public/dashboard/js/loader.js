@@ -1,5 +1,6 @@
 'use strict';
 const portalBusy = (() => {
+  const field=document.documentElement.hasAttribute('data-field');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const active = new WeakMap();
   const filters = new WeakMap();
@@ -12,7 +13,7 @@ const portalBusy = (() => {
     const image = new Image();
     image.alt = '';
     image.onerror = () => image.hidden = true;
-    if (!reduced.matches) image.src = gif;
+    if (!field && !reduced.matches) image.src = gif;
     else image.hidden = true;
     const text = document.createElement('span');
     text.textContent = label;
@@ -27,14 +28,15 @@ const portalBusy = (() => {
     setTimeout(() => node.remove(), reduced.matches ? 0 : 210);
   }
 
-  if (!reduced.matches) {
+  if (field) window.mountFieldLaunch();
+  else if (!reduced.matches) {
     const boot = layer('', true);
     boot.setAttribute('aria-label', new URLSearchParams(location.search).get('lang') === 'zh' ? '正在加载' : 'Loading');
     const started = performance.now();
     const fallback = setTimeout(() => boot.remove(), 8000);
     window.addEventListener('load', () => {
       clearTimeout(fallback);
-      setTimeout(() => fade(boot), Math.max(0, (document.documentElement.hasAttribute('data-field') ? 0 : 1350) + started - performance.now()));
+      setTimeout(() => fade(boot), Math.max(0, 1350 + started - performance.now()));
     }, {once:true});
   }
 

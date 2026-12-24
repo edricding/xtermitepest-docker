@@ -1,3 +1,4 @@
+window.mountFieldLaunch();
 const form=document.querySelector('form'), title=document.querySelector('h1'), submit=form.querySelector('button');
 const first=form.elements.email,second=form.elements.password,alertText=form.querySelector('[role=alert]');
 const chinese=new URLSearchParams(location.search).get('lang')==='zh';
@@ -51,6 +52,7 @@ async function checkSession(){
    if(data.field===true)return openHome();
    if(data.field!==false)throw Error();
   }else if(response.status!==401&&response.status!==403)throw Error();
+  document.documentElement.style.removeProperty('background-color');
   launch.hidden=true;
   signIn.hidden=false;
  }catch{

@@ -2509,9 +2509,11 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
 
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  route();
+ window.finishFieldLaunch?.();
  window.xtNotifications?.init();
 }).catch(err=>{
  if(passwordChangeRedirecting)return;
+ window.finishFieldLaunch?.();
  $('#content').textContent=err.message;
  if(document.documentElement.hasAttribute('data-field')){
   const retry=document.createElement('button');

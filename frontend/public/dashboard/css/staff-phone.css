@@ -18,6 +18,10 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .staff-phone #content>h1,.staff-phone .heading h1,.ph-intro h1{font-weight:750;font-size:26px;letter-spacing:-.7px;color:var(--ink);text-transform:none;margin:4px 0 18px}
 .staff-phone .heading{align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .staff-phone .heading h1{margin:0}
+.staff-phone #content>h1,.staff-phone #content>.heading{
+ margin:0 0 12px;min-height:46px;display:flex;align-items:center;
+}
+.staff-phone #content>h1,.staff-phone #content>.heading h1{line-height:32px;min-height:46px;display:flex;align-items:center}
 .staff-phone :is(input:not([type=checkbox],[type=radio]),textarea,select,.select2-selection,.select2-search__field){font-size:16px!important}
 .staff-phone :is(.btn,.form-control,.form-select,.select2-selection--single,.btn-close,.dropdown-item){min-height:46px;box-shadow:none!important}
 .staff-phone :is(.btn-icon,.btn-close){min-width:44px}
@@ -66,8 +70,11 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .ph-heading h2,.ph-sheet h2,.ph-day h2{font-size:18px;font-weight:700;margin:0;color:var(--ink)}
 .ph-heading a{font-size:13px;min-height:44px;font-weight:650}
 .ph-week,.ph-month .grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
-.staff-phone .day{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 0;min-height:46px;gap:2px;border-radius:10px;border:1px solid var(--line);font-size:15px;min-width:0}
-.ph-week .day{min-height:69px}
+.staff-phone .day{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 6px;min-height:46px;gap:5px;line-height:17px;border-radius:10px;border:1px solid var(--line);font-size:15px;min-width:0}
+.staff-phone .day .marks{margin:0;align-items:center}
+.staff-phone .day .marks .dot{width:7px;height:7px}
+.staff-phone .ph-week .day{min-height:69px;gap:4px;padding-top:7px}
+.staff-phone .ph-week .day small{line-height:14px}
 .ph-week .day[aria-current=date]{background:var(--ink);color:#fff}
 .staff-phone .day small{font-size:11px}
 .staff-phone .legend{font-size:12px;gap:10px;flex-wrap:wrap}
