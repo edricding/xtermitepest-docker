@@ -400,16 +400,17 @@ function syncFilterTags(group,showAll=false){
  }
  toggle.before(tags);
 }
+const customerStates={active:tr('Active customers','未归档客户'),archived:tr('Archived customers','归档客户')};
 function statusFilter(home=false){
- const labels=home||page==='invoices'?billingStates:stages;
+ const labels=home||page==='invoices'?billingStates:page==='customers'?customerStates:stages;
  const keys=labels===billingStates?['open','overdue','paid','cancelled']:Object.keys(labels);
- const selected=home?homeInvoiceStates:(stageFilter??=new Set(keys));
+ const selected=home?homeInvoiceStates:(stageFilter??=new Set(labels===customerStates?['active']:keys));
  return `<div class="dropdown" id="${home?'home-invoice-status':'stage-filter'}" >
  <button class="btn ${home?'btn-sm':'w-100 d-flex align-items-center gap-1'} btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
  ${icon('filter')} <span class="text-truncate">${statusFilterText(selected,labels,home)}</span></button>
  <div class="dropdown-menu dropdown-menu-end p-1" role="group" aria-label="${tr('Status','状态')}">
  ${keys.map(k=>`<label class="dropdown-item d-flex gap-2 align-items-center py-2">
- <input type="checkbox" class="form-check-input m-0" value="${k}" ${selected.has(k)?'checked':''}>${statusDot(k,labels)}</label>`).join('')}
+ <input type="checkbox" class="form-check-input m-0" value="${k}" ${selected.has(k)?'checked':''}>${labels===customerStates?labels[k]:statusDot(k,labels)}</label>`).join('')}
  </div></div>`;
 }
 function homePagination(group,list,title){
@@ -1162,9 +1163,32 @@ function roleBadge(role){
  const tone={admin:'danger',staff:'success',customer:'primary'}[role];
  return `<h5 class="mb-0"><span class="badge border border-${tone}-subtle text-${tone} fs-11 p-1">${roles[role]}</span></h5>`;
 }
+function archiveAction(c){
+ if(!isAdmin()||c.archived)return '';
+ const title=tr('Archive customer','归档客户');
+ return `<button type="button" class="${tableButton}" data-archive-customer="${esc(c.id)}" title="${title}" aria-label="${title} · ${esc(c.name)}">${icon('archive')}</button>`;
+}
+async function archiveCustomer(id){
+ const c=customerList.find(item=>item.id===id);
+ if(!isAdmin()||!c||c.archived)return;
+ const who=c.name+' · '+c.phone;
+ if(!window.confirm(tr('Archive '+who+'? This hides the customer from the default list.','归档 '+who+'？归档后，默认客户列表将隐藏该客户。')))return;
+ if(!window.confirm(tr('Confirm archive for '+who+'? You can still book services and open past orders and invoices.','再次确认归档 '+who+'？仍可预约服务、查看历史订单和发票。')))return;
+ try{
+  const res=await fetch('/api/customers/'+encodeURIComponent(id)+'/archive',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true,revision:c.revision})
+  });
+  if(res.status===401)return location.replace('../login.html');
+  if(!res.ok&&res.status!==409)throw Error(tr('Could not archive this customer.','客户归档失败。'));
+  await loadCustomers();
+  if(page==='customers')render();
+  notify(res.ok?tr('Customer archived.','客户已归档。'):tr('Customer details changed. Review them and try again.','客户资料已变更，请核对后重试。'));
+ }catch(err){notify(err.message)}
+}
 function table(db){
  const tasks=page==='tasks',billing=page==='invoices';
  let list=billing?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):tasks?currentTasks(db):page==='visits'?recent(db):db[page];
+ if(page==='customers')list=[...list].sort((a,b)=>Number(a.archived)-Number(b.archived));
  if(page==='accounts'&&!isAdmin())list=[myAccount()];
  if(tasks&&!isAdmin())filter=directory.me;
  if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
@@ -1179,12 +1203,13 @@ function table(db){
  const rows=list.map(v=>{
  if(billing)return invoiceRow(db,v,cols.invoices);
  const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),isAdmin()&&v.role==='staff'?boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes'):activeLabels[v.active]]:
- page==='customers'?[person(v),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
+ page==='customers'?[person(v)+(v.archived?` <span class="badge bg-light text-dark">${tr('Archived','已归档')}</span>`:''),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
  const viewLabel=tasks?tr('View details','查看详情'):tr('View service','查看服务详情');
- return `<tr data-stage="${stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true):''}</div></td></tr>`;
+ return `<tr data-stage="${page==='customers'?(v.archived?'archived':'active'):stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
+ ${page==='customers'?`<div style="width:15rem;max-width:100%">${statusFilter()}</div>`:''}
  ${billing||tasks||page==='visits'?`<div class="order-filters">
  <div><select id="filter" aria-label="${tasks?technician:client}"  class="form-select w-auto mw-100">${options(tasks?(isAdmin()?{'':tr('All technicians','全部技术人员'),...staffNames}:{[directory.me]:myAccount().name}):{'':billing?tr('All customers','全部客户'):tr('All records','全部记录'),...(billing?{}:{pending:tr('Follow-ups','待跟进')}),...(isAdmin()?Object.fromEntries(db.customers.map(c=>[c.id,c.name])):{})},filter)}</select></div>
  ${statusFilter()}
@@ -2092,7 +2117,7 @@ function drawPortal(db){
  jq('#home-invoice-status,#stage-filter').on('change.portal',e=>{
   const home=e.currentTarget.id==='home-invoice-status';
   const selected=home?homeInvoiceStates:stageFilter;
-  const labels=home||page==='invoices'?billingStates:stages;
+  const labels=home||page==='invoices'?billingStates:page==='customers'?customerStates:stages;
   const input=e.target;
   if(input.checked)selected.add(input.value);
   else selected.delete(input.value);
@@ -2120,6 +2145,7 @@ function drawPortal(db){
 }
 $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
+ if(btn.dataset.archiveCustomer)return withBusyButton(btn,()=>archiveCustomer(btn.dataset.archiveCustomer));
  if(btn.dataset.homePage){
   const section=btn.closest('[data-home-list]'),group=section.dataset.homeList;
   const db=read();

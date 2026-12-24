@@ -135,3 +135,9 @@
 ## 2026-12-19 复核
 
 启动时递归检查字段名，阻止常见敏感字段进入白名单。该检查不能识别自由文本中的秘密，新增字段仍需审查实际值和来源。日期筛选拒绝 9999-12-31，避免计算次日时溢出。详情重试复用当前弹窗，关闭时废弃未完成请求。
+
+## 客户归档 / Customer archive
+
+customers.archived 与客户状态同事务写入，仅记录 archived 变化。重复提交不重复记账。
+
+The archive action logs the flag change once. A failed audit write rolls back the archive.

@@ -360,3 +360,9 @@ MySQL 8.4 临时库中验证 main 同版 schema + 0001，插入虚构管理员�
 ## v1.7.4 Stable 已上线
 
 GitHub Actions 51357866170 测试和发布成功。官网及后台 version.txt 均返回 876476b40d6a27b8191f425b4bde6173ecd95d38。官网、后台登录页、签署页面和 JS/CSS 返回 200，未登录后台返回 302，无效签署链接返回 404。沿用主机发布前备份校验，未独立读取私有桶备份日志。未向真实客户发信或签署。
+
+## 客户归档 / Customer archive
+
+从 1d8809a 开发。Customers 默认只显示未归档客户，双确认，状态多选，归档置底。迁移 0028 在 API 更新前执行，旧版可忽略新列，回退保留数据。Chrome、Edge、Firefox、WebKit 本地验证 1366 和 390 布局、归档、筛选及关联订单、发票、预约。未测 Safari 真机。
+
+Customers hides archived profiles by default. Apply migration 0028 before deploying the API. Keep the column on rollback.

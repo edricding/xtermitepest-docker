@@ -119,3 +119,9 @@ settings.contactCaptcha 独立 JSON 记录包含 key、secret（使用 mailer._c
 Authenticated POST `/api/services/<uuid>/invite` accepts the current service revision and an email boolean. Only the admin or assigned technician can invite for an unsigned inspection. For email delivery, recipient defaults to the customer email when omitted. An explicit recipient must be a valid email address. Overrides apply to this invitation and its signed report only. Issuing a link invalidates any earlier link even if SMTP later fails.
 
 POST `/api/pdf/remote/{view,photo,sign,pdf}` accepts a form token from the URL fragment. Photos use a zero-based index. Signing requires a name, agree=yes and a drawn PNG signature. Set lang=zh for Chinese consent. The server uses the saved inspection and quote. The signed link provides only signed status and the verified PDF. Never log form bodies or share invite URLs in support tickets.
+
+## 客户归档 / Customer archive
+
+管理员 POST /api/customers/{uuid}/archive，JSON 传 confirmed=true 和 revision。未确认 400，Staff 403，资料过期 409，成功或已归档 204。列表与保存响应含 archived。
+
+Admins must confirm the current revision. Archived customers remain available for bookings and duplicate checks.

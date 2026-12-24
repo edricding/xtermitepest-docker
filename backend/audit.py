@@ -73,7 +73,7 @@ SCHEMAS = {
     'customers': {
         'name': None, 'phone': None, 'email': None, 'address': None, 'avatar': None,
         'notes_recorded': None, 'notes_changed': None, 'duplicate_confirmed': None,
-        'matched_customer_ids': [None], 'source_enquiry_id': None,
+        'archived': None, 'matched_customer_ids': [None], 'source_enquiry_id': None,
     },
     'enquiries': {
         'title': None, 'handled': None, 'customer_id': None, 'customer_name': None,

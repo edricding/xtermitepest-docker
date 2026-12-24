@@ -138,3 +138,9 @@
 - [x] 真实浏览器操作账号、客户预约和 Availability、后续单、初检与库存/自定义行/照片、鼠标和 CDP 触摸签名、发票、验收、归档 PDF、通知、设置同步、支出、工资及财务下钻。
 - [x] F04 服务归档故障映射为 503，隔离测试保留服务文件并取消冒烟测试的错误豁免。
 - [ ] 生产/等价前置环境的真实 GCS、SMTP、HTTPS/域名与缓存、目标其他浏览器/物理手机/屏幕阅读器、真实数据和规模、备份升级回滚未验证；不得由本次前端验收推定已完成。
+
+## 客户归档 / Customer archive
+
+上线前备份，核对 0028 迁移和 Safari 真机操作。
+
+Before release, verify the backup, migration 0028 and Safari on device.

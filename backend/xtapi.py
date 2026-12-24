@@ -317,10 +317,36 @@ def release_customer_write_lock(cur):
 def customers():
     with db() as conn, conn.cursor() as cur:
         if identity(cur)[1]!='admin': abort(403)
-        cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers ORDER BY name,id')
-        response = app.json.response([customer_record(row) for row in cur.fetchall()])
+        cur.execute(f'SELECT {CUSTOMER_COLUMNS},archived FROM customers ORDER BY name,id')
+        response = app.json.response([dict(customer_record(row[:-1]), archived=bool(row[-1])) for row in cur.fetchall()])
         response.headers['Cache-Control'] = 'private, no-store'
         return response
+
+@app.post('/api/customers/<uuid:customer_id>/archive')
+def archive_customer(customer_id):
+    uid = str(customer_id)
+    with db() as conn, conn.cursor() as cur:
+        conn.begin()
+        actor, role = identity(cur)
+        if role != 'admin':
+            abort(403)
+        data = request.get_json()
+        if not isinstance(data, dict) or data.get('confirmed') is not True:
+            abort(400)
+        cur.execute(f'SELECT {CUSTOMER_COLUMNS},archived FROM customers WHERE id=%s FOR UPDATE', (uid,))
+        row = cur.fetchone()
+        if not row:
+            abort(404)
+        if row[-1]:
+            return '', 204
+        if customer_record(row[:-1])['revision'] != data.get('revision'):
+            abort(409)
+        cur.execute('UPDATE customers SET archived=1 WHERE id=%s', (uid,))
+        audit.record(cur, actor, 'customers', 'archived', 'customer', uid, row[1],
+                     f'Archived customer {row[1]}', f'归档客户 {row[1]}',
+                     before={'archived': False}, after={'archived': True})
+        conn.commit()
+        return '', 204
 
 @app.post('/api/customers/duplicate-check')
 def check_customer_duplicates():
@@ -395,10 +421,11 @@ def save_customer(customer_id=None):
             action = 'edit' if customer_id else 'create'
             target = uid if customer_id else None
             if customer_id:
-                cur.execute(f'SELECT {CUSTOMER_COLUMNS} FROM customers WHERE id=%s FOR UPDATE',(uid,))
+                cur.execute(f'SELECT {CUSTOMER_COLUMNS},archived FROM customers WHERE id=%s FOR UPDATE',(uid,))
                 row = cur.fetchone()
                 if not row:
                     abort(404)
+                archived = bool(row[-1])
                 if customer_record(row)['revision'] != data.get('revision'):
                     abort(409)
                 previous_customer = dict(zip(CUSTOMER_COLUMNS.split(','), row))
@@ -466,7 +493,7 @@ def save_customer(customer_id=None):
                              f"Created customer {values['name']} from enquiry",f"从客户留言创建客户 {values['name']}",
                              before={'customer_id':None},after={'customer_id':uid,'customer_name':values['name']})
             conn.commit()
-            return customer_record((uid,*values.values())), 200 if customer_id else 201, CUSTOMER_NO_STORE
+            return dict(customer_record((uid,*values.values())), archived=archived if customer_id else False), 200 if customer_id else 201, CUSTOMER_NO_STORE
         except Exception:
             conn.rollback()
             raise

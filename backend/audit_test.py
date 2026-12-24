@@ -49,6 +49,27 @@ def scalar(sql, params=()):
     return rows[0][0] if rows else None
 
 
+def check_customer_archive(manager, staff, created):
+    uid = created['id']
+    url = '/api/customers/'+uid+'/archive'
+    body = dict(confirmed=True, revision=created['revision'])
+    ok(staff.post(url, json=body), 403)
+    ok(manager.post(url, json=dict(body, confirmed=False)), 400)
+    ok(manager.post(url, json=dict(body, revision='stale')), 409)
+    try:
+        with patch.object(audit, 'record', side_effect=RuntimeError('audit insert failed')):
+            assert manager.post(url, json=body).status_code == 500
+    except RuntimeError as error:
+        assert str(error) == 'audit insert failed'
+    assert scalar('SELECT archived FROM customers WHERE id=%s', (uid,)) == 0
+    for _ in range(2):
+        ok(manager.post(url, json=body), 204)
+    rows = ok(manager.get('/api/customers'), 200).get_json()
+    assert next(c for c in rows if c['id'] == uid)['archived'] is True
+    assert scalar("SELECT COUNT(*) FROM audit_logs WHERE module='customers' AND action='archived' "
+                  "AND entity_id=%s AND JSON_EXTRACT(after_data,'$.archived')=true", (uid,)) == 1
+
+
 def main():
     manager = login('admin@example.invalid', password)
     from audit import validate_schema
@@ -143,7 +164,11 @@ def main():
     assert scalar('SELECT phone FROM customers WHERE id=%s', (created['id'],)) == phone_one
     assert scalar("SELECT COUNT(*) FROM audit_logs WHERE module='customers' AND action='updated' AND entity_id=%s",
                   (created['id'],)) == 0
-    ok(manager.put('/api/customers/'+created['id'], json=changed_payload), 200)
+    changed = ok(manager.put('/api/customers/'+created['id'], json=changed_payload), 200).get_json()
+    check_customer_archive(manager, staff, changed)
+    edited = ok(manager.put('/api/customers/'+created['id'],
+                            json=dict(changed_payload, revision=changed['revision'])), 200).get_json()
+    assert edited['archived'] is True
     ok(staff.post('/api/logout', json={}), 204)
     ok(manager.post('/api/accounts/status', json=dict(id=staff_id, active='no')), 204)
     ok(manager.post('/api/accounts/status', json=dict(id=staff_id, active='yes')), 204)

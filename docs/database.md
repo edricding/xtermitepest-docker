@@ -202,3 +202,9 @@ inspection_items.parent_id 对应 inspections.id（每次保存的新版本）�
 
 One row per inspection revision stores the signing token hash, UTC expiry, recipient and completion flag. Only the current inspection is accessible. Remote completion grants read-only access to the archived signed PDF after expiry.
 Migration 0027 stores a hash of the registered email at invitation time. A later profile email change suppresses the signed report email even when a temporary recipient was used.
+
+## 客户归档 / Customer archive
+
+0028 新增 customers.archived，默认 false。历史客户不变，不改任何关联外键。
+
+The archive flag defaults to false. Service and invoice links stay intact.

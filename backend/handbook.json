@@ -74,6 +74,10 @@
         "Search Customers by phone and email first. Choose New customer here or on the dashboard. Enter name, phone and address. Email, avatar and notes are optional. Save and use the eye to see the profile and service history. Find a visit by date and time. Follow-up plans appear in orange. Select the service code to open the details."
       ],
       [
+        "管理员在客户管理中点击归档图标，核对姓名和电话后确认两次。找不到客户时，在状态筛选中勾选归档客户。两项都选时，归档客户排在最后。预约仍可搜索，原订单和发票照常打开。",
+        "In Customers, select Archive customer. Check the name and phone number and confirm twice. To find a hidden customer, select Archived customers in the status filter. With both options checked, archived customers appear last. You can still find them in Book service and open their orders and invoices."
+      ],
+      [
         "澳洲手机号 04 开头与对应的 +61 格式会匹配。邮箱忽略大小写。电话或邮箱任一相同都要核对，尤其注意家庭共用电话和公司前台邮箱。",
         "An Australian 04 mobile can match its +61 equivalent. Email matching ignores case. Check either kind of match, especially shared family phones or a company reception address."
       ],
