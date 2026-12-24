@@ -273,7 +273,7 @@
       </select>
       <div class="input-group notification-date">
        <span class="input-group-text">${icon('calendar-event')}</span>
-       <input id="notification-range" class="form-control" value="${esc(state.filters.from?state.filters.from+(state.filters.to&&state.filters.to!==state.filters.from?' to '+state.filters.to:''):'')}" placeholder="${tr('Received date range','接收日期范围')}" aria-label="${tr('Received date range','接收日期范围')}" autocomplete="off">
+       <input id="notification-range" class="form-control" placeholder="${tr('Received date range','接收日期范围')}" aria-label="${tr('Received date range','接收日期范围')}" autocomplete="off">
       </div>
       <button type="button" id="notification-reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button>
      </div>
@@ -328,12 +328,12 @@
   const line=(symbol,value)=>{if(value)lines.push(`<span>${icon(symbol)}${esc(value)}</span>`)};
   if(item.type==='service.assigned'){
    line('calendar-event',serviceWhen(data.day,data.time));
-   line('bug',data.pest);
+   line('bug',fieldPest(data.pest));
   }else if(item.type==='inspection.signed'){
    line('writing-sign',stamp(data.signedAt));
    line('receipt',tr('Quote ','报价 ')+money(Number(data.quoteCents)||0));
   }else if(item.type==='followup.required'){
-   line('bug',data.pest);
+   line('bug',fieldPest(data.pest));
    line('clock',data.plan);
   }else line('info-circle',summaryFor(item));
   return `<article class="ph-message">
@@ -400,8 +400,9 @@
   const input=document.getElementById('notification-range');
   if(!input)return;
   datePicker=flatpickr(input,{
-   mode:'range',locale:zh?'zh':'default',disableMobile:true,monthSelectorType:'static',dateFormat:'Y-m-d',
-   defaultDate:state.filters.from?[state.filters.from,state.filters.to||state.filters.from]:[],
+   mode:'range',locale:staffPhone()?fieldDateLocale():zh?'zh':'default',disableMobile:true,monthSelectorType:'static',
+   dateFormat:staffPhone()?tr('d/m/Y','Y/m/d'):'Y-m-d',
+   defaultDate:state.filters.from?[state.filters.from,state.filters.to||state.filters.from].map(day=>flatpickr.parseDate(day,"Y-m-d")):[],
    onChange:(dates)=>{
     if(silentDate)return;
     state.filters.from=dates[0]?datePicker.formatDate(dates[0],'Y-m-d'):'';

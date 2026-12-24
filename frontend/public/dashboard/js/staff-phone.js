@@ -50,12 +50,21 @@ function phRow(db,v,kind){
  return `<article class="ph-row"><a href="${bill?invoiceLink(v):'#'+kind+'/detail/'+encodeURIComponent(v.id)}">
  <div class="ph-line"><b>${bill?money(v.cents):esc(v.time||'—')}</b><small>${date}</small>${statusDot(state,bill?billingStates:stages)}</div>
  <strong>${esc(owner(db,v))}</strong>
- <span>${esc(bill?v.invoiceNo:v.pest||v.issue)}</span>
+ <span>${esc(bill?v.invoiceNo:fieldPest(v.pest)||v.issue)}</span>
  <small>${bill?dueLabel+' · '+fmt(v.payBy):esc(v.place)}</small>
  ${kind==='visits'?`<small>${esc(v.code)}</small>`:''}
  ${v.plan&&!bill?`<span class="ph-plan">${icon('clock')} ${esc(v.plan)}</span>`:''}
  ${icon('chevron-right')}</a>
  ${kind==='visits'&&documentsAction(v)?`<a class="ph-doc" href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>`:''}</article>`;
+}
+function fieldPest(value){
+ if(!value||!staffPhone())return value;
+ const {keys,custom}=bookingPests(value);
+ return keys.map(k=>k==='other'?custom:pestChoices[k]).join(' · ');
+}
+function fieldDateLocale(){
+ if(!zh)return flatpickr.l10ns.default;
+ return {...flatpickr.l10ns.zh,rangeSeparator:' 至 ',yearAriaLabel:'年份',monthAriaLabel:'月份',hourAriaLabel:'小时',minuteAriaLabel:'分钟',toggleTitle:'切换',scrollTitle:'滚动调整'};
 }
 function phHome(db){
  const day=today(),tasks=currentTasks(db),jobs=tasks.filter(v=>v.day===day),follow=pending(db);
@@ -66,7 +75,7 @@ function phHome(db){
  <h1>${tr('Hi, ','你好，')}${esc(myAccount().name)}</h1></div>
  <section class="ph-hero">
  ${next?`<a href="#tasks/detail/${next.id}"><div class="ph-line"><span>${next.day===day?tr('Today','今天'):fmt(next.day)}</span> <b>${esc(next.time)}</b><span>${stages[stageOf(next)]}</span></div>
- <h2>${esc(owner(db,next))} ${icon('chevron-right')}</h2><p>${esc(next.pest)}</p><small>${esc(next.place)}</small></a>${phContact(next,c)}`:
+ <h2>${esc(owner(db,next))} ${icon('chevron-right')}</h2><p>${esc(fieldPest(next.pest))}</p><small>${esc(next.place)}</small></a>${phContact(next,c)}`:
  `<h2>${tr('No current tasks','暂无当前任务')}</h2><a href="#calendar">${labels.calendar} ${icon('chevron-right')}</a>`}
  </section>
  <div class="ph-counts">${[['tasks',labels.tasks,tasks.length],['visits/pending',tr('Follow-ups','待跟进'),follow.length],['invoices',tr('Unpaid','待收款'),bills.length]].map(([id,label,n])=>`<a href="#${id}"><b>${n}</b>${label}</a>`).join('')}</div>
@@ -103,7 +112,7 @@ function phList(db){
   const list=source.filter(v=>{
    const date=bill?v.issuedOn:v.day;
    return (!f.from||date>=f.from)&&(!f.to||date<=f.to)&&(!f.states.length||f.states.includes(bill?invoiceStatus(v):stageOf(v)))&&
-    [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,v.cents/100].join(' ').toLowerCase().includes(term);
+    [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,fieldPest(v.pest),v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,v.cents/100].join(' ').toLowerCase().includes(term);
   });
   $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(' results',' 条');
   $('#ph-results').innerHTML=(list.slice(0,f.limit).map(v=>phRow(db,v,page)).join('')||phEmpty(tr('No matching records','暂无匹配记录')))+
@@ -120,7 +129,7 @@ function phList(db){
  for(const input of root.querySelectorAll('.ph-dates input')){
   const key=input.name;
   flatpickr(input,{
-   disableMobile:true,locale:zh?'zh':'default',monthSelectorType:'static',
+   disableMobile:true,locale:fieldDateLocale(),monthSelectorType:'static',
    dateFormat:zh?'Y/m/d':'d/m/Y',
    defaultDate:f[key]?flatpickr.parseDate(f[key],'Y-m-d'):undefined,
    onChange:([date],_,picker)=>{
@@ -136,7 +145,7 @@ function phService(db,v,c,tools,billing,history){
  const signed=approved(v),r=v.inspectionReport;
  return `<article class="order-detail ph-service">
  <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${stages[stageOf(v)]}</span></div>
- <h2>${esc(c.name)}</h2><p>${esc(v.pest||v.issue)}</p><small>${esc(v.place)}</small>
+ <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}</div>
  <div class="ph-actions">${tools}</div>
  <small>${esc(v.code)} · ${esc(myAccount().name)}</small>

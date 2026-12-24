@@ -731,7 +731,7 @@ function visitHistory(db,current){
    <div class="d-flex flex-wrap align-items-center gap-2">
     <span class="text-muted">${i?tr('Follow-up ','第 ')+i+(zh?' 次跟进':''):tr('Original service','首次服务')}</span>
     ${code} ${statusDot(stageOf(v))}</div>
-   <div class="text-muted mt-1">${fmt(v.day)} ${esc(v.time)} · ${esc(v.pest||v.issue)} · ${esc(db.accounts.find(a=>a.id===v.staff)?.name||'—')}</div>
+   <div class="text-muted mt-1">${fmt(v.day)} ${esc(v.time)} · ${esc(fieldPest(v.pest)||v.issue)} · ${esc(db.accounts.find(a=>a.id===v.staff)?.name||'—')}</div>
    ${[v.result||v.work,v.plan].filter(Boolean).map(text=>`<p class="mt-1 mb-0 text-break">${esc(text)}</p>`).join('')}
   </li>`;
  }).join('');
@@ -2557,13 +2557,13 @@ function attachPickers(dialog,form,booking){
    const type=input.getAttribute('type'),time=type!=='date',onlyTime=type==='time';
    input.dataset.provider=onlyTime?'timepickr':'flatpickr';
    input.type='text';
-   input.placeholder=onlyTime?'HH:mm':tr('Select date','选择日期');
+   input.placeholder=onlyTime?tr('HH:mm','时:分'):tr('Select date','选择日期');
    const fp=flatpickr(input,{
      ...(booking&&input.name==='day'?visitDateMarkers(form,booking):{}),
-     monthSelectorType:'static',locale:zh?'zh':'default',disableMobile:true,appendTo:dialog,position,
+     monthSelectorType:'static',locale:staffPhone()?fieldDateLocale():zh?'zh':'default',disableMobile:true,appendTo:dialog,position,
      noCalendar:onlyTime,enableTime:time,time_24hr:true,altInput:true,
      dateFormat:onlyTime?'H:i':time?'Y-m-d\\TH:i':'Y-m-d',
-     altFormat:onlyTime?'H:i':tr('d M, Y','Y年m月d日')+(time?' H:i':''),
+     altFormat:onlyTime?'H:i':(staffPhone()?tr('d/m/Y','Y/m/d'):tr('d M, Y','Y年m月d日'))+(time?' H:i':''),
      onReady:(_,__,instance)=>{
        instance.altInput.setAttribute('aria-label',input.parentElement.querySelector('label').textContent.trim());
      },
