@@ -164,10 +164,10 @@ def main():
     assert scalar('SELECT phone FROM customers WHERE id=%s', (created['id'],)) == phone_one
     assert scalar("SELECT COUNT(*) FROM audit_logs WHERE module='customers' AND action='updated' AND entity_id=%s",
                   (created['id'],)) == 0
-    changed = ok(manager.put('/api/customers/'+created['id'], json=changed_payload), 200).get_json()
-    check_customer_archive(manager, staff, changed)
+    saved_customer = ok(manager.put('/api/customers/'+created['id'], json=changed_payload), 200).get_json()
+    check_customer_archive(manager, staff, saved_customer)
     edited = ok(manager.put('/api/customers/'+created['id'],
-                            json=dict(changed_payload, archived=False, revision=changed['revision'])), 200).get_json()
+                            json=dict(changed_payload, archived=False, revision=saved_customer['revision'])), 200).get_json()
     assert edited['archived'] is True
     ok(staff.post('/api/logout', json={}), 204)
     ok(manager.post('/api/accounts/status', json=dict(id=staff_id, active='no')), 204)
