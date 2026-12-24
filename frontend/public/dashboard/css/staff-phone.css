@@ -239,3 +239,16 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 
 .staff-phone .ph-doc-actions .btn-light{background:#d8e3ee!important;border:1px solid #b8cadd!important;color:#152b42!important}
 .staff-phone .ph-doc-actions .btn-light:active{background:#c1d3e4!important}
+
+.staff-phone .invoice-actions .ph-doc-actions{
+ grid-column:1/-1;
+ display:grid;
+ grid-template-columns:auto 1fr 1fr;
+ gap:6px;
+}
+.staff-phone .invoice-actions .ph-doc-actions .btn{
+ gap:5px;
+ padding-inline:clamp(6px,2.5vw,14px);
+ white-space:nowrap;
+}
+.staff-phone .invoice-actions .ph-doc-actions .btn:only-child{grid-column:1/-1}
