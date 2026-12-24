@@ -375,3 +375,7 @@ The remote report and signature dialog suppress text selection except in the nam
 ## v1.7.5 Stable 发布准备
 
 客户归档与远程签署防误选。隔离目录比对 876476b，未包含 Staff 手机端开发。Chrome、Edge、Firefox 和 WebKit 已通过中英文、桌面与手机宽度回归及已签 PDF 重开。Safari 真机待验证。主机备份校验后执行 0028，回退保留新增列。
+
+## v1.7.5 Stable 已上线
+
+GitHub Actions 51536535268 通过。修复整份客户资料回传的兼容问题和审计测试变量冲突。官网、后台 version.txt 均为 f15afa5a4794ee35d066100079bcbf50f4d4d11e。官网、登录、签署页 200，签署 CSS 和 JS 已更新。匿名后台 302，客户接口 401。沿用主机自动备份回读校验，未独立读取私有桶日志。未操作生产客户数据。
