@@ -218,3 +218,11 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .staff-phone .ph-message .btn{min-height:44px;background:#edf3f8;color:#244863;border:0}
 }
 @media screen { .staff-phone #notification-results{scroll-margin-top:calc(var(--top) + 8px)} }
+@media screen {
+.ph-dates .ph-date{display:block;position:relative}
+.ph-dates .ph-date input{padding:0 22px 0 0;cursor:pointer;font-variant-numeric:tabular-nums}
+.ph-date i{position:absolute;right:0;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.staff-phone .ph-date input::placeholder{color:var(--muted);opacity:1}
+.staff-phone .flatpickr-calendar.open{z-index:1030}
+@media(max-width:350px){.ph-dates{grid-template-columns:1fr}}
+}

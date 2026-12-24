@@ -1994,6 +1994,7 @@ function serviceSnapshot(db,markup){
 }
 function drawPortal(db){
  displayedService='';
+ clearFieldDates();
  rangePicker?.destroy();
  rangePicker=null;
  paymentCleanup?.();paymentCleanup=null;

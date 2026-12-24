@@ -390,3 +390,4 @@ Field preview only. Release both components together on HTTPS. Before rolling ba
 
 ### XT Field 移动端布局复核
 桌面导航仅在普通后台创建。外勤空列表置顶，报价与照片分隔 14px，筛选重置靠右，单页通知隐藏分页。Chrome、Firefox、Edge、WebKit 通过刷新 DOM、间距、模拟多页翻页和桌面导航回归。未测 iPhone 真机。
+XT Field 任务、记录和发票日期选择器跟随界面语言。Chrome、Edge、Firefox、WebKit 双语选取与重置通过。

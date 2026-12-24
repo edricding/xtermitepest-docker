@@ -78,7 +78,11 @@ function phHome(db){
  ${phHeading(labels.invoices,'invoices')}${bills.slice(0,3).map(v=>phRow(db,v,'invoices')).join('')||phEmpty(tr('No unpaid invoices','暂无待收款发票'))}`;
 }
 const phoneFilters=new Map();
+function clearFieldDates(){
+ document.querySelectorAll('.ph-dates input').forEach(input=>input._flatpickr?.destroy());
+}
 function phList(db){
+ clearFieldDates();
  const bill=page==='invoices',follow=location.hash==='#visits/pending';
  const source=bill?invoices(db).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn)):page==='tasks'?currentTasks(db):follow?pending(db):recent(db);
  const key=page+(follow?'/pending':'');
@@ -91,7 +95,7 @@ function phList(db){
  <div class="ph-search">${icon('search')}<input type="search" aria-label="${tr('Search','搜索')}" placeholder="${tr('Name, address or reference','姓名、地址或编号')}" value="${esc(f.q)}"></div>
  <details class="ph-filter"><summary>${icon('filter')} ${tr('Filters','筛选')}<span></span></summary>
  <div class="ph-options">${Object.entries(choices).map(([id,label])=>`<label><input type="checkbox" value="${id}" ${f.states.includes(id)?'checked':''}>${label}</label>`).join('')}</div>
- <div class="ph-dates">${[['from',tr('From','从')],['to',tr('To','至')]].map(([k,l])=>`<label>${l}<input type="date" name="${k}" value="${f[k]}"></label>`).join('')}</div>
+ <div class="ph-dates">${[['from',tr('From','从')],['to',tr('To','至')]].map(([k,l])=>`<label>${l}<span class="ph-date"><input type="text" name="${k}" aria-label="${l}" placeholder="${tr('DD/MM/YYYY','年/月/日')}" readonly>${icon('calendar-event')}</span></label>`).join('')}</div>
  <button type="button" class="btn btn-light">${tr('Reset filters','重置筛选')}</button></details>
  <div id="ph-results"></div>`;
  function draw(){
@@ -109,10 +113,22 @@ function phList(db){
  }
  $('.ph-search input').oninput=e=>{f.q=e.target.value;f.limit=20;draw()};
  $('.ph-filter').onchange=e=>{
-  if(e.target.type==='date')f[e.target.name]=e.target.value;
+  if(e.target.type!=='checkbox')return;
   f.states=[...root.querySelectorAll('.ph-options input:checked')].map(i=>i.value);
   f.limit=20;draw();
  };
+ for(const input of root.querySelectorAll('.ph-dates input')){
+  const key=input.name;
+  flatpickr(input,{
+   disableMobile:true,locale:zh?'zh':'default',monthSelectorType:'static',
+   dateFormat:zh?'Y/m/d':'d/m/Y',
+   defaultDate:f[key]?flatpickr.parseDate(f[key],'Y-m-d'):undefined,
+   onChange:([date],_,picker)=>{
+    f[key]=date?picker.formatDate(date,'Y-m-d'):'';
+    f.limit=20;draw();
+   }
+  });
+ }
  $('.ph-filter button').onclick=()=>{phoneFilters.delete(key);phList(db)};
  draw();
 }
