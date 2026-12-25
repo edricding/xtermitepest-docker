@@ -470,3 +470,7 @@ Field profiles now show contact actions and visit history. Browser tests covered
 ### Field workspace preference (development)
 v1.8.5 已核对生产版本 ece312c。后续开发版按当前设备和账号保存管理员上次打开的工作区，启动和登录均先核对服务端权限。Staff 无切换入口。无迁移，不保存凭据或业务内容。
 Chrome, Edge, Firefox and WebKit passed local workspace switching, relaunch, logout, account isolation and Staff fallback from a direct Admin URL. No change to desktop routing or the production release.
+
+### v1.8.6
+PWA 启动与业务加载使用 X-dark-2 的黑色矢量标志，白底，启动淡出 320 ms。ReactDrops Liquid Glass Logo 浅色模式、深度 2.9，白底逐帧导出，49 帧按 7 × 7 排列。iOS 启动图覆盖 12 种规格。Chrome、Firefox、Edge、WebKit 验证登录、模拟独立窗口居中、淡出、业务遮罩、工作区恢复、员工权限、客户档案和 PDF 预览。未测真机 Safari。
+The Field launcher shares a white liquid glass X with busy states. The animation uses a local WebP sprite with an SVG fallback. No new runtime dependencies, API or schema changes. Deployment verifies a pre-release database backup before switching images. Roll back to the previous image pair if needed.

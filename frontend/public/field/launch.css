@@ -1,22 +1,35 @@
 html[data-field]{scroll-behavior:auto!important}
-html[data-field]:has(#launch:not([hidden])),html[data-field] body:has(#launch:not([hidden])){background:#050918;overflow:hidden!important;scrollbar-width:none}
-html[data-field]:has(#launch:not([hidden]))::-webkit-scrollbar{display:none}
-#launch{position:fixed;inset:0;z-index:10000;box-sizing:border-box;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;justify-items:center;align-content:start;gap:16px;background:#050918;color:white;text-align:center;padding:calc(50dvh + 84px - var(--launch-offset,0px)) 24px 24px;overflow:hidden}
+html[data-field]:has(#launch:not([hidden])){overflow:hidden!important;scrollbar-width:none}
+#launch,.field-busy{
+ position:fixed;inset:0;z-index:10000;background:#fff;overflow:hidden;
+ display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;
+ color:#16283e;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
 .launch-mark{
- position:fixed;top:calc(50% - var(--launch-offset,0px));left:50%;
- transform:translate3d(-50%,-50%,0);width:160px;height:160px;margin:0;
- background:url(/field/neon-cover.webp) center/cover;
- -webkit-mask-image:radial-gradient(circle closest-side,black 91%,transparent 100%);
- mask-image:radial-gradient(circle closest-side,black 91%,transparent 100%);
+ position:absolute;top:calc(50% - var(--launch-offset,0px));left:50vw;
+ transform:translate(-50%,-50%);width:144px;height:144px;
+ background:url(/field/x-still.svg) center/65% no-repeat;
 }
-@media(prefers-reduced-motion:reduce){#launch progress{visibility:hidden}}
-@supports not (height:100dvh){#launch{padding-top:calc(50vh + 84px - var(--launch-offset,0px))}}
-#launch progress{margin:0;padding:0;border:0;width:144px;height:5px;accent-color:#ffad3c}
-#launch [role=status]{color:#d9e3ee;font-size:15px;line-height:1.5}
-#launch button{color:#050918;width:auto;min-width:140px;margin:0}
-
+#launch [role=status]:empty,#launch[hidden],#launch [hidden],#launch:has(button:not([hidden])) .launch-mark{display:none!important}
+#launch [role=status]{max-width:290px}
+#launch button{color:#16283e;background:#ffb342;border:0;border-radius:12px;min-height:46px;width:auto;min-width:140px;margin:0}
+html[data-field] :is(.portal-busy,.spinner-border,.notification-loading){opacity:0!important;pointer-events:none;animation:none}
+.field-busy{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s}
+.field-busy .launch-mark{animation-play-state:paused}
+body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner-border,button .spinner-border,.notification-loading)>.field-busy{
+ visibility:visible;opacity:1;pointer-events:auto;transition-delay:.12s;
+}
 @media(prefers-reduced-motion:no-preference){
- #launch .launch-mark{background-image:url(/field/neon.webp),url(/field/neon-cover.webp)}
+ html:not(.glass-fallback) .launch-mark{
+  background-image:url(/field/x-liquid.webp);background-size:700% 700%;background-position:0 0;
+  animation:glass-x .233333s steps(7,jump-none) 7 forwards,glass-y 1.633331s steps(7,jump-none) forwards;
+ }
+ html:not(.glass-fallback) .field-busy .launch-mark{animation:none;background-position:100% 100%}
+ html:not(.glass-fallback) body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner-border,button .spinner-border,.notification-loading)>.field-busy .launch-mark{
+  animation:glass-x .233333s steps(7,jump-none) 7 forwards,glass-y 1.633331s steps(7,jump-none) forwards;
+ }
+ @keyframes glass-x{from{background-position-x:0%}to{background-position-x:100%}}
+ @keyframes glass-y{from{background-position-y:0%}to{background-position-y:100%}}
 }
-#launch progress{appearance:auto}
-#launch[hidden],#launch [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.field-busy{transition:none}}
+@media print{.field-busy{display:none}}

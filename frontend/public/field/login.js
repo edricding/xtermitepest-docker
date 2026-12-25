@@ -19,16 +19,16 @@ function paint(){
 }
 paint();
 const signIn=document.querySelector('#sign-in'),launch=document.querySelector('#launch');
-const retry=launch.querySelector('button'),statusText=launch.querySelector('[role=status]'),progress=launch.querySelector('progress');
+const retry=launch.querySelector('button'),statusText=launch.querySelector('[role=status]');
 retry.textContent=local('Try again','重新尝试');
 
 function loading(message){
  signIn.hidden=true;
  if(launch.hidden){launch.hidden=false;launch.started=performance.now();}
  retry.hidden=true;
- progress.hidden=false;
- progress.setAttribute('aria-label',message);
- statusText.textContent=message;
+
+ launch.setAttribute('aria-label',message);
+ statusText.textContent='';
 }
 async function openHome(data){
  loading(local('Opening XTERMITE…','正在进入外勤版…'));
@@ -73,7 +73,7 @@ async function openHome(data){
   await Promise.all(resources);
  }catch{
   if(!launch.isConnected)return;
-  progress.hidden=true;
+
   statusText.textContent=local('Could not open XTERMITE. Check your connection.','无法打开 XTERMITE，请检查网络。');
   const button=launch.querySelector('button')||launch.appendChild(retry);
   button.hidden=false;
@@ -91,11 +91,9 @@ async function checkSession(){
    if(data.field===true)return openHome(data);
    if(data.field!==false)throw Error();
   }else if(response.status!==401&&response.status!==403)throw Error();
-  document.documentElement.style.removeProperty('background-color');
-  launch.hidden=true;
-  signIn.hidden=false;
+  await window.fadeFieldLaunch(launch,false);
  }catch{
-  progress.hidden=true;
+
   statusText.textContent=local('Could not check your session. Check your connection and try again.','暂时无法检查登录状态，请检查网络后重试。');
   retry.hidden=false;
  }finally{clearTimeout(timer)}
@@ -107,7 +105,7 @@ form.onsubmit=async e=>{
  if(submit.disabled)return;
  alertText.textContent='';
  if(reset&&first.value!==second.value){alertText.textContent=local('Passwords do not match.','两次密码不一致。');return}
- submit.disabled=true;submit.textContent=local('Please wait…','请稍候…');
+ submit.disabled=true;loading('Signing in');
  try{
   const response=await fetch(reset?'/api/accounts/complete-reset':'/api/login',{
    method:'POST',headers:{'Content-Type':'application/json'},
@@ -120,11 +118,14 @@ form.onsubmit=async e=>{
   if(response.headers.get('X-Password-Change-Required')){
    reset=true;
    for(const input of [first,second]){input.value='';input.type='password';input.autocomplete='new-password';input.minLength=12;input.maxLength=128}
-   first.focus();return;
+   await window.fadeFieldLaunch(launch,false);first.focus();return;
   }
   form.reset();await checkSession();
  }catch{alertText.textContent=local('Check your connection and try again.','请检查网络后重试。')}
- finally{submit.disabled=false;paint()}
+ finally{
+  if(launch.isConnected&&signIn.isConnected&&signIn.hidden&&retry.hidden)await window.fadeFieldLaunch(launch,false);
+  submit.disabled=false;paint();
+ }
 };
 
 })();

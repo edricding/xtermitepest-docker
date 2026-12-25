@@ -26,11 +26,11 @@
   }catch{return '1'}
  };
  document.documentElement.setAttribute('data-field','');
- document.documentElement.style.backgroundColor='#050918';
+ document.documentElement.style.backgroundColor='#ffffff';
  for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=180'],['manifest','/field/app.webmanifest']]){
   document.head.append(Object.assign(document.createElement('link'),{rel,href}));
  }
- for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#050918']]){
+ for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#ffffff']]){
   document.head.append(Object.assign(document.createElement('meta'),{name,content}));
  }
  for(const type of ['gesturestart','touchmove'])document.addEventListener(type,e=>{
@@ -48,25 +48,47 @@
  requestAnimationFrame(centerLaunch);
  window.visualViewport?.addEventListener("resize",centerLaunch);
  addEventListener('resize',centerLaunch);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ if(!reduced.matches){
+  const sheet=new Image();
+  sheet.onerror=()=>document.documentElement.classList.add('glass-fallback');
+  sheet.src='/field/x-liquid.webp';
+ }
+ window.fadeFieldLaunch=async (launch,remove)=>{
+  if(!reduced.matches){
+   const remaining=Math.max(0,launch.started+1650-performance.now());
+   await new Promise(resolve=>setTimeout(resolve,remaining));
+  }
+  document.documentElement.style.removeProperty('background-color');
+  if(!remove)document.getElementById('sign-in').hidden=false;
+  if(!reduced.matches){
+   const exit=launch.animate([{opacity:1},{opacity:0}],{duration:320,easing:'ease-in-out',fill:'forwards'});
+   await exit.finished.catch(()=>{});
+   exit.cancel();
+  }
+  if(remove)launch.remove();
+  else launch.hidden=true;
+ };
  window.mountFieldLaunch=()=>{
   if(!document.getElementById('launch'))document.body.insertAdjacentHTML('beforeend',`<div id="launch">
    <div class="launch-mark" role="img" aria-label="XTERMITE"></div>
- <progress aria-label="Loading"></progress>
  <div role="status" aria-live="polite"></div>
  <button type="button" hidden></button>
 </div>
 `);
   const launch=document.getElementById('launch');
-  launch.started??=performance.getEntriesByName('first-contentful-paint')[0]?.startTime||performance.now();
+  launch.started??=performance.now();
   if(work || location.pathname.startsWith('/dashboard/')){
    document.documentElement.dataset.sidenavSize='full';
    installBanner();
    launch.className='field-handoff';
-   launch.querySelector('[role=status]').textContent=new URLSearchParams(location.search).get('lang')==='zh'?'正在进入外勤版…':'Opening XTERMITE…';
    launch.querySelector('button')?.remove();
-   function motionDelay(){
-    return matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.max(0,launch.started+1600-performance.now());
-   }
+   // One screen-level indicator for overlapping photo, form and notification requests.
+   const busy=document.createElement('div');
+   busy.className='field-busy';
+   busy.setAttribute('aria-hidden','true');
+   busy.innerHTML='<div class="launch-mark"></div>';
+   document.body.append(busy);
    const timeout=setTimeout(()=>{
     document.documentElement.style.removeProperty('background-color');
     launch.remove();
@@ -78,12 +100,7 @@
    },30000);
    window.finishFieldLaunch=()=>{
     clearTimeout(timeout);
-    const delay=motionDelay();
-    setTimeout(()=>{
-     document.querySelector('meta[name=theme-color]').content='#ffffff';
-     document.documentElement.style.removeProperty('background-color');
-     launch.remove();
-    },delay);
+    window.fadeFieldLaunch(launch,true);
    };
   }
  };
