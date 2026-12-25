@@ -235,6 +235,8 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 
 .ph-apply{display:flex;justify-content:flex-end;gap:10px}
 .ph-filter .ph-apply button{margin:10px 0 0;min-height:44px}
+.staff-phone .ph-signed-actions{display:contents}
+.staff-phone .ph-signed-actions>span{margin-left:auto;white-space:nowrap}
 .ph-doc-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
 .ph-doc-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:1;min-height:44px}
 .ph-doc-actions .btn:first-child{flex-basis:100%}

@@ -28,7 +28,7 @@ function inspectionView(v){
  return `<div class="report-shell">
  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
  <a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')} ${tr('Service details','服务详情')}</a>
- <div class="d-flex align-items-center flex-wrap gap-3">${approvalStatus(v)}
+ <div class="${a&&staffPhone()?'ph-signed-actions':'d-flex align-items-center flex-wrap gap-3'}">${approvalStatus(v)}
  ${a?staffPhone()&&v.pdfUrl?phDocument(v,'inspection'):`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
  ${a?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
  <strong>${tr('Remote signature','远程签署')}</strong>

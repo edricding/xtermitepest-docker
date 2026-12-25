@@ -448,3 +448,5 @@ The workspace switcher offers Staff and Admin. Quick actions open New customer a
 Admin and Staff share the home greeting. Clients and Stock use the tab bar for navigation. Archived profiles offer Edit and Unarchive.
 
 外勤日历的状态标签与上午、下午分别同行靠右。Staff calendar badges align with their respective morning and afternoon rows.
+
+外勤初检报告的已签署状态与返回按钮同行靠右。The signed inspection status sits opposite the back button in the field app.
