@@ -8,19 +8,33 @@ function fieldManager(db){
   return items;
  });
  const stock=page==='inventory',clients=page==='customers';
+ const archived=people.filter(c=>c.archived).length;
  const link=(href,i,title,count)=>`<a href="#${href}"><i>${icon(i)}</i><strong>${title}</strong><span>${count}</span>${icon('chevron-right')}</a>`;
  if(page==='home'&&location.hash!=='#home?reports'){
-  root.innerHTML=`${phGreeting(today())}<section class="fm">
-  <div class="fm-quick"><small>QUICK ACTIONS</small><div>
+  const day=today(),jobs=db.visits.filter(v=>v.day===day).length;
+  const unpaid=invoices(db).filter(v=>['open','overdue'].includes(invoiceStatus(v))).length;
+  root.innerHTML=`${phGreeting(day)}<section class="fm fm-hub">
+  <div class="fm-quick"><div class="fm-totals">
+   <a href="#visits"><strong>${jobs}</strong>Today’s jobs</a>
+   <a href="#visits/pending"><strong>${pending(db).length}</strong>Follow-ups</a>
+   <a href="#invoices"><strong>${unpaid}</strong>Unpaid</a>
+  </div><div>
   <button data-kind="customers">${icon('user-plus')}New customer</button>
   <button data-kind="visits">${icon('calendar-plus')}Book service</button></div></div>
-  <h2>Operations</h2><nav>
-  ${link('customers','users','Customers',people.filter(c=>!c.archived).length)}
+  <h2>Operations</h2><nav class="fm-pair">
+  ${link('customers','users','Customers',people.length-archived)}
   ${link('inventory','box','Inventory',products.length)}</nav>
   <h2>Company records</h2><nav>
   ${link('visits','clipboard-list','Service records',db.visits.length)}
   ${link('home?reports','file-text','Reports',reports.length)}
   ${link('invoices','file-invoice','Invoices',invoices(db).length)}</nav></section>`;
+  for(const entry of root.querySelectorAll('.fm-totals a')){
+   entry.onclick=()=>{
+    const key=entry.hash.slice(1);
+    const date=key==='visits'?day:'';
+    phoneFilters.set(key,{q:'',from:date,to:date,states:key==='invoices'?['open','overdue']:[],limit:20});
+   };
+  }
   return;
  }
  const title=stock?'Inventory':clients?'Customers':'Reports';
@@ -29,17 +43,35 @@ function fieldManager(db){
  root.innerHTML=`<section class="fm">${stock||clients?'':`<a class="fm-back" href="#home">${icon('chevron-left')} Admin</a>`}
  <div class="fm-head"><h1>${title}</h1>${stock?'<button data-stock="new">+ New product</button>':clients?'<button data-kind="customers">+ New customer</button>':''}</div>
  <div class="ph-search">${icon('search')}<input type="search" aria-label="Search ${title}" placeholder="${stock?'Product or brand':clients?'Name, phone or address':'Customer, date or service code'}"></div>
- ${clients?'<label><input type="checkbox"> Include archived customers</label>':''}
+ ${clients?`<div class="fm-stock-tabs"><button aria-pressed="true">Active <span>${people.length-archived}</span></button><button aria-pressed="false">Archived <span>${archived}</span></button></div>`:''}
  ${stock?`<div class="fm-stock-tabs"><button aria-pressed="true">All products <span>${products.length}</span></button><button aria-pressed="false">Low stock <span>${products.filter(needsStock).length}</span></button></div>`:''}
  <div class="fm-results"></div></section>`;
- const list=root.querySelector('.fm-results'),input=root.querySelector('input'),arch=root.querySelector('[type=checkbox]');
- let lowOnly=false;
+ const list=root.querySelector('.fm-results'),input=root.querySelector('input');
+ let secondaryTab=false;
  const tabs=root.querySelectorAll('.fm-stock-tabs button');
  tabs.forEach((tab,index)=>tab.onclick=()=>{
-  lowOnly=index===1;
+  secondaryTab=index===1;
   tabs.forEach(el=>el.setAttribute('aria-pressed',String(el===tab)));
   show();
  });
+ if(clients)list.onclick=e=>{
+  const more=e.target.closest('[data-client-menu]');
+  if(!more)return;
+  const client=people.find(c=>String(c.id)===more.dataset.clientMenu);
+  const sheet=document.createElement('dialog');
+  sheet.className='fm-switch fm-product-sheet';
+  sheet.setAttribute('aria-labelledby','client-title');
+  sheet.innerHTML=`<form method="dialog"><header><h2 id="client-title">${esc(client.name)}</h2><button value="" aria-label="Close">${icon('x')}</button></header>
+  <button value="edit">${icon('pencil')} Edit customer</button>
+  <button value="${client.archived?'restore':'archive'}">${icon(client.archived?'arrow-back-up':'archive')} ${client.archived?'Unarchive':'Archive customer'}</button></form>`;
+  sheet.onclick=event=>{if(event.target===sheet)sheet.close()};
+  sheet.onclose=()=>{
+   sheet.remove();
+   if(sheet.returnValue==='edit')openForm('customers',client.id);
+   else if(sheet.returnValue)archiveCustomer(client.id,!!client.archived);
+  };
+  document.body.append(sheet);sheet.showModal();
+ };
  if(stock)list.onclick=e=>{
   const more=e.target.closest('[data-more]');
   if(!more)return;
@@ -58,7 +90,7 @@ function fieldManager(db){
   document.body.append(dialog);dialog.showModal();
  };
  function show(limit=25){
-  const matches=rows.filter(x=>(!lowOnly||needsStock(x))&&(!clients||!x.archived||arch.checked)&&
+  const matches=rows.filter(x=>(clients?Boolean(x.archived)===secondaryTab:!secondaryTab||needsStock(x))&&
    (stock?[x.name,x.brand]:clients?[x.name,x.phone,x.email,x.address]:[owner(db,x),x.day,x.code,x.place]).join(' ').toLowerCase().includes(input.value.trim().toLowerCase()));
   list.innerHTML=matches.slice(0,limit).map(x=>{
    const id=esc(x.id);
@@ -74,19 +106,22 @@ function fieldManager(db){
     ${needsStock(x)?`<div class="fm-low">${x.qty?'Low stock':'Out of stock'}${x.lowStockThreshold!=null?' · Alert at '+esc(x.lowStockThreshold):''}</div>`:''}
    </article>`;
    if(clients)return `<article class="fm-client">
-    <div class="fm-owner"><a href="#customers/${id}"><b>${esc(x.name)}</b> ${icon('chevron-right')}</a>
-    ${x.archived?'<span class="fm-archived">Archived</span>':archiveAction(x)}</div>
-    <p>${esc(x.phone)}<br>${esc(x.address)}</p>
-    <footer><button data-kind="customers" data-id="${id}">${icon('pencil')} Edit</button>
-    ${x.archived?`<button data-restore-customer="${id}">${icon('arrow-back-up')} Unarchive</button>`:''}</footer></article>`;
+    <div class="fm-product"><img src="${avatarUrl(x.avatar)}" width="42" height="42" class="rounded-circle" alt="">
+    <div><a href="#customers/${id}"><b>${esc(x.name)}</b> ${icon('chevron-right')}</a>
+    <div>${esc(x.phone||'No phone')}</div></div>
+    <button data-client-menu="${id}" aria-haspopup="dialog" aria-label="More actions for ${esc(x.name)}">${icon('dots')}</button></div>
+    <p>${icon('map-pin')} <span>${esc(x.address||'No address')}</span></p>
+    <footer>${x.archived?`<span class="fm-archived">Archived</span><button data-restore-customer="${id}">${icon('arrow-back-up')} Unarchive</button>`:`
+    <a href="tel:${esc((x.phone||'').replace(/[^+0-9]/g,''))}">${icon('phone')} Call</a>
+    <button data-kind="visits" data-customer="${id}">${icon('calendar-plus')} Book service</button>`}</footer></article>`;
    return `<article><small>${x.finalReview?'FINAL REVIEW':'INITIAL INSPECTION'} · ${esc(x.day)}</small><b>${esc(owner(db,x))}</b><p>${esc(x.code||'')} · ${esc(x.place)}</p><footer>${x.finalReview?`<details><summary>View results</summary><p>${esc(x.result||x.work||'—')}</p><p>${esc(x.plan)}</p></details>`:x.pdfUrl?`<a href="${esc(x.pdfUrl)}" target="_blank" rel="noopener">Open PDF ${icon('external-link')}</a>`:`<a href="#visits/inspection/${id}">View report</a>`}<a href="#visits/detail/${id}">Service details</a></footer></article>`;
-  }).join('')||`<p class="text-center py-4">${!stock?'No matching records':input.value.trim()?'No matching products':lowOnly?'No low-stock products':'Add your first product to start tracking stock.'}</p>`;
+  }).join('')||`<p class="text-center py-4">${clients?'No matching customers':!stock?'No matching records':input.value.trim()?'No matching products':secondaryTab?'No low-stock products':'Add your first product to start tracking stock.'}</p>`;
   if(matches.length>limit){
    const more=document.createElement('button');more.textContent='Show more';more.onclick=()=>show(limit+25);list.append(more);
   }
   if(stock)bindStock();
  }
- input.oninput=()=>show();if(arch)arch.onchange=()=>show();show();
+ input.oninput=()=>show();show();
 }
 
 function fieldSwitcher(){

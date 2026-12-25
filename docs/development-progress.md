@@ -454,3 +454,5 @@ Admin and Staff share the home greeting. Clients and Stock use the tab bar for n
 外勤开票弹窗的两个按钮同排，提示居下。The field invoice dialog shows the stock notice below both actions.
 
 外勤库存页分列库存量与单价，保留入库按钮，编辑和删除移入更多菜单。Low stock filters the field inventory by zero quantity or the configured alert threshold. Desktop inventory is unchanged.
+
+外勤管理首页按今日任务、跟进和未付款发票筛选。客户页区分在用和归档客户，支持拨号和直接预约。Field Admin adds filtered activity counts. Clients separates active and archived profiles and supports calling and preselected bookings.
