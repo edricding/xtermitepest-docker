@@ -94,6 +94,34 @@ const phoneFilters=new Map();
 function clearFieldDates(){
  document.querySelectorAll('.ph-dates input').forEach(input=>input._flatpickr?.destroy());
 }
+const fieldLayouts=new Set();
+function previewRows(db,list,bill,limit){
+ const due=v=>['open','overdue'].includes(invoiceStatus(v))?Math.max(0,v.cents-v.paidCents):0;
+ const outstanding=list.filter(v=>due(v)>0);
+ let lastDay='';
+ const rows=list.slice(0,limit).map(v=>{
+  const state=bill?invoiceStatus(v):stageOf(v);
+  const name=esc(owner(db,v));
+  const badge=`<span class="fv-status" data-state="${esc(state)}">${esc((bill?billingStates:stages)[state])}</span>`;
+  if(bill)return `<article class="fv-card"><a href="${invoiceLink(v)}">
+   <div class="fv-line"><small>${esc(v.invoiceNo)}</small>${badge}</div>
+   <div class="fv-line"><strong>${name}</strong><b>${money(v.cents)}</b></div>
+   <div class="fv-line fv-bottom"><span>Issued ${fmt(v.issuedOn)}</span>${icon('chevron-right')}</div>
+   ${due(v)?`<div class="fv-line fv-due"><span>Due ${fmt(v.payBy)}</span><b>${money(due(v))} left</b></div>`:''}
+  </a></article>`;
+  const date=v.day!==lastDay?`<h2 class="fv-date">${fmt(v.day,{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</h2>`:'';
+  lastDay=v.day;
+  return `${date}<article class="fv-card"><a href="#visits/detail/${encodeURIComponent(v.id)}">
+   <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${badge}</div>
+   <div class="fv-line"><strong>${name}</strong>${icon('chevron-right')}</div>
+   <div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>
+   <div class="fv-info">${icon('map-pin')}${esc(v.place)}</div>
+   ${v.plan?`<div class="ph-plan">${icon('clock')} ${esc(v.plan)}</div>`:''}
+   </a><div class="fv-line fv-ref"><small>${esc(v.code)}</small>
+   ${documentsAction(v)?`<a href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>`:''}</div></article>`;
+ }).join('');
+ return (bill&&list.length?`<section class="fv-summary"><div>Outstanding · AUD<strong>${money(outstanding.reduce((sum,v)=>sum+due(v),0))}</strong></div><div>${outstanding.length} unpaid<br>${list.filter(v=>invoiceStatus(v)==='overdue').length} overdue</div></section>`:'')+rows;
+}
 function phList(db){
  clearFieldDates();
  const bill=page==='invoices',follow=location.hash==='#visits/pending';
@@ -112,15 +140,31 @@ function phList(db){
  <div class="ph-apply"><button type="button" class="btn btn-light">${tr('Reset','重置')}</button>
  <button type="button" class="btn btn-secondary" data-confirm>${tr('Confirm','确认')}</button></div></details>
  <div id="ph-results"></div>`;
+ const section=page;
+ const canCompare=section==='visits'||bill;
+ const toggle=document.createElement('button');
+ if(canCompare){
+  toggle.type='button';toggle.className='fv-toggle';
+  root.querySelector('h1').append(toggle);
+  toggle.onclick=()=>{
+   if(fieldLayouts.has(section))fieldLayouts.delete(section);else fieldLayouts.add(section);
+   draw();
+  };
+ }
  function draw(){
+  const preview=canCompare&&fieldLayouts.has(section);
+  if(canCompare){
+   toggle.textContent=preview?'Original':'Try new';
+   root.querySelector('.ph-switch')?.classList.toggle('fv-tabs',preview);
+  }
   const term=f.q.toLowerCase().trim();
   const list=source.filter(v=>{
    const date=bill?v.issuedOn:v.day;
    return (!f.from||date>=f.from)&&(!f.to||date<=f.to)&&(!f.states.length||f.states.includes(bill?invoiceStatus(v):stageOf(v)))&&
     [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,fieldPest(v.pest),v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,v.cents/100].join(' ').toLowerCase().includes(term);
   });
-  $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(' results',' 条');
-  $('#ph-results').innerHTML=(list.slice(0,f.limit).map(v=>phRow(db,v,page)).join('')||phEmpty(tr('No matching records','暂无匹配记录')))+
+  $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(list.length===1?' result':' results',' 条');
+  $('#ph-results').innerHTML=((preview?previewRows(db,list,bill,f.limit):list.slice(0,f.limit).map(v=>phRow(db,v,page)).join(''))||phEmpty(tr('No matching records','暂无匹配记录')))+
     (list.length>f.limit?`<button class="btn btn-light w-100">${tr('Show more','加载更多')}</button>`:'');
   const more=$('#ph-results button');
   if(more)more.onclick=()=>{f.limit+=20;draw()};
