@@ -435,6 +435,8 @@ The field home screen omits the dashboard heading. Startup and language changes 
 
 ## 外勤管理预览 / Field management preview
 
-外勤版仅使用英文。管理员从 Admin 进入客户、库存、记录、报告和发票管理，点 My work 回到个人工作区。终检展示结果，不生成额外 PDF。
+外勤版仅使用英文。管理员点双向箭头选择 Admin 进入客户、库存、记录、报告和发票管理，选 Staff 回到个人工作区。快捷操作为 New customer 和 Book service。终检展示结果，不生成额外 PDF。
 
 The English-only field app gives administrators a separate company workspace for customers, inventory, service records, reports and invoice status changes. Staff retain personal access only.
+
+The workspace switcher offers Staff and Admin. Quick actions open New customer and Book service. New product remains under Inventory.

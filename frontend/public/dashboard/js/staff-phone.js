@@ -22,10 +22,11 @@ function phoneShell(user){
  if(!bar.querySelector('.ph-header')){
   bar.innerHTML=`<div class="ph-header">
    <a href="#home" class="ph-brand"><img width="29" height="29" alt="X" src="../assets/images/brand/logo-dark.svg"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
-   ${directory.canManage?`<a class="fm-entry" href="?field=${window.fieldManagement?'1':'manage'}#home">${window.fieldManagement?'My work':'Admin'}</a>`:''}
+   ${directory.canManage?`<button class="fm-entry" type="button" aria-label="Switch workspace" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-4-4M20 17H4l4 4"/></svg></button>`:''}
    <a href="#notifications" class="ph-bell" aria-label="${labels.notifications}">${icon('bell')}<sup id="notification-badge" hidden></sup></a>
    <a href="#personal" aria-label="${labels.settings}"><img width="34" height="34" class="rounded-circle" src="${avatarUrl(user.avatar)}" alt=""></a>
   </div>`;
+  bar.querySelector('.fm-entry')?.addEventListener('click',fieldSwitcher);
   document.querySelector('.wrapper').insertAdjacentHTML('beforeend',`<nav class="ph-tabs" aria-label="${tr('Staff services','员工服务')}">${tabs.map(([id,i,title])=>`<a href="#${id}">${icon(i)}${title}</a>`).join('')}</nav>`);
  }
  for(const a of document.querySelectorAll('.ph-tabs a'))a.setAttribute('aria-current',a.hash==='#'+page?'page':'false');

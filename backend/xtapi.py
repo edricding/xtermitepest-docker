@@ -126,6 +126,7 @@ def identity(cur,allow_password_change=False):
             rule=request.url_rule.rule
             if request.headers.get('X-Field-Workspace')=='manage' and (
                 rule in ('/api/directory','/api/customers','/api/products','/api/ledger','/api/invoices/status')
+                or (rule=='/api/services' and request.method=='POST' and payload().get('action','booking')=='booking')
                 or rule.startswith('/api/customers/')
                 or (request.method=='GET' and rule.startswith('/api/services'))):
                 return row[0], 'admin'

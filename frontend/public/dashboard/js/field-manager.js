@@ -13,7 +13,7 @@ function fieldManager(db){
   root.innerHTML=`<section class="fm"><h1>Admin</h1>
   <div class="fm-quick"><small>QUICK ACTIONS</small><div>
   <button data-kind="customers">${icon('user-plus')}New customer</button>
-  <button data-stock="new">${icon('plus')}New product</button></div></div>
+  <button data-kind="visits">${icon('calendar-plus')}Book service</button></div></div>
   <h2>Operations</h2><nav>
   ${link('customers','users','Customers',people.filter(c=>!c.archived).length)}
   ${link('inventory','box','Inventory',products.length)}</nav>
@@ -21,7 +21,7 @@ function fieldManager(db){
   ${link('visits','clipboard-list','Service records',db.visits.length)}
   ${link('home?reports','file-text','Reports',reports.length)}
   ${link('invoices','file-invoice','Invoices',invoices(db).length)}</nav></section>`;
-  bindStock();return;
+  return;
  }
  const title=stock?'Inventory':clients?'Customers':'Reports';
  const rows=stock?products:clients?[...people].sort((a,b)=>Number(!!a.archived)-Number(!!b.archived)):reports;
@@ -48,4 +48,23 @@ function fieldManager(db){
   if(stock)bindStock();
  }
  input.oninput=()=>show();if(arch)arch.onchange=()=>show();show();
+}
+
+function fieldSwitcher(){
+ const current=window.fieldManagement?'Admin':'Staff';
+ const sheet=document.createElement('dialog');
+ sheet.className='fm-switch';
+ sheet.setAttribute('aria-labelledby','fm-switch-title');
+ sheet.innerHTML=`<form method="dialog"><header><h2 id="fm-switch-title">Switch workspace</h2>
+ <button value="" aria-label="Close">${icon('x')}</button></header>
+ ${['Staff','Admin'].map(name=>`<button value="${name}" aria-pressed="${name===current}">
+ ${icon(name==='Staff'?'clipboard-check':'users')}${name}${name===current?icon('check'):''}</button>`).join('')}</form>`;
+ document.body.append(sheet);
+ sheet.onclick=e=>{if(e.target===sheet)sheet.close()};
+ sheet.onclose=()=>{
+  const choice=sheet.returnValue;
+  sheet.remove();
+  if(choice&&choice!==current)location.assign('?field='+(choice==='Staff'?'1':'manage')+'#home');
+ };
+ sheet.showModal();
 }
