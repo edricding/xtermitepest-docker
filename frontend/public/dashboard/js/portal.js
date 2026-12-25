@@ -1560,7 +1560,9 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    form.dataset.terms=db.invoiceTerms;
    f.invoiceNo.readOnly=true;
    form.querySelector('.modal-footer .btn-secondary').innerHTML=icon('check')+' '+tr('Issue invoice','确认开票');
-   form.querySelector('.modal-footer').insertAdjacentHTML('afterbegin',`<small class="me-auto text-muted">${tr('Issuing locks the invoice and deducts stock.','开票后锁定发票内容，并扣减库存。')}</small>`);
+   const footer=form.querySelector('.modal-footer');
+   footer.classList.add('invoice-issue-footer');
+   footer.insertAdjacentHTML(staffPhone()?'beforeend':'afterbegin',`<small class="me-auto text-muted">${tr('Issuing locks the invoice and deducts stock.','开票后锁定发票内容，并扣减库存。')}</small>`);
    for(const k of ['discount','received'])Object.assign(f[k],{min:0,max:99999999,step:0.01});
   }
   jq(f.stockChoice).on('change.portal',()=>{

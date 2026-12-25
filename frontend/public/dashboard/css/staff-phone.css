@@ -35,6 +35,9 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .staff-phone .modal-footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:6px}
 .staff-phone .modal-footer .btn{flex:1;margin:0}
 .staff-phone .modal-footer .btn-secondary{flex:1.5}
+.staff-phone .invoice-issue-footer{display:grid;grid-template-columns:2fr 3fr}
+.staff-phone .invoice-issue-footer .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding-inline:8px}
+.staff-phone .invoice-issue-footer small{grid-column:1/-1;width:100%;margin:0;text-align:center;line-height:1.4}
 .staff-phone #notice{bottom:calc(var(--bottom) + 10px);max-width:92vw}
 .ph-header,.ph-header a,.ph-tabs a,.ph-contact a,.ph-heading,.ph-heading a,.ph-line,.ph-counts,.ph-settings a,.ph-search,.ph-switch,.ph-switch a,.ph-filter summary,.ph-options label,.ph-message>div,.ph-doc{display:flex;align-items:center;gap:8px;color:inherit}
 .ph-header{height:60px;padding:0 12px 0 17px;gap:3px}
