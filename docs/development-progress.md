@@ -452,3 +452,5 @@ Admin and Staff share the home greeting. Clients and Stock use the tab bar for n
 外勤初检报告的已签署状态与返回按钮同行靠右。The signed inspection status sits opposite the back button in the field app.
 
 外勤开票弹窗的两个按钮同排，提示居下。The field invoice dialog shows the stock notice below both actions.
+
+外勤库存页分列库存量与单价，保留入库按钮，编辑和删除移入更多菜单。Low stock filters the field inventory by zero quantity or the configured alert threshold. Desktop inventory is unchanged.
