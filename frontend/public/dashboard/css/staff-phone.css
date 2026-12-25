@@ -90,8 +90,7 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .ph-month .legend{justify-content:center}
 .ph-month>.text-muted{display:block;text-align:center}
 .staff-phone .ph-day{position:relative}
-.ph-day h2{padding-right:105px;line-height:1.35;margin-bottom:12px}
-.ph-day .schedule-group:first-of-type .badge{position:absolute;top:16px;right:16px}
+.ph-day h2{line-height:1.35;margin-bottom:12px}
 .ph-day .badge{font-size:12px;padding:5px 8px;border-radius:7px}
 @media(max-width:360px){
  .ph-calendar-bar .select2-selection__rendered{font-size:14px}

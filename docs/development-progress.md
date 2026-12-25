@@ -446,3 +446,5 @@ The workspace switcher offers Staff and Admin. Quick actions open New customer a
 管理员首页复用员工问候区。Clients 和 Stock 移除返回链接，新增按钮下方留出 14px。客户卡片右上角显示归档按钮或归档标签，管理员可取消归档。
 
 Admin and Staff share the home greeting. Clients and Stock use the tab bar for navigation. Archived profiles offer Edit and Unarchive.
+
+外勤日历的状态标签与上午、下午分别同行靠右。Staff calendar badges align with their respective morning and afternoon rows.
