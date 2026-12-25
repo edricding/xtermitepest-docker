@@ -94,8 +94,7 @@ const phoneFilters=new Map();
 function clearFieldDates(){
  document.querySelectorAll('.ph-dates input').forEach(input=>input._flatpickr?.destroy());
 }
-const fieldLayouts=new Set();
-function previewRows(db,list,bill,limit){
+function fieldRecordRows(db,list,bill,limit){
  const due=v=>['open','overdue'].includes(invoiceStatus(v))?Math.max(0,v.cents-v.paidCents):0;
  const outstanding=list.filter(v=>due(v)>0);
  let lastDay='';
@@ -132,7 +131,7 @@ function phList(db){
  const choices=bill?billingStates:stages;
  const root=$('#content');
  root.innerHTML=`<h1>${labels[page]}</h1>
- ${page==='visits'?`<div class="ph-switch"><a href="#visits" aria-pressed="${!follow}">${tr('All records','全部记录')}</a><a href="#visits/pending" aria-pressed="${follow}">${tr('Follow-ups','待跟进')}</a></div>`:''}
+ ${page==='visits'?`<div class="ph-switch fv-tabs"><a href="#visits" aria-pressed="${!follow}">${tr('All records','全部记录')}</a><a href="#visits/pending" aria-pressed="${follow}">${tr('Follow-ups','待跟进')}</a></div>`:''}
  <div class="ph-search">${icon('search')}<input type="search" aria-label="${tr('Search','搜索')}" placeholder="${tr('Name, address or reference','姓名、地址或编号')}" value="${esc(f.q)}"></div>
  <details class="ph-filter"><summary>${icon('filter')} ${tr('Filters','筛选')}<span></span></summary>
  <div class="ph-options">${Object.entries(choices).map(([id,label])=>`<label><input type="checkbox" value="${id}" ${f.states.includes(id)?'checked':''}>${label}</label>`).join('')}</div>
@@ -140,23 +139,8 @@ function phList(db){
  <div class="ph-apply"><button type="button" class="btn btn-light">${tr('Reset','重置')}</button>
  <button type="button" class="btn btn-secondary" data-confirm>${tr('Confirm','确认')}</button></div></details>
  <div id="ph-results"></div>`;
- const section=page;
- const canCompare=section==='visits'||bill;
- const toggle=document.createElement('button');
- if(canCompare){
-  toggle.type='button';toggle.className='fv-toggle';
-  root.querySelector('h1').append(toggle);
-  toggle.onclick=()=>{
-   if(fieldLayouts.has(section))fieldLayouts.delete(section);else fieldLayouts.add(section);
-   draw();
-  };
- }
+ const useCards=page==='visits'||bill;
  function draw(){
-  const preview=canCompare&&fieldLayouts.has(section);
-  if(canCompare){
-   toggle.textContent=preview?'Original':'Try new';
-   root.querySelector('.ph-switch')?.classList.toggle('fv-tabs',preview);
-  }
   const term=f.q.toLowerCase().trim();
   const list=source.filter(v=>{
    const date=bill?v.issuedOn:v.day;
@@ -164,7 +148,7 @@ function phList(db){
     [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,fieldPest(v.pest),v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,v.cents/100].join(' ').toLowerCase().includes(term);
   });
   $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(list.length===1?' result':' results',' 条');
-  $('#ph-results').innerHTML=((preview?previewRows(db,list,bill,f.limit):list.slice(0,f.limit).map(v=>phRow(db,v,page)).join(''))||phEmpty(tr('No matching records','暂无匹配记录')))+
+  $('#ph-results').innerHTML=((useCards?fieldRecordRows(db,list,bill,f.limit):list.slice(0,f.limit).map(v=>phRow(db,v,page)).join(''))||phEmpty(tr('No matching records','暂无匹配记录')))+
     (list.length>f.limit?`<button class="btn btn-light w-100">${tr('Show more','加载更多')}</button>`:'');
   const more=$('#ph-results button');
   if(more)more.onclick=()=>{f.limit+=20;draw()};
