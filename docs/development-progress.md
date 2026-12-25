@@ -462,3 +462,7 @@ Admin and Staff share the home greeting. Clients and Stock use the tab bar for n
 外勤记录与发票采用新版列表，移除切换按钮。Records and Invoices now use the new field layouts. The Documents button opens the service files.
 
 PWA 的 Documents 页面按服务列出初检报告和发票，暂无文档时可直接进入服务详情。The PWA Documents page lists inspection reports and invoices for each service. When no files are available, tap Open service to view service details.
+
+### v1.8.5
+PWA 管理员客户档案复用服务记录及灰色 Documents 入口。桌面档案仍用原布局。Chrome、Edge、Firefox、WebKit 验证工作区、档案、库存、记录、文件、发票及日历。另用本地 Field 会话验证员工权限、建档、入库、派单、签署、完工、收款和跟进。发布沿用部署前备份及上一镜像回退，无迁移。
+Field profiles now show contact actions and visit history. Browser tests covered both workspaces and desktop profile isolation. Local API tests covered booking through payment and follow-up. Physical iOS testing remains pending.

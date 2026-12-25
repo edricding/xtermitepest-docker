@@ -94,13 +94,13 @@ const phoneFilters=new Map();
 function clearFieldDates(){
  document.querySelectorAll('.ph-dates input').forEach(input=>input._flatpickr?.destroy());
 }
-function fieldRecordRows(db,list,bill,limit){
+function fieldRecordRows(db,list,bill,limit,profileMode=false){
  const due=v=>['open','overdue'].includes(invoiceStatus(v))?Math.max(0,v.cents-v.paidCents):0;
  const outstanding=list.filter(v=>due(v)>0);
  let lastDay='';
  const rows=list.slice(0,limit).map(v=>{
   const state=bill?invoiceStatus(v):stageOf(v);
-  const name=esc(owner(db,v));
+  const name=esc(profileMode?fieldPest(v.pest)||v.issue||"Service":owner(db,v));
   const badge=`<span class="fv-status" data-state="${esc(state)}">${esc((bill?billingStates:stages)[state])}</span>`;
   if(bill)return `<article class="fv-card"><a href="${invoiceLink(v)}">
    <div class="fv-line"><small>${esc(v.invoiceNo)}</small>${badge}</div>
@@ -113,7 +113,7 @@ function fieldRecordRows(db,list,bill,limit){
   return `${date}<article class="fv-card"><a href="#visits/detail/${encodeURIComponent(v.id)}">
    <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${badge}</div>
    <div class="fv-line"><strong>${name}</strong>${icon('chevron-right')}</div>
-   <div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>
+   ${profileMode?'':`<div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>`}
    <div class="fv-info">${icon('map-pin')}${esc(v.place)}</div>
    ${v.plan?`<div class="ph-plan">${icon('clock')} ${esc(v.plan)}</div>`:''}
    </a><div class="fv-line fv-ref"><small>${esc(v.code)}</small>
@@ -304,4 +304,20 @@ function fieldDocuments(db,visit){
  <section class="fd-empty"><span>${icon('file-text')}</span><h2>No documents yet</h2>
  <p>The inspection report and invoices will appear here once issued.</p>
  <a href="${details}">Open service ${icon('arrow-right')}</a></section>`}`;
+}
+
+function fieldProfile(db,c){
+ const visits=recent(db).filter(v=>v.customer===c.id);
+ const contact=(glyph,text,url)=>text?`<a href="${esc(url)}">${icon(glyph)}<span>${esc(text)}</span>${icon('chevron-right')}</a>`:'';
+ return `<div class="heading fd-heading"><h1>Customer profile</h1><a href="#customers">${icon('arrow-left')} Clients</a></div>
+ <section class="fp-contact">
+ <header><h2>${esc(c.name)}</h2>${c.archived?'<span class="fm-archived">Archived</span>':''}</header>
+ ${contact('phone',c.phone,'tel:'+String(c.phone).replace(/[^+0-9]/g,''))}
+ ${contact('mail',c.email,'mailto:'+c.email)}
+ ${contact('map-pin',c.address,'https://maps.apple.com/?q='+encodeURIComponent(c.address))}
+ <footer><button data-kind="customers" data-id="${esc(c.id)}">${icon('pencil')} Edit</button>
+ <button data-kind="visits" data-customer="${esc(c.id)}">${icon('calendar-plus')} Book service</button></footer></section>
+ ${c.notes?`<section class="fp-notes"><b>Customer notes</b><div>${esc(c.notes)}</div></section>`:''}
+ <h2 class="fd-label">Service records <span>${visits.length}</span></h2>
+ ${visits.length?fieldRecordRows(db,visits,false,visits.length,true):'<section class="fd-empty"><h2>No services yet</h2><p>Bookings for this customer will appear here.</p></section>'}`;
 }

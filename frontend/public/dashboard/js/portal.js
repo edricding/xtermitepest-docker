@@ -163,7 +163,7 @@ async function saveArchive(action,service,body){
  if(response.status===409)throw Error(tr('Service changed. Reload the page.','订单已变更，请刷新页面。'));
  if(response.status===403)throw Error(tr('Only the assigned technician or administrator can save this report.','仅指派技术员或管理员可保存报告。'));
  if(response.status===413)throw Error(tr('Reduce the file size and try again.','文件过大，请压缩后重试。'));
- if(!response.ok)throw Error(restore?tr('Could not unarchive this customer.','取消归档失败。'):tr('Could not archive the report. Check the files and retry.','归档失败，请检查文件后重试。'));
+ if(!response.ok)throw Error(tr('Could not archive the report. Check the files and retry.','归档失败，请检查文件后重试。'));
  const saved=await response.json();
  window.xtNotifications?.refresh({list:true});
  ++serviceRequest;
@@ -2146,6 +2146,11 @@ function drawPortal(db){
  }else{
    if(page==='customers'&&filter){
      const c=db.customers.find(x=>x.id===filter);
+     if(c&&staffPhone()&&window.fieldManagement&&isAdmin()){
+       document.title=c.name+' · X Termite';
+       $('#content').innerHTML=fieldProfile(db,c);
+       return;
+     }
      view=c?profile(db,c):empty();
      action=`<a class="btn btn-outline-primary" href="#customers">${icon('arrow-left')} ${labels.customers}</a>`;
    }else view=table(db);

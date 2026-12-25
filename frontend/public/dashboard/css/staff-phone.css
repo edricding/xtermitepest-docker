@@ -291,9 +291,9 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .fv-summary strong{display:block;color:white;font-size:24px}
 .fv-summary div:last-child{text-align:right;flex:none}
 .fv-ref{padding:8px 14px;min-height:40px;flex-wrap:wrap}
-.fv-ref a{margin-left:auto;min-height:44px;padding:0 13px;border-radius:12px;border:1px solid #b7cbe0;background:#e1edf8;color:#173958;font-size:14px;font-weight:650}
+.fv-ref a{margin-left:auto;min-height:44px;padding:0 13px;border-radius:12px;border:1px solid #d9dadd;background:#f2f2f3;color:#303338;font-size:14px;font-weight:650}
 .fv-ref a .ti{font-size:18px}
-.fv-ref a:active{background:#c2d9ed}
+.fv-ref a:active{background:#dedfe1}
 .fv-ref a:focus-visible{outline:3px solid #be6500;outline-offset:2px}
 @media(max-width:359px){.fv-ref a{width:100%;justify-content:center}}
 
@@ -322,3 +322,17 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .fd-actions>:first-child,.fd-empty a{background:#ffb040;color:#162437}
 .fd-top .fv-status{max-width:92px}
 @media(max-width:365px){.fd-symbol{display:none}.fd-top{grid-template-columns:1fr auto}.fd-actions>*{font-size:13px}}
+
+.fp-contact{background:#162b41;color:white;border-radius:18px;padding:17px;overflow-wrap:anywhere}
+.fp-contact header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.fp-contact h2{font-size:23px;font-weight:700;color:inherit;margin:0}
+.fp-contact a,.fp-contact footer,.fp-contact button{display:flex;align-items:center;gap:9px}
+.fp-contact a{min-height:45px;padding:7px 0;border-top:1px solid #405369;color:#eff5fb;font-size:15px}
+.fp-contact a span{flex:1;min-width:0}
+.fp-contact a i:first-child{color:#ffc36f;font-size:18px}
+.fp-contact footer{margin-top:12px}
+.fp-contact button{justify-content:center;border:0;min-height:46px;border-radius:12px;background:#334a61;color:white;flex:1;font-size:14px;font-weight:650}
+.fp-contact button:last-child{flex:1.7;background:#ffb342;color:#102338}
+.fp-contact button:active{filter:brightness(.9)}
+.fp-notes{margin-top:12px;padding:14px 16px;background:white;border:1px solid var(--line);border-radius:16px}
+.fp-notes div{margin-top:5px;color:#42546b;white-space:pre-wrap;overflow-wrap:anywhere}
