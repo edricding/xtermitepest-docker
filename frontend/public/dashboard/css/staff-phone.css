@@ -296,3 +296,29 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .fv-ref a:active{background:#c2d9ed}
 .fv-ref a:focus-visible{outline:3px solid #be6500;outline-offset:2px}
 @media(max-width:359px){.fv-ref a{width:100%;justify-content:center}}
+
+.staff-phone .fd-heading{justify-content:space-between}
+.fd-heading a,.fd-service a,.fd-actions>*,
+.fd-empty a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:12px;font-size:14px;font-weight:650;color:#193552;background:#e4edf6;padding:0 12px}
+.fd-service{background:#162b41;color:#fff;border-radius:18px;padding:17px 18px 4px}
+.fd-service small{color:#ffc36f;letter-spacing:.04em}
+.fd-service h2,.fd-empty h2,.fd-label,.fd-file h3{font-weight:700;font-size:18px;margin:0;color:inherit}
+.fd-service h2{font-size:22px;margin:5px 0 10px}
+.fd-service div{display:flex;gap:9px;align-items:baseline;margin:5px 0;color:#e1ecf6;font-size:14px}
+.fd-service a{margin-top:14px;border-top:1px solid #405369;justify-content:space-between;border-radius:0;padding:0;background:none;color:#fff}
+.fd-label{margin:23px 0 12px;font-size:17px}
+.fd-label span{background:#ffdfa5;padding:2px 8px;font-size:13px;border-radius:9px}
+.fd-empty,.fd-file{background:white;border:1px solid var(--line);border-radius:17px;padding:16px;margin-bottom:12px}
+.fd-empty{margin-top:16px;text-align:center;padding:30px 18px}
+.fd-empty>span,.fd-symbol{display:grid;place-items:center;background:#edf3fa;color:#183857;border-radius:14px;width:42px;height:42px;font-size:23px}
+.fd-empty>span{margin:0 auto 16px;width:60px;height:60px;font-size:32px}
+.fd-empty p{color:#52667e;margin:9px auto 19px;max-width:30ch}
+.fd-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.fd-file h3{font-size:16px;margin-bottom:4px}
+.fd-file small,.fd-meta{color:#52667e;font-size:13px}
+.fd-meta{display:flex;align-items:center;justify-content:space-between;margin:12px 0;border-top:1px solid var(--line);padding-top:12px}
+.fd-meta strong{font-size:17px;color:#162437}
+.fd-actions>*{flex:1;border:0;padding:0 5px}
+.fd-actions>:first-child,.fd-empty a{background:#ffb040;color:#162437}
+.fd-top .fv-status{max-width:92px}
+@media(max-width:365px){.fd-symbol{display:none}.fd-top{grid-template-columns:1fr auto}.fd-actions>*{font-size:13px}}

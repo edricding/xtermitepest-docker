@@ -2052,6 +2052,10 @@ function drawPortal(db){
  if(page==='visits'&&(section==='documents'||section==='pdf')){
   const visit=db.visits.find(v=>encodeURIComponent(v.id)===recordId);
   document.title=documentsTitle()+' · '+(visit?.code||labels.visits);
+  if(section==='documents'&&visit&&staffPhone()){
+   $('#content').innerHTML=fieldDocuments(db,visit);
+   return;
+  }
   $('#content').innerHTML=`<div class="heading"><h1>${documentsTitle()}</h1><a class="btn btn-outline-primary" href="#visits">${icon('arrow-left')} ${labels.visits}</a></div>`;
   if(section==='pdf')openServicePdf(docType==='invoice'?findInvoice(db,recordId,location.hash.split('/')[4]):visit,docType);
   else $('#content').insertAdjacentHTML('beforeend',visit?serviceDocuments(db,visit):empty());

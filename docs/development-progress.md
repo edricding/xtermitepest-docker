@@ -460,3 +460,5 @@ Admin and Staff share the home greeting. Clients and Stock use the tab bar for n
 外勤版 Records 和 Invoices 保留原版作为默认布局。两页可独立切换预览，刷新恢复原版。Field list previews share search and filters with the original layouts. Reloading restores the originals.
 
 外勤记录与发票采用新版列表，移除切换按钮。Records and Invoices now use the new field layouts. The Documents button opens the service files.
+
+PWA 的 Documents 页面按服务列出初检报告和发票，暂无文档时可直接进入服务详情。The PWA Documents page lists inspection reports and invoices for each service. When no files are available, tap Open service to view service details.

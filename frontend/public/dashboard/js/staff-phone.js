@@ -270,3 +270,38 @@ function phShare(visit,customer,deliver){
   };
  }).catch(()=>{error.textContent=tr('Cannot share this PDF. Reopen to retry.','暂时无法分享，请重新打开后再试。')});
 }
+
+function fieldDocuments(db,visit){
+ const id=encodeURIComponent(visit.id),details='#visits/detail/'+id;
+ const files=[];
+ function add(row,type,ref,date,state,status,file,href){
+  const bill=type==='invoice';
+  const title=bill?'Invoice':inspectionTitle();
+  const canPreview=file&&state!=='cancelled';
+  const pdf='#visits/pdf/'+id+'/'+type+(bill?'/'+encodeURIComponent(ref):'');
+  files.push(`<article class="fd-file">
+   <div class="fd-top"><span class="fd-symbol">${icon(bill?'file-invoice':'file-text')}</span>
+   <div><h3>${esc(title)}</h3><small>${esc(ref)}</small></div>
+   <span class="fv-status" data-state="${esc(state)}">${esc(status)}</span></div>
+   <div class="fd-meta"><span>Issued ${date}</span>${bill?`<strong>${money(row.cents)}</strong>`:''}</div>
+   <div class="fd-actions ph-doc-actions" data-doc="${type}" data-service="${esc(visit.id)}" data-file="${esc(file||'')}">
+    ${canPreview?`<button type="button" data-delivery="view">${icon('file-type-pdf')} View PDF</button>`:`<a href="${pdf}" target="_blank" rel="noopener">${icon('file-type-pdf')} View PDF</a>`}
+    <a href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>
+   </div></article>`);
+ }
+ const r=visit.inspectionReport;
+ if(r)add(visit,'inspection',r.code,new Date(r.created).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),approved(visit)?'closed':'open',approved(visit)?'Signed':'Awaiting signature',visit.pdfUrl,reportLink(visit));
+ for(const b of invoices(db).filter(x=>x.id===visit.id)){
+  const state=invoiceStatus(b);
+  add(b,'invoice',b.invoiceNo,fmt(b.issuedOn),state,billingStates[state],b.invoicePdf,invoiceLink(b));
+ }
+ return `<div class="heading fd-heading"><h1>Documents</h1><a href="#visits">${icon('arrow-left')} Records</a></div>
+ <section class="fd-service"><small>${esc(visit.code)}</small><h2>${esc(owner(db,visit))}</h2>
+ <div>${icon('calendar-event')} ${fmt(visit.day)} · ${esc(visit.time)}</div>
+ <div>${icon('map-pin')} ${esc(visit.place)}</div>
+ <a href="${details}">Service details ${icon('chevron-right')}</a></section>
+ ${files.length?`<h2 class="fd-label">Service documents <span>${files.length}</span></h2>${files.join('')}`:`
+ <section class="fd-empty"><span>${icon('file-text')}</span><h2>No documents yet</h2>
+ <p>The inspection report and invoices will appear here once issued.</p>
+ <a href="${details}">Open service ${icon('arrow-right')}</a></section>`}`;
+}
