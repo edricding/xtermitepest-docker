@@ -2103,6 +2103,9 @@ function drawPortal(db){
  document.title=pageTitle+' · X Termite';
  let view='',action=add[page]&&isAdmin()?create(page):'';
  if(staffPhone()&&['tasks','visits','invoices'].includes(page)&&section!=='detail')return phList(db);
+ if(window.fieldManagement&&isAdmin()&&['home','inventory','customers'].includes(page)&&!(page==='customers'&&filter)){
+  return fieldManager(db);
+ }
  if(staffPhone()&&page==='home')view=phHome(db);
  else if(page==='home'){view=dashboard(db,state);if(isAdmin())action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
  else if(page==='personal')view='<div id="personal-password"></div>'+(staffPhone()?`<div class="ph-settings"><a href="../${zh?'login-zh':'login'}.html">${icon('logout')} ${tr('Log out','退出登录')}</a></div>`:'');
@@ -2259,6 +2262,9 @@ async function accountRequest(action,data){
      (directory.me&&(next.me!==directory.me||next.field!==directory.field))){
    location.replace(next.field?'/dashboard/?field=1':fieldLogin());
    throw Error(tr('Session changed.','登录状态已变化。'));
+  }
+  if(window.fieldManagement&&(!next.field||!next.canManage)){
+   location.replace('/dashboard/?field=1#home');throw Error('Management access required');
   }
   directory=next;
  }
@@ -2483,7 +2489,8 @@ function route(event){
  if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
  const parts=location.hash.slice(1).split('?')[0].split('/'),name=parts[0]||'home',id=parts[1];
  let target='home';
- if(!Object.hasOwn(labels,name))target='notFound';
+ if(window.fieldManagement&&!['home','customers','inventory','visits','invoices','notifications','personal'].includes(name))target='forbidden';
+ else if(!Object.hasOwn(labels,name))target='notFound';
  else if(!isAdmin()&&['accounts','customers','document','audit-logs','enquiries','inventory','settings','expenses','payments','payroll','finance-overview','finance-reports'].includes(name))target='forbidden';
  else if(!validDashboardRoute(name,parts))target='notFound';
  else target=name;

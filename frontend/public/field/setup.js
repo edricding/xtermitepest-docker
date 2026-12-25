@@ -1,6 +1,19 @@
 (()=>{
  const work=location.pathname.startsWith('/dashboard/');
  if(work&&!new URLSearchParams(location.search).has('field'))return;
+ const url=new URL(location.href);
+ if(url.searchParams.get('lang')==='zh'){url.searchParams.set('lang','en');history.replaceState(null,'',url)}
+ window.fieldManagement=work&&url.searchParams.get('field')==='manage';
+ if(window.fieldManagement){
+  const send=window.fetch.bind(window);
+  window.fetch=(input,options={})=>{
+   const u=new URL(input instanceof Request?input.url:input,location.href);
+   if(u.origin!==location.origin||!u.pathname.startsWith('/api/'))return send(input,options);
+   const headers=new Headers(options.headers||(input instanceof Request?input.headers:undefined));
+   headers.set('X-Field-Workspace','manage');
+   return send(input,{...options,headers});
+  };
+ }
  document.documentElement.setAttribute('data-field','');
  document.documentElement.style.backgroundColor='#050918';
  for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=180'],['manifest','/field/app.webmanifest']]){

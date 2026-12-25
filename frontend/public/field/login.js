@@ -2,13 +2,13 @@
 window.mountFieldLaunch();
 const form=document.querySelector('form'), title=document.querySelector('h1'), submit=form.querySelector('button');
 const first=form.elements.email,second=form.elements.password,alertText=form.querySelector('[role=alert]');
-const chinese=new URLSearchParams(location.search).get('lang')==='zh';
+const chinese=false;
 const local=(en,cn)=>chinese?cn:en;
 let reset=false;
 document.documentElement.lang=local('en','zh-Hans');
 const language=document.querySelector('#lang');
 language.href='?lang='+local('zh','en');
-language.textContent=local('中文','EN');
+language.remove();
 function paint(){
  form.querySelector('.remember').hidden=reset;
  form.querySelector('.remember span').textContent=local('Remember me','保持登录');

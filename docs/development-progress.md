@@ -432,3 +432,9 @@ On a private device, select Remember me to stay signed in. The session renews du
 首页不生成后台标题。首次启动与语言切换共用固定定位的 X，进度条和文字独立排版。启动入口预加载霓虹动图，开启减少动态效果时只使用静态图。
 
 The field home screen omits the dashboard heading. Startup and language changes use the same fixed X position. The launcher preloads the animation unless Reduce Motion is enabled.
+
+## 外勤管理预览 / Field management preview
+
+外勤版仅使用英文。管理员从 Admin 进入客户、库存、记录、报告和发票管理，点 My work 回到个人工作区。终检展示结果，不生成额外 PDF。
+
+The English-only field app gives administrators a separate company workspace for customers, inventory, service records, reports and invoice status changes. Staff retain personal access only.

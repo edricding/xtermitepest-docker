@@ -1,0 +1,51 @@
+'use strict';
+function fieldManager(db){
+ const root=$('#content'),people=db.customers,products=db.inventory.filter(x=>!x.archived);
+ const reports=recent(db).flatMap(v=>{
+  const items=[];
+  if(v.pdfUrl||v.inspectionReport)items.push(v);
+  if(outcomes[v.stage]||v.done==='yes')items.push({...v,finalReview:true});
+  return items;
+ });
+ const stock=page==='inventory',clients=page==='customers';
+ const link=(href,i,title,count)=>`<a href="#${href}"><i>${icon(i)}</i><strong>${title}</strong><span>${count}</span>${icon('chevron-right')}</a>`;
+ if(page==='home'&&location.hash!=='#home?reports'){
+  root.innerHTML=`<section class="fm"><h1>Admin</h1>
+  <div class="fm-quick"><small>QUICK ACTIONS</small><div>
+  <button data-kind="customers">${icon('user-plus')}New customer</button>
+  <button data-stock="new">${icon('plus')}New product</button></div></div>
+  <h2>Operations</h2><nav>
+  ${link('customers','users','Customers',people.filter(c=>!c.archived).length)}
+  ${link('inventory','box','Inventory',products.length)}</nav>
+  <h2>Company records</h2><nav>
+  ${link('visits','clipboard-list','Service records',db.visits.length)}
+  ${link('home?reports','file-text','Reports',reports.length)}
+  ${link('invoices','file-invoice','Invoices',invoices(db).length)}</nav></section>`;
+  bindStock();return;
+ }
+ const title=stock?'Inventory':clients?'Customers':'Reports';
+ const rows=stock?products:clients?[...people].sort((a,b)=>Number(!!a.archived)-Number(!!b.archived)):reports;
+ root.innerHTML=`<section class="fm"><a class="fm-back" href="#home">${icon('chevron-left')} Admin</a>
+ <div class="fm-head"><h1>${title}</h1>${stock?'<button data-stock="new">+ New product</button>':clients?'<button data-kind="customers">+ New customer</button>':''}</div>
+ <div class="ph-search">${icon('search')}<input type="search" aria-label="Search ${title}" placeholder="${stock?'Product or brand':clients?'Name, phone or address':'Customer, date or service code'}"></div>
+ ${clients?'<label><input type="checkbox"> Include archived customers</label>':''}
+ <div class="fm-results"></div></section>`;
+ const list=root.querySelector('.fm-results'),input=root.querySelector('input'),arch=root.querySelector('[type=checkbox]');
+ function show(limit=25){
+  const matches=rows.filter(x=>(!clients||!x.archived||arch.checked)&&
+   (stock?[x.name,x.brand]:clients?[x.name,x.phone,x.email,x.address]:[owner(db,x),x.day,x.code,x.place]).join(' ').toLowerCase().includes(input.value.trim().toLowerCase()));
+  list.innerHTML=matches.slice(0,limit).map(x=>{
+   const id=esc(x.id);
+   if(stock)return `<article><b>${esc(productLabel(x))}</b><p>${esc(x.qty)} ${esc(x.unit)} · ${money(x.price)} per unit</p>
+   <footer><button data-stock="receive" data-id="${id}">Receive stock</button><button data-stock="edit" data-id="${id}">Edit</button><button data-stock="archive" data-id="${id}">Delete</button></footer></article>`;
+   if(clients)return `<article><a href="#customers/${id}"><b>${esc(x.name)}${x.archived?' · Archived':''}</b> ${icon('chevron-right')}</a><p>${esc(x.phone)}<br>${esc(x.address)}</p>
+   <footer><button data-kind="customers" data-id="${id}">Edit customer</button>${archiveAction(x)}</footer></article>`;
+   return `<article><small>${x.finalReview?'FINAL REVIEW':'INITIAL INSPECTION'} · ${esc(x.day)}</small><b>${esc(owner(db,x))}</b><p>${esc(x.code||'')} · ${esc(x.place)}</p><footer>${x.finalReview?`<details><summary>View results</summary><p>${esc(x.result||x.work||'—')}</p><p>${esc(x.plan)}</p></details>`:x.pdfUrl?`<a href="${esc(x.pdfUrl)}" target="_blank" rel="noopener">Open PDF ${icon('external-link')}</a>`:`<a href="#visits/inspection/${id}">View report</a>`}<a href="#visits/detail/${id}">Service details</a></footer></article>`;
+  }).join('')||'<p class="text-center py-4">No matching records</p>';
+  if(matches.length>limit){
+   const more=document.createElement('button');more.textContent='Show more';more.onclick=()=>show(limit+25);list.append(more);
+  }
+  if(stock)bindStock();
+ }
+ input.oninput=()=>show();if(arch)arch.onchange=()=>show();show();
+}

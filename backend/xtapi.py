@@ -121,7 +121,18 @@ def identity(cur,allow_password_change=False):
         abort(401)
     if row[2] and not allow_password_change:
         raise PasswordChangeRequired()
-    return row[0], 'staff' if field_session() else row[1]
+    if field_session():
+        if row[1]=='admin':
+            rule=request.url_rule.rule
+            if request.headers.get('X-Field-Workspace')=='manage' and (
+                rule in ('/api/directory','/api/customers','/api/products','/api/ledger','/api/invoices/status')
+                or rule.startswith('/api/customers/')
+                or (request.method=='GET' and rule.startswith('/api/services'))):
+                return row[0], 'admin'
+            if request.method=='GET' and '/files/' in rule and rule.startswith('/api/services/'):
+                return row[0], 'admin'
+        return row[0], 'staff'
+    return row[0], row[1]
 
 @app.get('/api/directory')
 def directory():
@@ -132,9 +143,14 @@ def directory():
                        WHERE password_hash IS NOT NULL AND (id=%s OR %s='admin' OR
                        (active=1 AND role IN ('staff','admin'))) ORDER BY employee_no""",
                     (uid,role,uid,role))
-        result=dict(me=uid,field=field_session(),accounts=[dict(id=i,name=n,role=role if i==uid else r,avatar=a,
+        result=dict(me=uid,field=field_session(),canManage=False,accounts=[dict(id=i,name=n,role=role if i==uid else r,avatar=a,
                     employeeNo=(no or '').removeprefix('XT'),active='yes' if active else 'no',
-                    email=email or '') for i,n,r,a,no,active,email in cur.fetchall() if not field_session() or i==uid])
+                    email=email or '') for i,n,r,a,no,active,email in cur.fetchall() if not field_session() or role=="admin" or i==uid])
+        if field_session():
+            cur.execute("SELECT role FROM users WHERE id=%s",(uid,))
+            result['canManage']=cur.fetchone()[0]=='admin'
+            for account in result['accounts']:
+                if account['id']!=uid: account['email']=''
         token=request.cookies.get('__Host-xt','')
         if token.startswith(REMEMBERED):
             cur.execute('''UPDATE sessions SET expires_at=UTC_TIMESTAMP()+INTERVAL %s SECOND

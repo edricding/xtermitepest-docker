@@ -9,7 +9,10 @@ function fieldLogin(){
  return '/field/?lang='+(zh?'zh':'en');
 }
 function phoneShell(user){
- const tabs=[
+ document.body.classList.toggle('fm-mode',!!window.fieldManagement);
+ const tabs=window.fieldManagement?[
+ ['home','dashboard','Admin'],['customers','users','Clients'],['inventory','box','Stock'],['visits','clipboard-list','Records'],['invoices','file-invoice','Invoices']
+ ]:[
   ['home','dashboard',tr('Home','首页')],['tasks','clipboard-check',tr('Tasks','任务')],
   ['calendar','calendar-event',tr('Calendar','日历')],['visits','clipboard-list',tr('Records','记录')],
   ['invoices','file-invoice',tr('Invoices','发票')]
@@ -19,15 +22,12 @@ function phoneShell(user){
  if(!bar.querySelector('.ph-header')){
   bar.innerHTML=`<div class="ph-header">
    <a href="#home" class="ph-brand"><img width="29" height="29" alt="X" src="../assets/images/brand/logo-dark.svg"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
-   <a id="ph-lang" lang="${zh?'en':'zh'}">${zh?'EN':'中文'}</a>
+   ${directory.canManage?`<a class="fm-entry" href="?field=${window.fieldManagement?'1':'manage'}#home">${window.fieldManagement?'My work':'Admin'}</a>`:''}
    <a href="#notifications" class="ph-bell" aria-label="${labels.notifications}">${icon('bell')}<sup id="notification-badge" hidden></sup></a>
    <a href="#personal" aria-label="${labels.settings}"><img width="34" height="34" class="rounded-circle" src="${avatarUrl(user.avatar)}" alt=""></a>
   </div>`;
   document.querySelector('.wrapper').insertAdjacentHTML('beforeend',`<nav class="ph-tabs" aria-label="${tr('Staff services','员工服务')}">${tabs.map(([id,i,title])=>`<a href="#${id}">${icon(i)}${title}</a>`).join('')}</nav>`);
  }
- const langUrl=new URL(location.href);
- langUrl.searchParams.set('lang',zh?'en':'zh');
- $('#ph-lang').href=langUrl.href;
  for(const a of document.querySelectorAll('.ph-tabs a'))a.setAttribute('aria-current',a.hash==='#'+page?'page':'false');
  document.body.dataset.phonePage=page;
 }
@@ -149,7 +149,7 @@ function phService(db,v,c,tools,billing,history){
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}</div>
  <div class="ph-actions">${tools}</div>
- <small>${esc(v.code)} · ${esc(myAccount().name)}</small>
+ <small>${esc(v.code)} · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</small>
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
  ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
  ${c.email?`<a href="mailto:${esc(c.email)}">${icon('mail')} ${esc(c.email)}</a>`:''}
