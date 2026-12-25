@@ -125,6 +125,7 @@ function fieldManager(db){
 }
 
 function fieldSwitcher(){
+ if(directory.canManage!==true)return;
  const current=window.fieldManagement?'Admin':'Staff';
  const sheet=document.createElement('dialog');
  sheet.className='fm-switch';

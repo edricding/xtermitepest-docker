@@ -466,3 +466,7 @@ PWA 的 Documents 页面按服务列出初检报告和发票，暂无文档时�
 ### v1.8.5
 PWA 管理员客户档案复用服务记录及灰色 Documents 入口。桌面档案仍用原布局。Chrome、Edge、Firefox、WebKit 验证工作区、档案、库存、记录、文件、发票及日历。另用本地 Field 会话验证员工权限、建档、入库、派单、签署、完工、收款和跟进。发布沿用部署前备份及上一镜像回退，无迁移。
 Field profiles now show contact actions and visit history. Browser tests covered both workspaces and desktop profile isolation. Local API tests covered booking through payment and follow-up. Physical iOS testing remains pending.
+
+### Field workspace preference (development)
+v1.8.5 已核对生产版本 ece312c。后续开发版按当前设备和账号保存管理员上次打开的工作区，启动和登录均先核对服务端权限。Staff 无切换入口。无迁移，不保存凭据或业务内容。
+Chrome, Edge, Firefox and WebKit passed local workspace switching, relaunch, logout, account isolation and Staff fallback from a direct Admin URL. No change to desktop routing or the production release.

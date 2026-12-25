@@ -30,10 +30,12 @@ function loading(message){
  progress.setAttribute('aria-label',message);
  statusText.textContent=message;
 }
-async function openHome(){
+async function openHome(data){
  loading(local('Opening XTERMITE…','正在进入外勤版…'));
  // Keep the same visible launcher while downloading the authenticated shell.
- const target='/dashboard/?field=1&lang='+local('en','zh')+'#home';
+ const mode=window.fieldWorkspace(data);
+ if(mode==='manage')window.enableFieldManagement();
+ const target='/dashboard/?field='+mode+'&lang='+local('en','zh')+'#home';
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),15000);
  try{
@@ -86,7 +88,7 @@ async function checkSession(){
   const response=await fetch('/api/directory',{cache:'no-store',signal:controller.signal});
   if(response.ok){
    const data=await response.json();
-   if(data.field===true)return openHome();
+   if(data.field===true)return openHome(data);
    if(data.field!==false)throw Error();
   }else if(response.status!==401&&response.status!==403)throw Error();
   document.documentElement.style.removeProperty('background-color');
@@ -120,7 +122,7 @@ form.onsubmit=async e=>{
    for(const input of [first,second]){input.value='';input.type='password';input.autocomplete='new-password';input.minLength=12;input.maxLength=128}
    first.focus();return;
   }
-  form.reset();await openHome();
+  form.reset();await checkSession();
  }catch{alertText.textContent=local('Check your connection and try again.','请检查网络后重试。')}
  finally{submit.disabled=false;paint()}
 };

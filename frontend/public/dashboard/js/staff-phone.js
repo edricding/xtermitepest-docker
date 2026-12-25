@@ -19,10 +19,13 @@ function phoneShell(user){
  ];
  document.title=tabs.find(t=>t[0]===page)?.[2]||labels[page]||'XT Field';
  const bar=$('#bar');
- if(!bar.querySelector('.ph-header')){
+ const canSwitch=directory.canManage===true;
+ if(!bar.querySelector('.ph-header')||!!bar.querySelector('.fm-entry')!==canSwitch){
+  window.fieldWorkspace(directory,window.fieldManagement?'manage':'1');
+  document.querySelector('.ph-tabs')?.remove();
   bar.innerHTML=`<div class="ph-header">
    <a href="#home" class="ph-brand"><img width="29" height="29" alt="X" src="../assets/images/brand/logo-dark.svg"><span>TERMITE<small>&amp; PEST CONTROL</small></span></a>
-   ${directory.canManage?`<button class="fm-entry" type="button" aria-label="Switch workspace" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-4-4M20 17H4l4 4"/></svg></button>`:''}
+   ${canSwitch?`<button class="fm-entry" type="button" aria-label="Switch workspace" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l-4-4M20 17H4l4 4"/></svg></button>`:''}
    <a href="#notifications" class="ph-bell" aria-label="${labels.notifications}">${icon('bell')}<sup id="notification-badge" hidden></sup></a>
    <a href="#personal" aria-label="${labels.settings}"><img width="34" height="34" class="rounded-circle" src="${avatarUrl(user.avatar)}" alt=""></a>
   </div>`;

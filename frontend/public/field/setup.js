@@ -3,8 +3,10 @@
  if(work&&!new URLSearchParams(location.search).has('field'))return;
  const url=new URL(location.href);
  if(url.searchParams.get('lang')==='zh'){url.searchParams.set('lang','en');history.replaceState(null,'',url)}
- window.fieldManagement=work&&url.searchParams.get('field')==='manage';
- if(window.fieldManagement){
+ window.fieldManagement=false;
+ window.enableFieldManagement=()=>{
+  if(window.fieldManagement)return;
+  window.fieldManagement=true;
   const send=window.fetch.bind(window);
   window.fetch=(input,options={})=>{
    const u=new URL(input instanceof Request?input.url:input,location.href);
@@ -13,7 +15,16 @@
    headers.set('X-Field-Workspace','manage');
    return send(input,{...options,headers});
   };
- }
+ };
+ if(work&&url.searchParams.get('field')==='manage')window.enableFieldManagement();
+ window.fieldWorkspace=(account,mode)=>{
+  if(account?.field!==true||account.canManage!==true||!account.me)return '1';
+  const key='xt.field.workspace.'+account.me;
+  try{
+   if(mode)localStorage.setItem(key,mode);
+   return localStorage.getItem(key)==='manage'?'manage':'1';
+  }catch{return '1'}
+ };
  document.documentElement.setAttribute('data-field','');
  document.documentElement.style.backgroundColor='#050918';
  for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=180'],['manifest','/field/app.webmanifest']]){
