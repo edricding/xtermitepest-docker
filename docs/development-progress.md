@@ -440,3 +440,9 @@ The field home screen omits the dashboard heading. Startup and language changes 
 The English-only field app gives administrators a separate company workspace for customers, inventory, service records, reports and invoice status changes. Staff retain personal access only.
 
 The workspace switcher offers Staff and Admin. Quick actions open New customer and Book service. New product remains under Inventory.
+
+## 外勤客户卡片 / Field customer cards
+
+管理员首页复用员工问候区。Clients 和 Stock 移除返回链接，新增按钮下方留出 14px。客户卡片右上角显示归档按钮或归档标签，管理员可取消归档。
+
+Admin and Staff share the home greeting. Clients and Stock use the tab bar for navigation. Archived profiles offer Edit and Unarchive.

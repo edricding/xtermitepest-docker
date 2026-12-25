@@ -368,7 +368,9 @@ def customers():
         return response
 
 @app.post('/api/customers/<uuid:customer_id>/archive')
+@app.post('/api/customers/<uuid:customer_id>/unarchive')
 def archive_customer(customer_id):
+    archive = request.path.endswith('/archive')
     uid = str(customer_id)
     with db() as conn, conn.cursor() as cur:
         conn.begin()
@@ -382,14 +384,15 @@ def archive_customer(customer_id):
         row = cur.fetchone()
         if not row:
             abort(404)
-        if row[-1]:
+        if bool(row[-1]) == archive:
             return '', 204
         if customer_record(row[:-1])['revision'] != data.get('revision'):
             abort(409)
-        cur.execute('UPDATE customers SET archived=1 WHERE id=%s', (uid,))
-        audit.record(cur, actor, 'customers', 'archived', 'customer', uid, row[1],
-                     f'Archived customer {row[1]}', f'归档客户 {row[1]}',
-                     before={'archived': False}, after={'archived': True})
+        cur.execute('UPDATE customers SET archived=%s WHERE id=%s', (archive,uid))
+        audit.record(cur, actor, 'customers', 'archived' if archive else 'unarchived', 'customer', uid, row[1],
+                     f'Archived customer {row[1]}' if archive else f'Unarchived customer {row[1]}',
+                     f'归档客户 {row[1]}' if archive else f'取消归档客户 {row[1]}',
+                     before={'archived': not archive}, after={'archived': archive})
         conn.commit()
         return '', 204
 

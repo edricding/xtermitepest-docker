@@ -67,13 +67,16 @@ function fieldDateLocale(){
  if(!zh)return flatpickr.l10ns.default;
  return {...flatpickr.l10ns.zh,rangeSeparator:' 至 ',yearAriaLabel:'年份',monthAriaLabel:'月份',hourAriaLabel:'小时',minuteAriaLabel:'分钟',toggleTitle:'切换',scrollTitle:'滚动调整'};
 }
+function phGreeting(day){
+ return `<div class="ph-intro"><small>${fmt(day,{weekday:'long',day:'numeric',month:'long'})} · ${tr('Adelaide','阿德莱德')}</small>
+ <h1>${tr('Hi, ','你好，')}${esc(myAccount().name)}</h1></div>`;
+}
 function phHome(db){
  const day=today(),tasks=currentTasks(db),jobs=tasks.filter(v=>v.day===day),follow=pending(db);
  const next=jobs[0]||tasks.find(v=>v.day>day)||tasks[0];
  const bills=invoices(db).filter(v=>['open','overdue'].includes(invoiceStatus(v)));
  const c=next&&db.customers.find(x=>x.id===next.customer);
- return `<div class="ph-intro"><small>${fmt(day,{weekday:'long',day:'numeric',month:'long'})} · ${tr('Adelaide','阿德莱德')}</small>
- <h1>${tr('Hi, ','你好，')}${esc(myAccount().name)}</h1></div>
+ return `${phGreeting(day)}
  <section class="ph-hero">
  ${next?`<a href="#tasks/detail/${next.id}"><div class="ph-line"><span>${next.day===day?tr('Today','今天'):fmt(next.day)}</span> <b>${esc(next.time)}</b><span>${stages[stageOf(next)]}</span></div>
  <h2>${esc(owner(db,next))} ${icon('chevron-right')}</h2><p>${esc(fieldPest(next.pest))}</p><small>${esc(next.place)}</small></a>${phContact(next,c)}`:

@@ -126,6 +126,8 @@ POST `/api/pdf/remote/{view,photo,sign,pdf}` accepts a form token from the URL f
 
 Admins must confirm the current revision. Archived customers remain available for bookings and duplicate checks.
 
+管理员 POST /api/customers/{uuid}/unarchive 使用相同的确认和版本检查，恢复后记录 unarchived 审计事件。Administrators can restore an archived customer with confirmed=true and the current revision. Success returns 204.
+
 普通客户编辑忽略只读 archived 字段。Customer updates ignore the read-only archived flag.
 
 ## XT Field 外勤版预览 / Field preview

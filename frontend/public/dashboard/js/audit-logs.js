@@ -7,7 +7,7 @@ const auditModuleDefs={
 };
 const auditActionDefs={
  accounts:{logged_in:['Signed in','登录'],logged_out:['Signed out','退出登录'],created:['Created','创建'],updated:['Updated','修改'],enabled:['Enabled','启用'],disabled:['Disabled','停用'],deleted:['Deleted','删除'],password_reset:['Password reset','重置密码'],password_changed:['Password changed','修改密码']},
- customers:{archived:['Archived','归档'],created:['Created','创建'],updated:['Updated','修改']},
+ customers:{unarchived:['Unarchived','取消归档'],archived:['Archived','归档'],created:['Created','创建'],updated:['Updated','修改']},
  enquiries:{received:['Received','收到'],handled:['Marked handled','标记已处理'],reopened:['Reopened','重新打开'],customer_created:['Customer created','从留言创建客户'],customer_linked:['Linked customer','关联已有客户']},
  services:{created:['Created','创建'],follow_up_created:['Follow-up created','创建后续订单'],updated:['Updated','修改'],rescheduled:['Rescheduled','修改预约'],reassigned:['Reassigned','改派'],inspection_saved:['Inspection saved','保存初检'],inspection_signed:['Inspection signed','客户签署'],review_saved:['Final review saved','保存最终验收']},
  invoices:{created:['Issued','开具'],payment_received:['Payment received','收款'],payment_refunded:['Refund recorded','退款'],voided:['Voided','作废']},

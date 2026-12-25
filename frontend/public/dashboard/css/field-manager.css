@@ -38,3 +38,11 @@
 .fm input{font-size:16px}
 .fm label input{width:20px;height:20px}
 .fm button:active,.fm nav a:active{opacity:.7}
+
+.fm .fm-head{margin-bottom:14px}
+.fm-owner{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.fm-owner a{min-width:0;line-height:24px}
+.fm-owner button[data-archive-customer]{margin:-10px -10px -10px 0;min-width:44px;min-height:44px;color:#203954;background:transparent}
+.fm-archived{flex:none;border-radius:8px;padding:4px 9px;background:#fff0d6;color:#894600;font-size:12px;font-weight:700;line-height:16px}
+.fm-client footer button{gap:8px}
+.fm-client footer i,.fm-owner button i{font-size:18px}

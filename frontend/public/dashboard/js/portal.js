@@ -163,7 +163,7 @@ async function saveArchive(action,service,body){
  if(response.status===409)throw Error(tr('Service changed. Reload the page.','订单已变更，请刷新页面。'));
  if(response.status===403)throw Error(tr('Only the assigned technician or administrator can save this report.','仅指派技术员或管理员可保存报告。'));
  if(response.status===413)throw Error(tr('Reduce the file size and try again.','文件过大，请压缩后重试。'));
- if(!response.ok)throw Error(tr('Could not archive the report. Check the files and retry.','归档失败，请检查文件后重试。'));
+ if(!response.ok)throw Error(restore?tr('Could not unarchive this customer.','取消归档失败。'):tr('Could not archive the report. Check the files and retry.','归档失败，请检查文件后重试。'));
  const saved=await response.json();
  window.xtNotifications?.refresh({list:true});
  ++serviceRequest;
@@ -1218,21 +1218,25 @@ function archiveAction(c){
  const title=tr('Archive customer','归档客户');
  return `<button type="button" class="${tableButton}" data-archive-customer="${esc(c.id)}" title="${title}" aria-label="${title} · ${esc(c.name)}">${icon('archive')}</button>`;
 }
-async function archiveCustomer(id){
+async function archiveCustomer(id,restore=false){
  const c=customerList.find(item=>item.id===id);
- if(!isAdmin()||!c||c.archived)return;
+ if(!isAdmin()||!c||Boolean(c.archived)!==restore)return;
  const who=c.name+' · '+c.phone;
+ if(restore){
+  if(!window.confirm(tr('Unarchive '+who+'?', '取消归档 '+who+'？')))return;
+ }else{
  if(!window.confirm(tr('Archive '+who+'? This hides the customer from the default list.','归档 '+who+'？归档后，默认客户列表将隐藏该客户。')))return;
  if(!window.confirm(tr('Confirm archive for '+who+'? You can still book services and open past orders and invoices.','再次确认归档 '+who+'？仍可预约服务、查看历史订单和发票。')))return;
+ }
  try{
-  const res=await fetch('/api/customers/'+encodeURIComponent(id)+'/archive',{
+  const res=await fetch('/api/customers/'+encodeURIComponent(id)+(restore?'/unarchive':'/archive'),{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true,revision:c.revision})
   });
   if(res.status===401)return loginExpired();
-  if(!res.ok&&res.status!==409)throw Error(tr('Could not archive this customer.','客户归档失败。'));
+  if(!res.ok&&res.status!==409)throw Error(restore?tr('Could not unarchive this customer.','取消归档失败。'):tr('Could not archive this customer.','客户归档失败。'));
   await loadCustomers();
   if(page==='customers')render();
-  notify(res.ok?tr('Customer archived.','客户已归档。'):tr('Customer details changed. Review them and try again.','客户资料已变更，请核对后重试。'));
+  notify(res.ok?restore?tr('Customer unarchived.','已取消归档。'):tr('Customer archived.','客户已归档。'):tr('Customer details changed. Review them and try again.','客户资料已变更，请核对后重试。'));
  }catch(err){notify(err.message)}
 }
 function table(db){
@@ -2204,6 +2208,7 @@ function drawPortal(db){
 }
 $('#content').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
+ if(btn.dataset.restoreCustomer)return withBusyButton(btn,()=>archiveCustomer(btn.dataset.restoreCustomer,true));
  if(btn.dataset.archiveCustomer)return withBusyButton(btn,()=>archiveCustomer(btn.dataset.archiveCustomer));
  if(btn.dataset.homePage){
   const section=btn.closest('[data-home-list]'),group=section.dataset.homeList;
