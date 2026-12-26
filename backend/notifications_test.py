@@ -148,6 +148,32 @@ def set_summary(client, service, stage, result, plan=''):
     return ok(response, 200).json
 
 
+def check_pest_report(manager, assigned, other, service):
+    import io
+    path = '/api/services/'+service['id']+'/pest-report'
+    ok(other.get(path),403)
+    ok(other.post(path,data={'action':'draft'}),403)
+    meta = ok(assigned.get(path),200).json
+    assert not meta['issued'] and meta['client']['address']==service['place']
+    draft = json.dumps(dict(id=service['id'],client=meta['client'],products=[],photos=[],
+                            pests=[],jobTypes=['Ants'],findings='Test work')).encode()
+    def submit(action,version,raw):
+        field = 'draft' if action=='draft' else 'pdf'
+        return assigned.post(path,data={'action':action,'version':version,'revision':meta['revision'],
+                                        field:(io.BytesIO(raw),'report')})
+    version = ok(submit('draft','',draft),200).json['version']
+    ok(submit('draft','',draft),409)
+    assert ok(manager.get(path),200).json['report']['findings']=='Test work'
+    ok(submit('issue',version,b'%PDF-1.3 invalid %%EOF'),400)
+    out = io.BytesIO()
+    Image.new('RGB',(100,100),'white').save(out,'PDF')
+    ok(submit('issue',version,out.getvalue()),200)
+    assert ok(manager.get(path+'?pdf=1'),200).data==out.getvalue()
+    ok(other.get(path+'?pdf=1'),403)
+    ok(submit('draft',version,draft),409)
+    print('Pest report access, draft, conflict, PDF and lock PASS')
+
+
 def main():
     # Unauthenticated access must fail before any notification data is queried.
     anonymous = app.test_client()
@@ -314,6 +340,7 @@ def main():
     before_admin2 = summary(second_admin)['unread']
     s1_summary = set_summary(a, signed_a, 'followup', 'Treatment complete; monitor',
                              'Apply bait in two weeks')
+    check_pest_report(manager,a,b,signed_a)
     first_follow = {}
     for client in (a, manager, second_admin):
         rows = pending_for(client, 'followup.required', 'serviceId', s1_id)

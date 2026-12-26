@@ -196,7 +196,7 @@ function phService(db,v,c,tools,billing,history){
  </section>`:''}
  ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
  <div class="photos">${photoCards(v.photoSet)}</div>
- <div class="visit-billing">${billing}</div>${history}</article>`;
+ ${pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;
 }
 function phCalendar(controls,days,db,state,appointments){
  return `<section class="ph-month"><div class="ph-calendar-bar">${controls}</div><div class="grid7">${tr('M T W T F S S','一 二 三 四 五 六 日').split(' ').map(d=>`<b>${d}</b>`).join('')}${days}</div>${legend()}</section>
@@ -303,6 +303,7 @@ function fieldDocuments(db,visit){
  <div>${icon('calendar-event')} ${fmt(visit.day)} · ${esc(visit.time)}</div>
  <div>${icon('map-pin')} ${esc(visit.place)}</div>
  <a href="${details}">Service details ${icon('chevron-right')}</a></section>
+ ${pestButton(visit)}
  ${files.length?`<h2 class="fd-label">Service documents <span>${files.length}</span></h2>${files.join('')}`:`
  <section class="fd-empty"><span>${icon('file-text')}</span><h2>No documents yet</h2>
  <p>The inspection report and invoices will appear here once issued.</p>

@@ -141,3 +141,7 @@
 customers.archived 与客户状态同事务写入，仅记录 archived 变化。重复提交不重复记账。
 
 The archive action logs the flag change once. A failed audit write rolls back the archive.
+
+### General pest report
+
+services.pest_draft 和 services.pest_issued 与 documents 同事务写入，记录操作者和订单号，不复制报告、照片、签名、文件路径或链接。

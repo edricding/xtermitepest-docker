@@ -127,6 +127,7 @@ def identity(cur,allow_password_change=False):
             if request.headers.get('X-Field-Workspace')=='manage' and (
                 rule in ('/api/directory','/api/customers','/api/products','/api/ledger','/api/invoices/status')
                 or (rule=='/api/services' and request.method=='POST' and payload().get('action','booking')=='booking')
+                or rule=='/api/services/<uuid:service_id>/pest-report'
                 or rule.startswith('/api/customers/')
                 or (request.method=='GET' and rule.startswith('/api/services'))):
                 return row[0], 'admin'
@@ -848,6 +849,94 @@ def check_write(cur,uid,data):
     if role!='admin' and actor!=service['staff']: abort(403)
     if data.get('revision')!=service['revision']: abort(409)
     return service
+
+def pest_latest(cur,uid):
+    cur.execute("""SELECT id,revision,object_key,status,checksum FROM documents
+        WHERE service_id=%s AND kind='pest' ORDER BY revision DESC LIMIT 1""",(uid,))
+    return cur.fetchone()
+
+
+@app.route('/api/services/<uuid:service_id>/pest-report',methods=['GET','POST'])
+def pest_report(service_id):
+    uid=str(service_id)
+    request.max_content_length=40*1024*1024
+    headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+    with db() as conn,conn.cursor() as cur:
+        check_file_access(cur,uid)
+        cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
+        row=cur.fetchone()
+        if not row: abort(404)
+        v=with_media(cur,service_row(row))
+        if not v.get('pdfUrl'): abort(409)
+        prev=pest_latest(cur,uid)
+        cur.execute('SELECT name,phone,email FROM customers WHERE id=%s',(v['customer'],))
+        name,phone,email=cur.fetchone()
+        cur.execute('SELECT name FROM users WHERE id=%s',(v['staff'],))
+        tech=cur.fetchone()[0]
+        company=site_config.read(cur)['company']
+    if request.method=='GET':
+        issued=bool(prev and prev[3]=='issued')
+        data=None
+        if prev:
+            raw=archive.get(prev[2])
+            if hashlib.sha256(raw).digest()!=prev[4]: abort(503)
+            if issued:
+                if 'pdf' in request.args:
+                    headers['Content-Disposition']='attachment; filename="GP-'+v['code']+'.pdf"'
+                    return Response(raw,mimetype='application/pdf',headers=headers)
+            else: data=json.loads(raw)
+        if 'pdf' in request.args: abort(404)
+        return dict(revision=v['revision'],version=prev[0] if prev else '',issued=issued,
+                    code=v['code'],day=v['day'],time=v['time'],result=v['result'],stage=v['stage'],
+                    client=dict(name=name,phone=phone,email=email or '',address=v['place']),
+                    tech=tech,company=company,report=data),200,headers
+    form=request.form
+    issue=form.get('action')=='issue'
+    if form.get('action') not in ('draft','issue'): abort(400)
+    if form.get('revision')!=v['revision'] or form.get('version')!=(prev[0] if prev else '') or (prev and prev[3]=='issued'): abort(409)
+    doc=uuid.uuid4().hex
+    base=archive.prefix(v)+'/general-pest/'+doc
+    if issue:
+        if v['stage'] not in ('closed','followup','revisit'): abort(409)
+        if not prev or prev[3]!='draft': abort(409)
+        draft=json.loads(archive.get(prev[2]))
+        if not draft.get('jobTypes') or not str(draft.get('findings') or '').strip(): abort(400)
+        if draft.get('custOn') and not draft.get('custSig'): abort(400)
+        raw=request.files['pdf'].read()
+        # jsPDF's default page-fit instruction is unnecessary. Preserve xref offsets.
+        raw=raw.replace(b'/OpenAction [3 0 R /FitH null]',b' '*len(b'/OpenAction [3 0 R /FitH null]'))
+        if not expenses._pdf_is_safe(raw): abort(400)
+        if not raw.startswith(b'%PDF-') or not raw.rstrip().endswith(b'%%EOF'): abort(400)
+        key=archive.put(base+'.pdf',raw,'application/pdf')
+    else:
+        raw=request.files['draft'].read()
+        try:
+            report=json.loads(raw.decode('utf-8'))
+            if not isinstance(report,dict) or report.get('id')!=uid: abort(400)
+            if not all(isinstance(report.get(k),list) for k in ('products','photos','jobTypes','pests')): abort(400)
+            if not isinstance(report.get('client'),dict) or not isinstance(report.get('images',{}),dict): abort(400)
+            if not isinstance(report.get('findings'),str): abort(400)
+            if report.get('custOn') and report.get('custSig') and not str(report.get('custName') or '').strip(): abort(400)
+            for image in [report.get('techSig'),report.get('custSig'),*report.get('images',{}).values()]:
+                if image is not None and (not isinstance(image,str) or not image.startswith(('data:image/jpeg;base64,','data:image/png;base64,'))): abort(400)
+            if prev and hashlib.sha256(raw).digest()==prev[4]:
+                return dict(version=prev[0],issued=False),200,headers
+        except (ValueError,RecursionError): abort(400)
+        key=archive.put(base+'.json',raw,'application/json')
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,_=identity(cur)
+        check_write(cur,uid,form)
+        if pest_latest(cur,uid)!=prev: abort(409)
+        cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
+            VALUES(%s,%s,'pest',%s,%s,%s,%s)""",
+            (doc,uid,prev[1]+1 if prev else 1,key,hashlib.sha256(raw).digest(),'issued' if issue else 'draft'))
+        audit.record(cur,actor,'services','pest_issued' if issue else 'pest_draft','service',uid,v['code'],
+                     ('Issued general pest report ' if issue else 'Saved general pest draft ')+v['code'],
+                     ('出具除虫报告 ' if issue else '保存除虫报告草稿 ')+v['code'])
+        conn.commit()
+    return dict(version=doc,issued=issue),200,headers
+
 
 @app.post('/api/services/<uuid:service_id>/archive/<action>')
 def save_archive(service_id,action):

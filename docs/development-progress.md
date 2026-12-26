@@ -488,3 +488,7 @@ The launcher retries the session check for up to ten seconds. Update the service
 ### Initial inspection estimates
 
 - 初检必选报价方式。现场和链接签署均需确认定价说明，远程报价另提示现场费用可能变动。已签报告保留原记录。
+
+### General pest report
+
+一般除虫报告已接入桌面及英文 PWA。初检签字后可保存草稿，最终验收后出具 PDF。客户资料、公司与技术员来自服务单关联记录，执照号手填。使用本地 jsPDF 4.2.1 和原插件标识，无数据库迁移。回退代码时保留 pest 文档及私有对象。测试覆盖桌面和手机宽度、跨端草稿、权限、签名、照片和出具锁定。

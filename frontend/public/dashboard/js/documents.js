@@ -37,7 +37,7 @@ function serviceDocuments(db,v){
  return `<div class="card records"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
  <h2 class="card-title mb-0">${esc(v.code)}</h2><span class="text-muted">${esc(owner(db,v))}</span>
  <a class="ms-auto" href="#visits/detail/${encodeURIComponent(v.id)}">${tr('Service details','服务详情')} ${icon('arrow-up-right')}</a></div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0">
+ <div class="card-body">${pestButton(v)}<div class="table-responsive"><table class="table table-nowrap table-hover mb-0">
  <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
  ${rows.length?'':`<p class="text-center text-muted mt-4">${tr('No documents have been issued for this service.','这次服务尚未出具文档。')}</p>`}</div></div>`;
 }
@@ -144,3 +144,25 @@ async function openServicePdf(v,type,capturing=false){
   if(location.hash===hash)content.innerHTML=`<div class="alert alert-warning">${tr('Could not prepare this PDF. Check the original document and try again.','无法生成 PDF，请检查原始文档后重试。')}</div>${go('visits',labels.visits)}`;
  }finally{clearImages(sheet);if(capturing)sheet.parentElement?.remove();end()}
 }
+
+function pestButton(v){
+ if(!approved(v))return '';
+ return `<button type="button" class="btn btn-light d-inline-flex gap-2 align-items-center my-2" style="min-height:44px" data-pest-report="${esc(v.id)}">${icon('file-text')} ${tr('General pest report','一般除虫报告')} ${icon('chevron-right')}</button>`;
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-pest-report]');
+ if(!button)return;
+ const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
+ dialog.style.cssText='padding:0;border:none;width:min(1120px,100vw);height:100dvh;max-width:100%;max-height:100%;margin:auto';
+ frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
+ frame.style.cssText='display:block;width:100%;height:100%;border:none';
+ frame.src='/dashboard/pest/index.html?id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ dialog.append(frame);document.body.append(dialog);
+ const onMessage=e=>{
+  if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='close-pest')dialog.close();
+ };
+ window.addEventListener('message',onMessage);
+ dialog.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('close')?.click()};
+ dialog.onclose=()=>{window.removeEventListener('message',onMessage);dialog.remove();button.focus()};
+ dialog.showModal();
+});

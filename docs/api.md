@@ -149,3 +149,7 @@ GET /api/auth returns X-Web-Remembered: 1 for valid remembered browser sessions 
 ### Initial inspection estimates
 
 - New inspections require `quoteMode` (`onsite` or `remote`). Both signing routes require `pricingAccepted=yes` in addition to consent. The server builds the signed notice from the report. Older untyped reports use a general notice.
+
+### General pest report
+
+GET /api/services/<uuid>/pest-report returns authorised job details and latest draft or issued status. GET ?pdf=1 downloads the locked report. POST multipart action=draft (draft JSON file) or issue (pdf file) requires service revision and latest document version (empty initially). 40 MiB request cap. 409 for stale edits, unsigned jobs, premature issue or locked reports. Assigned staff and admins only. Field management uses the existing workspace header.

@@ -832,7 +832,7 @@ function orderDetails(db,v,c){
  </div>
  <div class="visit-divider photos">${photoCards(v.photoSet)}</div>
  </div>
- ${v.diagnosis||reviewed?`<footer class="card-footer tools">${reviewed?`<button class="btn btn-sm btn-light" disabled>${tr('Export service report','导出除虫报告')}</button>`:''}<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small></footer>`:''}
+ ${pestButton(v)}
  </section>
 
  </div>${history}</div>`;
@@ -1141,9 +1141,9 @@ function workflow(v){
  ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${statusDot(invoiceStatus(v),billingStates)}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
  ${v.inspectionReport?`<div class="w-100">${approvalStatus(v)}</div><a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View initial inspection report','查看初检报告')}</a>`:''}
  ${approved(v)?'':button('inspection',inspection,true)}${v.invoiceNo?'':button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:''}
- ${button('summary',summary,approved(v))}${outcomes[v.stage]?draft(tr('Export service report','导出除虫报告')):''}
+ ${button('summary',summary,approved(v))}${pestButton(v)}
  ${!approved(v)?`<small class="text-muted">${tr('Get customer approval before treatment, invoicing or final review.','客户签署初检报告后，方可进行处理、开票和验收。')}</small>`:''}
- ${v.diagnosis?`<small class="text-muted">${tr('Service report export is not available yet.','除虫报告暂不支持导出。')}</small>`:''}</footer>`;
+ </footer>`;
 }
 function serviceCard(db,v){
  const tech=db.accounts.find(a=>a.id===v.staff);

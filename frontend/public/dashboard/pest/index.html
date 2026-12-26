@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; img-src data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>X Termite General Pest Report App</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="top" id="top">
+      <svg width="34" height="33" viewBox="30 30 790 773" aria-hidden="true">
+        <polygon points="40,40 288,40 403.2,207.2 295.4,362.7" fill="#F0A23C" />
+        <path
+          d="M555,60 L750,60 L195,772 L62,772 Z M343,433 L390,494 L411.9,494 L428.5,472.6 L398,433 Z"
+          fill="#fff"
+          fill-rule="evenodd"
+        />
+        <polygon
+          points="417,398 470,398 507,438 538,400 807,793 636,793 432,535 467,490"
+          fill="#F0A23C"
+        />
+      </svg>
+      <h1>General Pest Report<small>X Termite &amp; Pest Control</small></h1>
+      <button id="close">Close</button>
+    </div>
+    <div class="wrap" id="app"><div class="empty">Loading…</div></div>
+    <script src="jspdf.umd.min.js"></script>
+    <script src="logo.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

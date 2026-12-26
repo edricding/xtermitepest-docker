@@ -161,3 +161,8 @@ Before release, verify the backup, migration 0028 and Safari on device.
 ### Initial inspection estimates
 
 - [x] 初检报价方式与签署前定价确认（现场及远程）。
+
+### General pest report
+
+- [x] 电脑端及 PWA 一般除虫报告编辑、预览、归档和下载。
+- [ ] 上线前由业务人员核对产品模板及执照信息，真机验证 iPhone 相机、签名与 PDF 分享。
