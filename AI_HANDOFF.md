@@ -99,3 +99,5 @@ git ls-remote origin refs/heads/feature/customers
 ~~~
 
 复查者先看 git diff --stat 起始SHA..结束SHA，再按权限、事务、重复提交、历史兼容、双语页面逐项复验。不要直接相信上一个 AI 的通过声明，也不要因交接而自动上线。
+
+每次审核先逐项检查 [返工与发布清单](docs/review-checklist.md)，记录需求对应证据及未验证项。

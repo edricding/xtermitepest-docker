@@ -496,3 +496,5 @@ The launcher retries the session check for up to ten seconds. Update the service
 一般除虫报告改用 A4 自适应排版。首页优先保留照片、签名和下次服务日期，续页标注报告编号。Chrome、Edge、Firefox、WebKit 本地生成测试覆盖 0、1、2、3、4、8、10 张照片。无接口或数据库变动，已归档 PDF 保持原样。
 
 电脑端一般除虫报告编辑器按工作区和窗口宽度启用独立布局。左侧显示客户与五步导航，顶部显示草稿状态，核对页并排签名。原有 PWA 布局、PDF、API 和存储不变。
+
+v1.8.7 涵盖报价确认、开票变更原因、最终除虫报告及外勤加载体验。详见 [版本说明](releases/v1.8.7.md)。
