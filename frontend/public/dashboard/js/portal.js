@@ -831,8 +831,8 @@ function orderDetails(db,v,c){
  <dl class="visit-fields">${detail(tr('Treatment results','结果报告'),v.result)}${detail(tr('Follow-up','后续跟进'),v.plan)}</dl>
  </div>
  <div class="visit-divider photos">${photoCards(v.photoSet)}</div>
+ ${approved(v)?`<div class="d-flex justify-content-end mt-3"><button type="button" class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center gap-2 visit-pest-action" data-pest-report="${esc(v.id)}">${icon('file-text')}${tr('General pest report','一般除虫报告')}</button></div>`:''}
  </div>
- ${pestButton(v)}
  </section>
 
  </div>${history}</div>`;

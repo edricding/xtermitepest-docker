@@ -445,6 +445,8 @@ body:has(.photo-viewer[open]){overflow:hidden}
 .visit-steps span{width:26px;height:26px;font-size:16px}
 .visit-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:var(--visit-gap);align-items:start}
 .visit-report{grid-area:1/1}
+.order-detail .visit-report .btn.visit-pest-action{min-height:44px}
+@media(max-width:575.98px){.visit-report .visit-pest-action{width:100%}}
 .visit-side{grid-area:1/2}
 .visit-side .card-body{padding-top:4px}
 .visit-side .card-header{padding-bottom:14px}
