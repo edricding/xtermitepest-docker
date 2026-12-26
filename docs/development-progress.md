@@ -492,3 +492,5 @@ The launcher retries the session check for up to ten seconds. Update the service
 ### General pest report
 
 一般除虫报告已接入桌面及英文 PWA。初检签字后可保存草稿，最终验收后出具 PDF。客户资料、公司与技术员来自服务单关联记录，执照号手填。使用本地 jsPDF 4.2.1 和原插件标识，无数据库迁移。回退代码时保留 pest 文档及私有对象。测试覆盖桌面和手机宽度、跨端草稿、权限、签名、照片和出具锁定。
+
+一般除虫报告改用 A4 自适应排版。首页优先保留照片、签名和下次服务日期，续页标注报告编号。Chrome、Edge、Firefox、WebKit 本地生成测试覆盖 0、1、2、3、4、8、10 张照片。无接口或数据库变动，已归档 PDF 保持原样。

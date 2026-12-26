@@ -1109,7 +1109,7 @@
     return doc;
   }
   /* k = text scale, gap = extra space above each section; both are tuned so the report fills one page */
-  async function makePdf(noSig, k = S.cur.photos.length ? 1 : 1.2, gap = null) {
+  async function makePdf(noSig, k = 1, gap = null) {
     const r = S.cur,
       st = S.st;
     if (!window.jspdf) {
@@ -1138,11 +1138,11 @@
       H = 297,
       M = 14,
       CW = W - 2 * M,
-      LW = 40,
+      LW = 45,
       ACC = [240, 162, 60],
-      INK = [23, 24, 27],
-      MUT = [100, 109, 105],
-      L = 4.3 * k;
+      INK = [24, 35, 51],
+      MUT = [85, 101, 122],
+      L = 4.65 * k;
     let y = 12,
       heads = 0;
     cjk(doc);
@@ -1157,118 +1157,124 @@
       doc.setFontSize(sz * k);
       doc.setTextColor(...(col || INK));
     };
-    const ensure = (h) => {
-      if (y + h > H - 16) {
-        doc.addPage();
-        y = M;
-      }
+    const rule = (pos, dashed = false) => {
+      doc.setDrawColor(185, 197, 209);
+      doc.setLineWidth(0.24);
+      doc.setLineDashPattern(dashed ? [1, 0.9] : [], 0);
+      doc.line(M, pos, W - M, pos);
+      doc.setLineDashPattern([], 0);
     };
-    const head = (t) => {
+    const label = (text, x, pos) => {
+      font(7.6, "bold", MUT);
+      doc.text(text.toUpperCase(), x, pos, { charSpace: 0.3 });
+    };
+    const page = () => {
+      doc.addPage();
+      font(10, "bold");
+      doc.text("General Pest Service Report", M, 14);
+      font(9, "bold", MUT);
+      doc.text(clean(r.reportNo), W - M, 14, { align: "right" });
+      rule(18);
+      y = 21;
+    };
+    const bottom = H - 19;
+    const ensure = (h) => {
+      if (y + h > bottom) page();
+    };
+    const head = (text) => {
       heads++;
-      ensure(14 * k + (gap || 0));
-      y += 3 * k + (gap || 0);
-      font(10.5, "bold");
-      doc.text(clean(t), M, y + 3.5 * k);
-      y += 5 * k;
-      doc.setFillColor(...INK);
-      doc.rect(M, y, CW, 0.35, "F");
-      doc.setFillColor(...ACC);
-      doc.rect(M, y, 6, 0.35, "F");
-      y += 0.35 + 1.5 * k;
+      const space = gap ?? 1.1;
+      ensure(14 * k + space);
+      y += space + 2 * k;
+      font(11, "bold");
+      doc.text(text, M, y + 4 * k);
+      y += 6.6 * k;
     };
     const grid = (cells) => {
-      font(9.5);
-      const ls = cells.map(([, v, w]) =>
-          doc.splitTextToSize(clean(v || "-"), CW * w - 4),
-        ),
-        h = Math.max(...ls.map((l) => l.length)) * L + 5.5 * k;
-      ensure(h);
+      font(9.5, "bold");
+      const lines = cells.map(([, v, w]) =>
+        doc.splitTextToSize(clean(v || "-"), w * CW - 4),
+      );
+      const height = Math.max(...lines.map((a) => a.length)) * L + 7 * k;
+      ensure(height);
       let x = M;
-      cells.forEach(([t, , w], i) => {
-        font(8, "normal", MUT);
-        doc.text(t, x, y + 3 * k);
-        font(9.5);
-        ls[i].forEach((l, j) => doc.text(l, x, y + 7.2 * k + j * L));
+      cells.forEach(([key, , w], i) => {
+        label(key, x, y + 3 * k);
+        font(9.5, "bold");
+        lines[i].forEach((l, j) => doc.text(l, x, y + 7.7 * k + j * L));
         x += CW * w;
       });
-      y += h;
+      y += height;
     };
-    const para = (t, sz = 9, col) => {
-      const lh = (L * sz) / 9;
+    const para = (text, sz = 9.5, col = INK, indent = 0) => {
       font(sz, "normal", col);
-      doc.splitTextToSize(clean(t), CW).forEach((l) => {
+      const lh = (L * sz) / 9.5;
+      doc.splitTextToSize(clean(text), CW - indent).forEach((l, i) => {
         ensure(lh);
+        if (indent && !i) {
+          doc.setFillColor(...ACC);
+          doc.circle(M + 1.2, y + lh * 0.56, 0.72, "F");
+        }
         font(sz, "normal", col);
-        doc.text(l, M, y + lh * 0.8);
+        doc.text(l, M + indent, y + lh * 0.8);
         y += lh;
       });
-      y += 0.8 * k;
+      y += 0.7 * k;
     };
     const qa = (rows) =>
       rows.filter(Boolean).forEach(([q, a]) => {
         font(9, "bold");
-        const ql = doc.splitTextToSize(clean(q), LW - 3);
-        font(9);
-        const al = doc.splitTextToSize(clean(a || "-"), CW - LW);
-        const h = Math.max(ql.length, al.length) * L + 0.8 * k;
-        ensure(h);
-        font(9, "bold");
-        ql.forEach((l, i) => doc.text(l, M, y + 3.4 * k + i * L));
-        font(9);
-        al.forEach((l, i) => doc.text(l, M + LW, y + 3.4 * k + i * L));
-        y += h;
+        const left = doc.splitTextToSize(clean(q), LW - 5);
+        font(9.5);
+        const right = doc.splitTextToSize(clean(a || "-"), CW - LW - 5);
+        for (let i = 0; i < Math.max(left.length, right.length); i++) {
+          ensure(L + 2 * k);
+          if (!i) y += k;
+          font(9, "bold");
+          doc.text(left[i] || "", M + 3, y + 3.5 * k);
+          font(9.5);
+          doc.text(right[i] || "", M + LW, y + 3.5 * k);
+          y += L;
+        }
+        y += k;
+        rule(y);
       });
-    const bullets = (arr) =>
-      arr.forEach((t) => {
-        font(9);
-        const ls = doc.splitTextToSize(clean(t), CW - 5);
-        ensure(ls.length * L + 0.6 * k);
-        font(9);
-        doc.setFillColor(...ACC);
-        doc.rect(M + 0.5, y + 1.7 * k, 1.4 * k, 1.4 * k, "F");
-        ls.forEach((l, i) => doc.text(l, M + 5, y + 3.4 * k + i * L));
-        y += ls.length * L + 0.6 * k;
-      });
-
-    /* header */
-    try {
-      const lh = 14,
-        lw = (LOGO.w * lh) / LOGO.h;
-      doc.addImage(LOGO.data, "PNG", M, y, lw, lh);
-    } catch (_) {}
-    font(15, "bold");
-    doc.text("General Pest Service Report", W - M, y + 9, { align: "right" });
-    y += 16.5;
-    doc.setDrawColor(...ACC);
-    doc.setLineWidth(0.7);
-    doc.line(M, y, W - M, y);
-    y += 2.5;
+    const bullets = (items) => items.forEach((text) => para(text, 9.5, INK, 5));
+    doc.addImage(LOGO.data, "PNG", M, 11, (LOGO.w * 13) / LOGO.h, 13);
+    font(17, "bold");
+    doc.text("General Pest Service Report", W - M, 17, { align: "right" });
+    font(9.5, "bold", MUT);
+    doc.text(clean(r.reportNo), W - M, 23, { align: "right" });
+    doc.setFillColor(...ACC);
+    doc.rect(M, 27, CW, 0.8, "F");
+    y = 31;
     const tech = st.tech || r.tech;
-
     grid([
-      ["Client", r.client.name, 0.27],
-      ["Site address", r.client.address, 0.46],
-      ["Date", `${fmtDate(r.date)} ${r.time || ""}`, 0.27],
+      ["Client", r.client.name, 0.3],
+      ["Service address", r.client.address, 0.42],
+      ["Service date", fmtDate(r.date) + "  " + (r.time || ""), 0.28],
     ]);
     grid([
-      ["Report no.", r.reportNo, 0.27],
       [
         "Technician",
-        tech +
-          (st.techLicence ? ` (Technician Licence ${st.techLicence})` : ""),
-        0.46,
+        tech + (st.techLicence ? " · " + st.techLicence : ""),
+        0.3,
       ],
-      ["Property type", r.client.propType, 0.27],
+      ["Service type", r.jobTypes.join(", "), 0.42],
+      ["Property type", r.client.propType, 0.28],
     ]);
-    if (r.jobTypes.length) grid([["Service", r.jobTypes.join(", "), 1]]);
-
+    y += 2;
+    doc.setFillColor(235, 240, 246);
+    doc.rect(M, y, CW, 8 * k, "F");
+    label("Service record", M + 3, y + 5 * k);
+    label("Treatment details", M + LW, y + 5 * k);
+    y += 8 * k;
     const isR = r.jobTypes.includes("Rodents"),
       pa = r.pests.filter((p) => !(isR && p.pest === "Rats / mice"));
     if (pa.length || !isR) {
-      head("Pest activity");
       if (pa.length)
         qa(pa.map((p) => [p.pest, p.level + (p.where ? " - " + p.where : "")]));
-      else para("No pest activity recorded.");
+      else qa([["Pest activity", "None recorded"]]);
     }
     if (isR) {
       const ro = r.rodent,
@@ -1338,7 +1344,6 @@
     if (loose.length) used.push(["Products", pl(loose)]);
     if (r.areaNote) used.push(["Notes", r.areaNote]);
     if (used.length) {
-      head("Areas treated & products used");
       qa(used);
     }
     {
@@ -1353,7 +1358,6 @@
           .filter(Boolean)
           .join("; ");
       if (wx || pp) {
-        head("Application conditions");
         qa([wx && ["Weather", wx], pp && ["People nearby", pp]]);
       }
     }
@@ -1376,98 +1380,164 @@
       bullets(exp);
     }
 
-    /* sign-off */
-    ensure(34 * k);
-    head("Sign-off & next service");
-    const sig = r.techSig || (!r.techSigOff && st.sig),
-      sigY = y;
-    const signer = (t, name, d, x) => {
-      font(8, "normal", MUT);
-      doc.text(t, x, sigY + 3 * k);
-      font(9.5);
-      doc.text(clean(name), x, sigY + 7.2 * k);
-      if (d)
-        try {
-          const p = doc.getImageProperties(d),
-            s = Math.min(42 / p.width, (13 * k) / p.height);
-          doc.addImage(d, "PNG", x, sigY + 9 * k, p.width * s, p.height * s);
-        } catch (_) {}
-      else {
-        doc.setDrawColor(150);
-        doc.line(x, sigY + 21 * k, x + 50, sigY + 21 * k);
-      }
-    };
-    signer("Technician", tech || "", sig, M);
+    // Reserve the acknowledgement block before fitting evidence into the remaining space.
+    const signers = [
+      ["Technician", tech, r.techSig || (!r.techSigOff && st.sig)],
+    ];
     if (r.custOn)
-      signer(
-        "Client",
-        r.custName || r.client.name || "",
-        r.custSig,
-        M + CW * 0.36,
+      signers.push(["Client", r.custName || r.client.name, r.custSig]);
+    font(9.5, "bold");
+    const names = signers.map(([, name]) =>
+      doc.splitTextToSize(clean(name), CW * 0.33),
+    );
+    const signH = 22 + 4 * Math.max(...names.map((a) => a.length));
+    font(8);
+    const terms = doc.splitTextToSize(clean((st.terms || "").trim()), CW);
+    const block = signH + 8 + terms.length * 3.6;
+    const photos = r.photos.map((p, i) => ({
+      ...p,
+      data: S.photoCache[p.pid],
+      i,
+      ratio: p.w / p.h,
+    }));
+    const available = bottom - y - block;
+    if (
+      k > 0.91 &&
+      (doc.getNumberOfPages() > 1 || available < (photos.length ? 58 : 0))
+    )
+      return makePdf(noSig, k - 0.05, 0);
+    if (!photos.length && gap === null && available > 8 && heads)
+      return makePdf(noSig, k, Math.min(6, (available - 3) / heads));
+    const caption = (photo, width) => {
+      font(8.5, "normal", MUT);
+      return doc.splitTextToSize(
+        clean(photo.cap || "Photo " + (photo.i + 1)),
+        width,
       );
-    font(8, "normal", MUT);
-    doc.text("Next service due", M + CW * 0.73, sigY + 3 * k);
-    font(9.5);
+    };
+    function drawRow(row, h) {
+      const gutter = 5;
+      const width = (CW - gutter * (row.length - 1)) / row.length;
+      const sum = row.reduce((n, p) => n + p.ratio, 0);
+      const widths = row.map(
+        (p) =>
+          width *
+          (row.length === 2
+            ? Math.max(0.8, Math.min(1.2, (2 * p.ratio) / sum))
+            : 1),
+      );
+      const offsets = widths.map(
+        (_, i) => M + widths.slice(0, i).reduce((a, w) => a + w + gutter, 0),
+      );
+      const captions = row.map((photo, i) => caption(photo, widths[i]));
+      const capH = 4 * Math.max(...captions.map((lines) => lines.length)) + 3;
+      const maxHeight = Math.min(
+        Math.max(30, h - capH),
+        ...row.map((p, i) => widths[i] / p.ratio),
+      );
+      row.forEach((p, i) => {
+        const x = offsets[i],
+          width = widths[i],
+          w = maxHeight * p.ratio;
+        doc.setFillColor(241, 244, 247);
+        doc.rect(x, y, width, maxHeight, "F");
+        doc.addImage(p.data, "JPEG", x + (width - w) / 2, y, w, maxHeight);
+      });
+      y += maxHeight + 1;
+      for (let line = 0; line < (capH - 3) / 4; line++) {
+        ensure(4);
+        font(8.5, "normal", MUT);
+        captions.forEach((ls, i) =>
+          doc.text(ls[line] || "", offsets[i], y + 3),
+        );
+        y += 4;
+      }
+      y += 2;
+    }
+    const first = photos.slice(0, photos.length === 3 ? 3 : 2);
+    const firstWidth =
+      first.length === 1
+        ? CW
+        : first.length === 3
+          ? (CW - 10) / 3
+          : (CW - 5) * 0.4;
+    const fits =
+      first.length &&
+      available >=
+        58 + 4 * Math.max(...first.map((p) => caption(p, firstWidth).length));
+    if (fits) {
+      head("Service photos");
+      drawRow(first, bottom - y - block);
+      photos.splice(0, first.length);
+    }
+    ensure(block);
+    if (bottom - y - block < 30) y = bottom - block;
+    rule(y + 2, true);
+    y += 6;
+    signers.forEach(([, name, img], i) => {
+      const x = M + i * CW * 0.35;
+      label(signers[i][0], x, y + 3);
+      font(9.5, "bold");
+      names[i].forEach((l, j) => doc.text(l, x, y + 8 + j * 4));
+      if (img) {
+        const p = doc.getImageProperties(img),
+          scale = Math.min(48 / p.width, 12 / p.height);
+        doc.addImage(
+          img,
+          "PNG",
+          x,
+          y + signH - 15,
+          p.width * scale,
+          p.height * scale,
+        );
+      }
+    });
+    const nx = M + CW * 0.7;
+    doc.setFillColor(255, 244, 223);
+    doc.rect(nx, y, CW * 0.3, 17, "F");
+    doc.setFillColor(...ACC);
+    doc.rect(nx, y, 1, 17, "F");
+    label("Next service due", nx + 4, y + 6);
+    font(11, "bold");
     doc.text(
       r.nextService ? fmtDate(r.nextService) : "As required",
-      M + CW * 0.73,
-      sigY + 7.2 * k,
+      nx + 4,
+      y + 12,
     );
-    y = sigY + 23 * k;
-
-    if (st.terms) {
-      head("Terms & conditions");
-      st.terms.split(/\n+/).forEach((p) => p.trim() && para(p, 7.5, MUT));
-    }
-    /* too long for one page: draw it again slightly smaller */
-    if (doc.getNumberOfPages() > 1) {
-      if (gap) return makePdf(noSig, k, 0);
-      if (k > 0.8) return makePdf(noSig, k - 0.05);
-    } else if (gap === null && !r.photos.length)
-      return makePdf(noSig, k, Math.max(0, Math.min(9, (H - 18 - y) / heads)));
-
-    /* photos go last: in the space left, or on a following page */
-    const phs = [];
-    for (const p of r.photos) {
-      const d = await getPhoto(p.pid);
-      if (d) phs.push({ ...p, data: d });
-    }
-    if (phs.length) {
-      const pw = (CW - 12) / 3,
-        ht = (p) => {
-          const a = (p.h || 3) / (p.w || 4);
-          return Math.min(pw * a, 60);
-        };
-      ensure(Math.max(...phs.slice(0, 3).map(ht)) + 20);
-      head("Photos");
-      for (let i = 0; i < phs.length; i += 3) {
-        const row = phs.slice(i, i + 3),
-          hs = row.map(ht),
-          rh = Math.max(...hs) + 7;
-        ensure(rh);
-        row.forEach((p, j) => {
-          const x = M + j * (pw + 6);
-          try {
-            doc.addImage(
-              p.data,
-              "JPEG",
-              x,
-              y,
-              (hs[j] * (p.w || 4)) / (p.h || 3),
-              hs[j],
-            );
-          } catch (_) {}
-          font(8, "normal", MUT);
-          doc.text(
-            doc.splitTextToSize(clean(p.cap || `Photo ${i + j + 1}`), pw)[0],
-            x,
-            y + hs[j] + 4,
-          );
-        });
-        y += rh;
+    y += signH;
+    font(8, "normal", MUT);
+    terms.forEach((line) => {
+      doc.text(line, M, y + 3);
+      y += 3.6;
+    });
+    // Additional A4 sheets use the full printable height. Keep photos uncropped.
+    while (photos.length) {
+      page();
+      head("Service photos");
+      const count = Math.min(6, photos.length);
+      const cols = count <= 2 ? 1 : 2;
+      const pagePhotos = photos.splice(0, count);
+      while (pagePhotos.length) {
+        const row = pagePhotos.splice(0, cols);
+        const width = row.length === 1 ? CW : (CW - 5) / 2;
+        const needed =
+          40 + 4 * Math.max(...row.map((p) => caption(p, width).length));
+        if (bottom - y < Math.min(needed, 180)) {
+          page();
+          head("Service photos");
+        }
+        drawRow(
+          row,
+          Math.min(
+            bottom - y,
+            Math.max(
+              needed,
+              (bottom - y) / (1 + Math.ceil(pagePhotos.length / cols)),
+            ),
+          ),
+        );
       }
     }
-
     const n = doc.getNumberOfPages(),
       foot = [
         st.business,
@@ -1486,7 +1556,9 @@
       doc.setLineWidth(0.4);
       doc.line(M, H - 13, W - M, H - 13);
       font(8, "normal", MUT);
-      doc.text(clean(foot), W / 2, H - 8, { align: "center" });
+      doc
+        .splitTextToSize(clean(foot), CW - 15)
+        .forEach((line, j) => doc.text(line, M, H - 8 + 3 * j));
       if (n > 1) doc.text(`${i}/${n}`, W - M, H - 8, { align: "right" });
     }
 
