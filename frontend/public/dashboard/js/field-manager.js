@@ -136,10 +136,13 @@ function fieldSwitcher(){
  ${icon(name==='Staff'?'clipboard-check':'users')}${name}${name===current?icon('check'):''}</button>`).join('')}</form>`;
  document.body.append(sheet);
  sheet.onclick=e=>{if(e.target===sheet)sheet.close()};
- sheet.onclose=()=>{
-  const choice=sheet.returnValue;
-  sheet.remove();
-  if(choice&&choice!==current)location.assign('?field='+(choice==='Staff'?'1':'manage')+'#home');
+ sheet.onclose=()=>sheet.remove();
+ sheet.querySelector('form').onsubmit=e=>{
+  const choice=e.submitter?.value;
+  if(!choice||choice===current)return;
+  e.preventDefault();
+  sheet.close();
+  window.switchFieldWorkspace(choice==='Staff'?'1':'manage');
  };
  sheet.showModal();
 }

@@ -69,6 +69,19 @@
   if(remove)launch.remove();
   else launch.hidden=true;
  };
+ // Paint before navigation, then resume the same frame in the new document.
+ window.switchFieldWorkspace=async mode=>{
+  if(document.getElementById('launch'))return;
+  const layer=document.createElement('div');
+  layer.id='launch';
+  layer.innerHTML='<div class="launch-mark" role="status" aria-label="Loading"></div>';
+  document.body.append(layer);
+  const start=Date.now();
+  if(!reduced.matches)await layer.animate([{opacity:0},{opacity:1}],{duration:190,easing:'ease-out'}).finished.catch(()=>{});
+  try{sessionStorage.setItem('xt.switch.'+mode,String(start))}catch{}
+  location.assign('?field='+mode+'#home');
+  setTimeout(()=>layer.remove(),30000);
+ };
  window.mountFieldLaunch=()=>{
   if(!document.getElementById('launch'))document.body.insertAdjacentHTML('beforeend',`<div id="launch">
    <div class="launch-mark" role="img" aria-label="XTERMITE"></div>
@@ -78,6 +91,18 @@
 `);
   const launch=document.getElementById('launch');
   launch.started??=performance.now();
+  if(work){
+   const key='xt.switch.'+url.searchParams.get('field');
+   try{
+    const elapsed=Date.now()-Number(sessionStorage.getItem(key));
+    sessionStorage.removeItem(key);
+    if(elapsed>=0&&elapsed<30000){
+     launch.started-=elapsed;
+     launch.style.setProperty('--glass-delay',-elapsed+'ms');
+     launch.dataset.resumed='true';
+    }
+   }catch{}
+  }
   if(work || location.pathname.startsWith('/dashboard/')){
    document.documentElement.dataset.sidenavSize='full';
    installBanner();

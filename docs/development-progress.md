@@ -474,3 +474,7 @@ Chrome, Edge, Firefox and WebKit passed local workspace switching, relaunch, log
 ### v1.8.6
 PWA 启动与业务加载使用 X-dark-2 的黑色矢量标志，白底，启动淡出 320 ms。ReactDrops Liquid Glass Logo 浅色模式、深度 2.9，白底逐帧导出，49 帧按 7 × 7 排列。iOS 启动图覆盖 12 种规格。Chrome、Firefox、Edge、WebKit 验证登录、模拟独立窗口居中、淡出、业务遮罩、工作区恢复、员工权限、客户档案和 PDF 预览。未测真机 Safari。
 The Field launcher shares a white liquid glass X with busy states. The animation uses a local WebP sprite with an SVG fallback. No new runtime dependencies, API or schema changes. Deployment verifies a pre-release database backup before switching images. Roll back to the previous image pair if needed.
+
+### Field workspace transitions (development)
+v1.8.6 已上线。后续开发版在选中另一工作区时同步挂载加载层，淡入 190 ms，再通过标签页临时时间戳衔接新页面的动画。无权限、数据库及桌面端流程变更。
+Chrome, Edge, Firefox and WebKit verified immediate feedback, continued playback under a simulated 950 ms navigation delay, workspace recall and staff isolation.
