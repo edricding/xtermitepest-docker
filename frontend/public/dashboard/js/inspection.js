@@ -12,14 +12,10 @@ function makeReport(db,v){
   revision:crypto.randomUUID(),created:new Date().toISOString(),
   company:db.company||originalIssuer,customer:db.customers.find(c=>c.id===v.customer)?.name,
   technician:db.accounts.find(a=>a.id===v.staff)?.name,code:v.code,day:v.day,time:v.time,
-  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,items:v.quoteItems
+  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,quoteMode:v.quoteMode,items:v.quoteItems
  };
 }
-function consentText(r){
- const total=money(itemSubtotal(r.items));
- return tr(`I agree to the proposed treatment and the quote of AUD ${total}. I authorise the technician to begin work.`,
- `我同意以上处理方案及 ${total} 澳元的报价，并授权技术人员开始作业。`);
-}
+function consentText(r){return r.terms[Number(zh)]}
 function inspectionView(v){
  const r=v.inspectionReport,a=r.approval;
  const stamp=time=>new Date(time).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'});
@@ -52,10 +48,12 @@ function inspectionView(v){
  <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items))}</strong></div></section>
  <section><h2>${tr('Customer approval','客户确认')}</h2>
- <p>${esc(a?.consent||consentText(r))}</p>
+ ${a?`<p>${esc(a.consent)}</p>`:`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
+ <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
+ <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${tr('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></div>`}
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:
- `<button id="sign-report" class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('E-sign report','电子签名')}</button>`}</section>
+ `<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('E-sign report','电子签名')}</button>`}</section>
  </article></div>`;
 }
 function signReport(visit){
@@ -113,13 +111,14 @@ function signReport(visit){
   if(!strokes.some(s=>s.some(([x,y])=>Math.hypot(x-s[0][0],y-s[0][1])>14)))return fail(tr('Please sign in the box.','请在签名区手写签名。'));
   const db=read(),current=db.visits.find(x=>x.id===visit.id)?.inspectionReport;
   if(current?.revision!==r.revision||current.approval)return fail(tr('This report has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
-  const approval={name,at:new Date().toISOString(),consent:consentText(r),image:canvas.toDataURL('image/png')};
+  const approval={name,at:new Date().toISOString(),consent:r.pricingNotice[Number(zh)]+' '+consentText(r),image:canvas.toDataURL('image/png')};
   setButtonBusy(button,true);
   const finish=portalBusy.begin(form,tr('Archiving signed report','正在归档签署报告'),0);
   try{
    const page=await openServicePdf({...visit,inspectionReport:{...r,approval}},'inspection',true);
    if(!page)throw Error(tr('Capture interrupted. Please retry.','报告生成中断，请重试。'));
    const body=new FormData();
+   body.set('pricingAccepted','yes');body.set('lang',zh?'zh':'en');
    body.set('name',name);body.set('consent',approval.consent);
    body.set('signature',await (await fetch(approval.image)).blob(),'signature.png');
    body.set('qrBox',JSON.stringify(page.qrBox));

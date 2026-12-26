@@ -10,7 +10,7 @@ def main():
         address='28 Willow Street, Adelaide',email=run+'@example.invalid')),201).json
     s=create_booking(manager,customer['id'],'admin',today+timedelta(days=20))
     url='/api/services/'+s['id']
-    report=dict(diagnosis='Termite activity near the back fence.',work='Install monitoring stations and inspect in four weeks.',
+    report=dict(quoteMode='remote',diagnosis='Termite activity near the back fence.',work='Install monitoring stations and inspect in four weeks.',
         payment='cash',company=dict(name='ignored',phone='1',email='a@example.invalid'),
         items=[dict(description='Termite monitoring',qty='2',unit='125.00')])
     draft=ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(report),photos=picture())),200).json
@@ -34,6 +34,8 @@ def main():
         token=ok(manager.post(url+'/invite',json=dict(revision=draft['revision'],email=True,recipient=recipient)),200).json['url'].split('#')[1]
         ok(call('view',old),404)
         data=ok(call('view',token),200).json
+        assert 'Remote quote' in data['pricingNotice'][0] and '远程报价' in data['pricingNotice'][1]
+        ok(call('sign',token,name='Taylor West',agree='yes'),400)
         assert data['quote']=='250.00' and 'email' not in data and 'revision' not in data
         ok(call('photo',token,index='0'),200)
         ok(call('photo',token,index='1'),404)
@@ -44,7 +46,7 @@ def main():
         buf=io.BytesIO()
         img.save(buf,'PNG')
         buf.seek(0)
-        ok(call('sign',token,name='Taylor West',agree='yes',signature=(buf,'signature.png'),quote='0'),200)
+        ok(call('sign',token,name='Taylor West',agree='yes',pricingAccepted='yes',signature=(buf,'signature.png'),quote='0'),200)
         assert mail.call_count==2
         assert all(str(call.args[1]['To'])==recipient for call in mail.call_args_list)
         with db() as conn,conn.cursor() as cur:

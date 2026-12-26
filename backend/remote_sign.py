@@ -10,11 +10,24 @@ from flask import request, abort, Response
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 import archive, audit, mailer, notifications, site_config
 
+def pricing_notice(r, zh):
+    mode = r.get('quoteMode')
+    if zh:
+        title = {'onsite':'现场勘探报价','remote':'远程报价'}.get(mode,'报价说明')
+        extra = '远程报价以现场实际情况为准，费用可能调整。' if mode == 'remote' else ''
+        return title+'：'+extra+'当前报价仅供参考，最终价格以实际作业及验收结果为准。'
+    title = {'onsite':'On-site quote','remote':'Remote quote'}.get(mode,'Pricing')
+    extra = 'Site conditions may change the cost of this remote quote. ' if mode == 'remote' else ''
+    return title+'. '+extra+'This estimate is for reference only. The final price depends on the work performed and the final inspection results.'
+
 def consent(r, zh):
     total = r['quote']
     if zh:
-        return f"我同意以上处理方案及 {total} 澳元的报价，并授权技术人员开始作业。"
-    return f"I agree to the proposed treatment and the quote of AUD ${total}. I authorise the technician to begin work."
+        return f"我已知晓并理解以上报价说明。我同意按所述方案开始作业，预估费用为 {total} 澳元。"
+    return f"I understand the pricing notice and authorise the proposed work at an estimated cost of AUD ${total}."
+
+def signed_terms(r, zh):
+    return pricing_notice(r, zh)+' '+consent(r, zh)
 
 def send(site, report, address, link, signed):
     config = mailer.configuration(site)
@@ -71,6 +84,8 @@ def build(report, keys, signer, terms, signed_at):
             while part:
                 n=min(len(part),90)
                 while n>1 and face.getlength(part[:n])>1090: n-=1
+                if n<len(part) and part[n-1].isascii() and part[n].isascii() and part[n-1].isalnum() and part[n].isalnum():
+                    n=part.rfind(" ",0,n)+1 or n
                 room(86 if heading else 42)
                 draw.text((70,y),part[:n],font=face,fill=ink if heading else '#344258')
                 y+=41

@@ -484,3 +484,7 @@ Chrome, Edge, Firefox and WebKit verified immediate feedback, continued playback
 The launcher retries the session check for up to ten seconds. Update the service worker cache name and public asset list with launcher changes. No schema changes.
 
 开票修改报价需内部说明，保存在发票快照，不改客户 PDF 和签署报告。无迁移。Chrome、Edge、Firefox、WebKit 验证英文 PWA 及中文桌面端，另验证本地原价与改价开票、空白拒绝、付款及跟进。 Invoice edits require an internal reason when lines differ from the signed quote.
+
+### Initial inspection estimates
+
+- 初检必选报价方式。现场和链接签署均需确认定价说明，远程报价另提示现场费用可能变动。已签报告保留原记录。

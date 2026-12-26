@@ -112,13 +112,13 @@ if os.environ['XT_ENV']=='ci':
         from archive import fixture_directory
         with fixture_directory() as root:
             os.environ['XT_ARCHIVE_DIR']=root
-            report=dict(diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
+            report=dict(quoteMode='onsite',diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
                         items=[dict(description='Treatment',qty='2',unit='1.20'),dict(description='Labour',qty='1',unit='0.15')],payment='cash' if row['id']==visit['id'] else 'transfer')
             with_photos=row['id']==visit['id']
             draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),**(dict(photos=picture()) if with_photos else {})))
             check(draft,200)
             assert draft.json['quote']=='2.55'
-            sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',consent='Test')
+            sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',pricingAccepted='yes',consent='Test')
             check(staff.post(url+'/archive/approve',data=sign),400)
             from unittest.mock import patch
             with patch('archive.put',side_effect=[None, OSError('test upload error')]):

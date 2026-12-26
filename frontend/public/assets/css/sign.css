@@ -52,3 +52,7 @@ input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#172436;margi
 form .primary{width:100%;margin-top:16px}
 [role=alert]{color:#a32914;font-size:14px}
 @media(max-width:540px){dialog{margin:auto 0 0;border-radius:20px 20px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom))}main{padding-top:24px}}
+
+.quote-notice{background:#fff5e3;border-left:4px solid #ee9527;border-radius:12px;padding:16px;line-height:1.55}
+.quote-notice .agree{margin-top:12px;min-height:44px;align-items:center;font-weight:700}
+#sign:disabled{background:#dee3e8;color:#47576b;opacity:1}

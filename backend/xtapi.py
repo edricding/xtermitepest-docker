@@ -769,6 +769,9 @@ def with_media(cur, service):
     snapshot,name,consent,at,doc,version,has_qr=row
     r=json.loads(snapshot)
     url=f'/api/services/{uid}/files/'
+    if not doc:
+        r['pricingNotice']=[remote_sign.pricing_notice(r,z) for z in (False,True)]
+        r['terms']=[remote_sign.consent(r,z) for z in (False,True)]
     if doc:
         r['approval']=dict(name=name,consent=consent,at=at.isoformat()+'Z',image=url+'signature')
         service['pdfUrl']=url+doc
@@ -812,6 +815,7 @@ def report_snapshot(cur,service,data):
     try:
         r=json.loads(data['report'])
         if not isinstance(r,dict) or not isinstance(r['items'],list) or not r['items']: abort(400)
+        if r.get('quoteMode') not in ('onsite','remote'): abort(400)
         if r['payment'] not in ('transfer','cash'): abort(400)
         fields=[r['diagnosis'],r['work'],*(r['company'][k] for k in ('name','phone','email'))]
         if not all(isinstance(x,str) and x.strip() for x in fields): abort(400)
@@ -829,7 +833,7 @@ def report_snapshot(cur,service,data):
                 (service['staff'],service['customer']))
     customer,tech=cur.fetchone()
     report={k:service[k] for k in ('code','day','time','place','pest')}
-    report.update({k:r[k] for k in ('diagnosis','work','payment','items','company')})
+    report.update({k:r[k] for k in ('diagnosis','work','payment','items','company','quoteMode')})
     report['company']=site_config.read(cur)['company']
     report.update(customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
                   revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
@@ -860,7 +864,8 @@ def save_archive(service_id,action):
         elif action=='approve':
             if service['stage']!='unsigned' or not service.get('inspectionReport'): abort(409)
             name=data.get('name','').strip()
-            consent=data.get('consent','').strip()
+            if data.get('pricingAccepted')!='yes': abort(400)
+            consent=remote_sign.signed_terms(service['inspectionReport'],data.get('lang')=='zh')
             if not name or len(name)>160 or not consent: abort(400)
             stage='inspected'
         elif action=='summary':
@@ -1769,7 +1774,7 @@ def sign_by_link(action):
         if action=='view':
             public={k:r[k] for k in ('code','day','time','customer','place','technician','pest','diagnosis','work','payment','quote')}
             public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]
-            public.update(photos=len(keys),terms=[remote_sign.consent(r,z) for z in (False,True)],
+            public.update(photos=len(keys),pricingNotice=[remote_sign.pricing_notice(r,z) for z in (False,True)],terms=[remote_sign.consent(r,z) for z in (False,True)],
                           company={k:r['company'][k] for k in ('name','phone','email')})
             return public,200,headers
         if action=='photo':
@@ -1781,7 +1786,8 @@ def sign_by_link(action):
         if not signing: abort(404)
         name=request.form.get('name','').strip()
         if not name or not name.isprintable() or len(name)>160 or request.form.get('agree')!='yes': abort(400)
-        terms=remote_sign.consent(r,request.form.get('lang')=='zh')
+        if request.form.get('pricingAccepted')!='yes': abort(400)
+        terms=remote_sign.signed_terms(r,request.form.get('lang')=='zh')
         at=remote_sign.datetime.now(remote_sign.timezone.utc).replace(tzinfo=None,microsecond=0)
         cur.execute("""SELECT c.email FROM services s JOIN customers c ON c.id=s.customer_id
                        WHERE s.id=%s""",(uid,))

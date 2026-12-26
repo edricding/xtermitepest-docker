@@ -145,3 +145,7 @@ Field login accepts the string `remember: "true"` with `mode: "field"`. The secu
 GET /api/auth returns X-Web-Remembered: 1 for valid remembered browser sessions after mandatory reset. GET /api/directory renews remembered sessions. Field sessions retain staff scope.
 
 开票 POST /api/services/{id}/invoice 的 invoice JSON 中，明细与已签初检报告不一致时必须提交 quoteChangeReason（1–1000 字符，非空白），缺失返回 400。按顺序核对商品 ID、描述、数量和单价（分）。单独折扣沿用 reason。
+
+### Initial inspection estimates
+
+- New inspections require `quoteMode` (`onsite` or `remote`). Both signing routes require `pricingAccepted=yes` in addition to consent. The server builds the signed notice from the report. Older untyped reports use a general notice.

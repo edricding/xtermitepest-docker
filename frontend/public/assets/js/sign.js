@@ -45,9 +45,12 @@ function render(){
  <section><h2>${t('Quote','报价')}</h2>${r.items.map(i=>`<div class="row"><span>${esc(i.description)}<small>${esc(i.qty)} × $${Number(i.unit).toFixed(2)}</small></span><span>$${(i.qty*i.unit).toFixed(2)}</span></div>`).join('')}
  <div class="row"><span>${t('Payment method','付款方式')}</span><span>${r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账')}</span></div></section>
  <section class="muted">${esc(r.company.name)}<br>${esc(r.company.phone)} · ${esc(r.company.email)}</section>
+ <section class="quote-notice"><p>${esc(r.pricingNotice[Number(zh)])}</p>
+ <label class="agree"><input id="price-ack" type="checkbox">${t('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></section>
  <footer><div><span><small>${t('TOTAL · AUD','总计 · 澳元')}</small><strong>$${esc(r.quote)}</strong></span>
- <button class="primary" id="sign"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 17l1-4L16 2l4 4L9 17l-5 1zM13 5l4 4M3 21h18"/></svg>${t('eSign','电子签署')}</button></div></footer>`;
- $('#sign').onclick=sign;
+ <button class="primary" id="sign" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 17l1-4L16 2l4 4L9 17l-5 1zM13 5l4 4M3 21h18"/></svg>${t('eSign','电子签署')}</button></div></footer>`;
+ $('#price-ack').onchange=e=>{$('#sign').disabled=!e.target.checked};
+ $('#sign').onclick=()=>{if($('#price-ack').checked)sign()};
 }
 async function load(){
  try{
@@ -94,7 +97,7 @@ function sign(){
   btn.textContent=t('Saving…','正在保存…');
   try{
    const signature=await new Promise(resolve=>canvas.toBlob(resolve));
-   await api('sign',{name,signature,agree:'yes',lang:zh?'zh':'en'});
+   await api('sign',{name,signature,agree:'yes',pricingAccepted:'yes',lang:zh?'zh':'en'});
    modal.close();report={signed:true};render();await load();
   }catch{
    warning.textContent=t('Could not confirm. Check your signature or reopen the link to check its status.','未能确认。请检查签名，或重新打开链接查看签署状态。');

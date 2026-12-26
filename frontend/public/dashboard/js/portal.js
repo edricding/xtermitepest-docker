@@ -1506,6 +1506,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
    itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}],true)+
+   field('quoteMode',tr('Quote type','报价方式'),{'':tr('Choose quote type','请选择报价方式'),onsite:tr('On-site quote','现场勘探报价'),remote:tr('Remote quote','远程报价')},true,data.inspectionReport?.quoteMode||'')+
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
    field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),cash:methods.cash,transfer:methods.transfer})+photoFields('before');
  }else if(stage==='summary'){
@@ -1798,6 +1799,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   }
   delete v.stockChoice;
   if(stage==='inspection'&&form.elements.stockChoice){
+   if(!v.quoteMode)return error(tr('Choose a quote type.','请选择报价方式。'));
    v.quoteItems=readItems(form);
    v.quote=(itemSubtotal(v.quoteItems)/100).toFixed(2);
    if(!form.checkValidity())return error(tr('Check the quantity and unit price.','请检查数量和单价。'));
@@ -2092,7 +2094,11 @@ function drawPortal(db){
   const view=visit?.inspectionReport?inspectionView(visit):go('visits',labels.visits);
   if(visit?.inspectionReport)displayedService=serviceSnapshot(db,view);
   $('#content').innerHTML=view;
-  if($('#sign-report'))$('#sign-report').onclick=()=>signReport(visit);
+  if($('#sign-report')){
+   const button=$('#sign-report'),ack=$('#price-ack');
+   ack.onchange=()=>{button.disabled=!ack.checked};
+   button.onclick=()=>{if(ack.checked)signReport(visit)};
+  }
   const invites=document.querySelectorAll('[data-invite]');
   for(const button of invites)button.onclick=async()=>{
    const email=button.dataset.invite==='email';

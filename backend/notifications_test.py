@@ -107,7 +107,7 @@ def get_service(client, service_id):
 def create_signed(manager, tech_client, customer, staff, day, time='09:00',
                   items=None, payment='cash', pest='Termites'):
     service = create_booking(manager, customer, staff, day, time)
-    report = dict(diagnosis='Test inspection', work='Test treatment', payment=payment,
+    report = dict(quoteMode='onsite',diagnosis='Test inspection', work='Test treatment', payment=payment,
                   company=dict(name='Client value is ignored', phone='1', email='a@example.invalid'),
                   items=items or [dict(description='Notification test treatment', qty='1', unit='50.00')])
     draft = ok(tech_client.post(
@@ -116,7 +116,7 @@ def create_signed(manager, tech_client, customer, staff, day, time='09:00',
     signed = ok(tech_client.post(
         f"/api/services/{service['id']}/archive/approve",
         data=dict(qrBox='[20,10,160]', revision=draft['revision'], name='Test Signer',
-                  consent='I agree to the test terms', signature=picture(), page=picture('JPEG'))), 200).json
+                  pricingAccepted='yes',consent='I agree to the test terms', signature=picture(), page=picture('JPEG'))), 200).json
     assert signed['inspectionReport']['approval']['name'] == 'Test Signer'
     return signed
 
@@ -271,13 +271,13 @@ def main():
     assert len(all_notifications(b, types='service.assigned')) == b_before
 
     # B. Signed report notifications, retries, upload failure and admin/tech dedupe.
-    report = dict(diagnosis='Test inspection', work='Test treatment', payment='cash',
+    report = dict(quoteMode='onsite',diagnosis='Test inspection', work='Test treatment', payment='cash',
                   company=dict(name='Ignored', phone='1', email='a@example.invalid'),
                   items=[dict(description='Notification test treatment', qty='1', unit='50.00')])
     draft = ok(a.post(f'/api/services/{s1_id}/archive/inspection',
                       data=dict(revision=service_a['revision'], report=json.dumps(report), photos=picture())), 200).json
     sign = dict(qrBox='[20,10,160]', revision=draft['revision'], name='Test Signer',
-                consent='I agree to the test terms')
+                pricingAccepted='yes',consent='I agree to the test terms')
     with patch('archive.signed', side_effect=OSError('simulated PDF archive failure')):
         with patch.dict(app.config, TESTING=True):
             try:
@@ -369,14 +369,14 @@ def main():
         photos=picture())), 409)
 
     # Sign the actual child created above, then review it.
-    report = dict(diagnosis='Child inspection', work='Child treatment', payment='cash',
+    report = dict(quoteMode='onsite',diagnosis='Child inspection', work='Child treatment', payment='cash',
                   company=dict(name='Ignored', phone='1', email='a@example.invalid'),
                   items=[dict(description='Child treatment', qty='1', unit='60.00')])
     child_draft = ok(a.post(f'/api/services/{child["id"]}/archive/inspection',
                             data=dict(revision=child['revision'], report=json.dumps(report), photos=picture())), 200).json
     child_signed = ok(a.post(f'/api/services/{child["id"]}/archive/approve', data=dict(
         qrBox='[20,10,160]', revision=child_draft['revision'], name='Child Signer',
-        consent='I agree', signature=picture(), page=picture('JPEG'))), 200).json
+        pricingAccepted='yes',consent='I agree', signature=picture(), page=picture('JPEG'))), 200).json
     set_summary(a, child_signed, 'followup', 'Child needs follow-up', 'Child follow-up plan')
     for client in (a, manager, second_admin):
         rows = pending_for(client, 'followup.required', 'serviceId', child['id'])
