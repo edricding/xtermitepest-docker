@@ -153,3 +153,5 @@ GET /api/auth returns X-Web-Remembered: 1 for valid remembered browser sessions 
 ### General pest report
 
 GET /api/services/<uuid>/pest-report returns authorised job details and latest draft or issued status. GET ?pdf=1 downloads the locked report. POST multipart action=draft (draft JSON file) or issue (pdf file) requires service revision and latest document version (empty initially). 40 MiB request cap. 409 for stale edits, unsigned jobs, premature issue or locked reports. Assigned staff and admins only. Field management uses the existing workspace header.
+
+The authorised pest-report GET includes source.pest, inspection, proposal, items (descriptions only), followUp and protected before/after photo URLs. The client copies service photos into new reports and tracks imported URLs in drafts. No initial signature or payment amounts are copied.

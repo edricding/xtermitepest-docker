@@ -155,6 +155,11 @@ def check_pest_report(manager, assigned, other, service):
     ok(other.post(path,data={'action':'draft'}),403)
     meta = ok(assigned.get(path),200).json
     assert not meta['issued'] and meta['client']['address']==service['place']
+    source = meta['source']
+    assert source['pest'] == service['pest']
+    assert source['inspection'] == service['diagnosis'] and source['proposal'] == service['work']
+    assert source['items'] == [item['description'] for item in service['quoteItems']]
+    assert set(source['photos']) == {'before','after'}
     draft = json.dumps(dict(id=service['id'],client=meta['client'],products=[],photos=[],
                             pests=[],jobTypes=['Ants'],findings='Test work')).encode()
     def submit(action,version,raw):

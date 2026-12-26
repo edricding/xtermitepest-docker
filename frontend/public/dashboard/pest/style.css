@@ -817,3 +817,18 @@ button {
     grid-row: auto;
   }
 }
+
+/* Report palette follows the dashboard, including the compact dialog. */
+:root { --brand:#000; --bg:#fffbf4; --card:#fff; --txt:#303946; --acc:#f0a23c; }
+.top { background: #000; }
+#next { background: var(--acc); color:#172331; }
+.source-note {
+  margin: 10px 0;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-left: 3px solid var(--acc);
+  color: var(--txt);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.source-note strong { margin-right: 8px; }

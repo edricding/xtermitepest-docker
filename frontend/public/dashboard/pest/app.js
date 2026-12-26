@@ -10,6 +10,7 @@
       "Shed / outbuilding only",
     ],
     pests: [
+      "Termites", "Moths",
       "Cockroaches",
       "Spiders",
       "Redback spiders",
@@ -94,6 +95,7 @@
       "Book a follow-up if activity continues after 2–3 weeks",
     ],
     jobTypes: [
+      "Termites", "Moths", "Bed bugs", "Silverfish",
       "Spiders",
       "Ants",
       "Cockroaches",
@@ -277,6 +279,7 @@
       areas: [],
       areaNote: "",
       pests: [],
+      inspection: "",
       findings: "",
       products: [],
       reentry: S.st.reentry,
@@ -412,14 +415,13 @@
  <select aria-label="${t("Jump to step", "选择步骤")}">${steps.map((_, i) => `<option value="${i}" ${i === step ? "selected" : ""}>${i + 1}. ${title(i)}</option>`).join("")}</select></label></div></header>
  </main>`;
     const main = $("main");
+    if (job.missingPhoto) main.insertAdjacentHTML("beforeend", `<p class="warning">${t("Some service photos could not load. Check photos before signing.", "部分服务照片加载失败，请在签署前核对。")}</p>`);
     if (last) {
       const display = (value) =>
         zh && Object.hasOwn(labels, value) ? labels[value] : value;
       const rows = [
         r.jobTypes.map(display).join(", "),
-        r.pests
-          .map((p) => display(p.pest) + " · " + display(p.level))
-          .join(", "),
+        [r.inspection, ...r.pests.map(p => [display(p.pest), display(p.level)].filter(Boolean).join(" · "))].filter(Boolean).join(", "),
         [
           r.findings,
           ...r.products.map((p) => [display(p.area), p.name, p.qty].join(" ")),
@@ -604,11 +606,6 @@
       if (on && j < 0) r.expect.push(t);
       if (!on && j >= 0) r.expect.splice(j, 1);
     }
-    const w = OPT.work.findIndex((x) => x[0] === t);
-    if (w >= 0) {
-      const has = (r.findings || "").includes(OPT.work[w][1]);
-      if (on !== has) toggleWork(r, w);
-    }
   }
   function rodentBody(r) {
     const ro = r.rodent;
@@ -679,7 +676,8 @@
     return (
       C(
         "Service type",
-        `<div class="note">What was this job for? Changing it updates the work template and after-service notes.</div><div class="chips" style="margin-top:8px">${OPT.jobTypes.map((t) => `<button type="button" class="chip ${r.jobTypes.includes(t) ? "on" : ""}" data-jt="${esc(t)}">${esc(t)}</button>`).join("")}</div>`,
+        (job.source?.pest ? `<div class="source-note"><strong>${t("Booked for", "预约虫种")}</strong> ${esc(job.source.pest.split(" · ").map(v => zh && Object.hasOwn(labels,v) ? labels[v] : v).join(" · "))}</div>` : "") +
+        `<div class="note">Check the service types against the work performed.</div><div class="chips" style="margin-top:8px">${OPT.jobTypes.map((t) => `<button type="button" class="chip ${r.jobTypes.includes(t) ? "on" : ""}" data-jt="${esc(t)}">${esc(t)}</button>`).join("")}</div>`,
       ) +
       C(
         "Job &amp; client",
@@ -688,6 +686,9 @@
       ) +
       C(
         "Areas &amp; products",
+        (job.source?.proposal || job.source?.items?.length
+          ? `<div class="source-note"><strong>${t("Quoted work · verify actual use", "初检方案与报价项目 · 请核对实际用量")}</strong><div>${esc(job.source.proposal)}</div>${esc(job.source.items.join(" · "))}</div>`
+          : "") +
         `<div class="note">Tap the products used in each area.</div>` +
           prodCard(r),
       ) +
@@ -697,7 +698,7 @@
       ) +
       C(
         "Pests found",
-        `${chips(
+        ta("inspection", t("Initial inspection findings", "初检结果")) + `${chips(
           "_pestpick",
           OPT.pests.filter(
             (p) => !(r.jobTypes.includes("Rodents") && p === "Rats / mice"),
@@ -1272,10 +1273,11 @@
     y += 8 * k;
     const isR = r.jobTypes.includes("Rodents"),
       pa = r.pests.filter((p) => !(isR && p.pest === "Rats / mice"));
+    if (r.inspection) qa([["Initial inspection", r.inspection]]);
     if (pa.length || !isR) {
       if (pa.length)
         qa(pa.map((p) => [p.pest, p.level + (p.where ? " - " + p.where : "")]));
-      else qa([["Pest activity", "None recorded"]]);
+      else if (!r.inspection) qa([["Pest activity", "None recorded"]]);
     }
     if (isR) {
       const ro = r.rodent,
@@ -1749,6 +1751,58 @@
       if ($(".bar")) $(".bar").inert = false;
     }
   }
+  // Match booking categories, never infer observed activity or actual chemical use.
+  function bookedTypes(value) {
+    const names = [
+      ["Termites", /^(?:termites?|white ants?|白蚁)$/i],
+      ["Ants", /^(?:(?:black |sugar |garden )?ants?|蚂蚁|黑蚁)$/i],
+      ["Rodents", /^(?:rodents?(?: \(rats and mice\))?|rats?|mice|mouse|rats and mice|鼠类（大鼠和小鼠）|大鼠|小鼠|老鼠|鼠类)$/i],
+      ["Spiders", /^(?:(?:redback )?spiders?|蜘蛛|红背蜘蛛)$/i],
+      ["Cockroaches", /^(?:(?:german |american )?(?:cock)?roach(?:es)?|蟑螂)$/i],
+      ["Fleas", /^(?:fleas?|跳蚤)$/i],
+      ["Wasps", /^(?:wasps?|黄蜂)$/i],
+      ["Moths", /^(?:moths?|飞蛾)$/i],
+      ["Bed bugs", /^(?:bed[ -]?bugs?|臭虫|床虱)$/i],
+      ["Silverfish", /^(?:silverfish|衣鱼|蠹鱼)$/i],
+      ["General pest", /^(?:general pest(?: control)?|一般虫害)$/i],
+    ];
+    return [...new Set(value.split(/[·,，、;；/&+]/).map(part =>
+      names.find(([, pattern]) => pattern.test(part.trim()))?.[0]).filter(Boolean))];
+  }
+
+  async function importService(r, source) {
+    if (!source) return;
+    if (!job.report) {
+      r.jobTypes = bookedTypes(source.pest);
+      r.inspection = source.inspection;
+      r.custName = job.client.name;
+      r.importedPhotos = [];
+    }
+    // A draft may predate final review. Preserve edits, removals and signed drafts.
+    if (!r.importedPhotos || r.techSig || r.custSig) return;
+    if (!r.finalImported && job.result) {
+      if (!r.findings) r.findings = job.result;
+      if (!r.recNotes) r.recNotes = source.followUp;
+      r.finalImported = true;
+    }
+    for (const phase of ["before", "after"]) {
+      for (const url of source.photos[phase]) {
+        if (r.importedPhotos.includes(url)) continue;
+        try {
+          const res = await parent.fetch(url, {cache:"no-store"});
+          if (!res.ok) throw Error();
+          const image = await shrink(await res.blob());
+          const pid = uid();
+          putPhoto(pid, image.data);
+          r.photos.push({pid, cap:phase === "before" ? "Before treatment" : "After treatment", w:image.w, h:image.h});
+          r.importedPhotos.push(url);
+        } catch {
+          job.missingPhoto = true;
+        }
+      }
+    }
+  }
+
   async function init() {
     const res = await parent.fetch(api, { cache: "no-store" });
     if (!res.ok) throw Error();
@@ -1773,6 +1827,7 @@
     if (!job.report) Object.assign(r.client, client);
     S.photoCache = r.images || {};
     delete r.images;
+    await importService(r, job.source);
     S.cur = norm(r);
     S.cur.tech = tech;
     const bar = document.createElement("div");
@@ -1789,6 +1844,7 @@
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const n = walk.currentNode;
+      if (n.parentElement.closest(".source-note") && !n.parentElement.closest("strong")) continue;
       if (n.parentElement.closest("textarea,.sum,.ih")) continue;
       const key = n.data.trim();
       if (Object.hasOwn(labels, key)) n.data = n.data.replace(key, labels[key]);
@@ -1817,6 +1873,8 @@
     "Active constituent (your records only)": "有效成分（仅作内部记录）",
     "Record all rodent bait here only – it won't repeat under Areas & products.":
       "灭鼠诱饵请只在这里记录。",
+    Termites: "白蚁", Moths: "飞蛾", "Bed bugs": "臭虫", Silverfish: "衣鱼",
+    "Redback spiders": "红背蜘蛛", "Rats / mice": "大鼠和小鼠",
     Spiders: "蜘蛛",
     Cockroaches: "蟑螂",
     Rodents: "鼠类",
@@ -1903,8 +1961,8 @@
     "Tap the products used in each area.": "按区域选择实际使用的药剂。",
     "Tap a template to add it, then edit the text if needed":
       "选择模板后，请按实际施工情况修改。",
-    "What was this job for? Changing it updates the work template and after-service notes.":
-      "选择服务类型后，系统会带入英文施工模板及注意事项。",
+    "Check the service types against the work performed.":
+      "请按实际施工内容核对服务类型，可多选。",
   };
   // Desktop editor only. Keep the same controls, field bindings and validation.
   function desktopLayout(app, bar) {
@@ -1935,8 +1993,8 @@
     const intro = main.querySelector(".note");
     if (!step && intro) {
       intro.textContent = t(
-        "Select all services performed. Review the suggested wording before issuing the report.",
-        "可多选。系统会带入英文施工模板和建议，出具前请按实际情况核对。",
+        "Check the service types against the work performed.",
+        "请按实际施工内容核对服务类型，可多选。",
       );
       const jobCard = main.querySelector(".card:last-child");
       jobCard.querySelector("h2").textContent = t("Visit details", "上门信息");
@@ -2017,7 +2075,7 @@
   if (desktop) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "desktop.css";
+    link.href = "desktop.css?v=boron2";
     document.head.append(link);
   }
   localize($(".top"));

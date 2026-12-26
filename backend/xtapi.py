@@ -889,7 +889,10 @@ def pest_report(service_id):
         return dict(revision=v['revision'],version=prev[0] if prev else '',issued=issued,
                     code=v['code'],day=v['day'],time=v['time'],result=v['result'],stage=v['stage'],
                     client=dict(name=name,phone=phone,email=email or '',address=v['place']),
-                    tech=tech,company=company,report=data),200,headers
+                    tech=tech,company=company,report=data,
+                    source=dict(pest=v['pest'],inspection=v['diagnosis'],proposal=v['work'],
+                                items=[item['description'] for item in v['quoteItems']],
+                                followUp=v['plan'],photos=v['photoUrls'])),200,headers
     form=request.form
     issue=form.get('action')=='issue'
     if form.get('action') not in ('draft','issue'): abort(400)

@@ -172,3 +172,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 - [x] 电脑端一般除虫报告五步编辑器、药剂分区与并排签名。
 
 每次按 [审核清单](review-checklist.md) 留证，补查 iPhone 真机启动、签名与 PDF 分享。
+
+一般除虫报告回归时核对中英文虫种、草稿再打开、已删照片不重复导入及已签发 PDF 不变。
