@@ -10,7 +10,7 @@ html[data-field]:has(#launch:not([hidden])){overflow:hidden!important;scrollbar-
  transform:translate(-50%,-50%);width:144px;height:144px;
  background:url(/field/x-still.svg) center/65% no-repeat;
 }
-#launch [role=status]:empty,#launch[hidden],#launch [hidden],#launch:has(button:not([hidden])) .launch-mark{display:none!important}
+#launch [role=status]:empty,#launch[hidden],#launch [hidden],#launch.failed .launch-mark{display:none!important}
 #launch [role=status]{max-width:290px}
 #launch button{color:#16283e;background:#ffb342;border:0;border-radius:12px;min-height:46px;width:auto;min-width:140px;margin:0}
 html[data-field] :is(.portal-busy,.spinner-border,.notification-loading){opacity:0!important;pointer-events:none;animation:none}
@@ -22,17 +22,20 @@ body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner
 @media(prefers-reduced-motion:no-preference){
  html:not(.glass-fallback) .launch-mark{
   background-image:url(/field/x-liquid.webp);background-size:700% 700%;background-position:0 0;
-  animation:glass-x .233333s steps(7,jump-none) 7 forwards,glass-y 1.633331s steps(7,jump-none) forwards;
+  animation:glass-x .233333s steps(7,jump-none) infinite,glass-y 1.633331s steps(7,jump-none) infinite;
  }
  html:not(.glass-fallback) .field-busy .launch-mark{animation:none;background-position:100% 100%}
  html:not(.glass-fallback) body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner-border,button .spinner-border,.notification-loading)>.field-busy .launch-mark{
-  animation:glass-x .233333s steps(7,jump-none) 7 forwards,glass-y 1.633331s steps(7,jump-none) forwards;
+  animation:glass-x .233333s steps(7,jump-none) infinite,glass-y 1.633331s steps(7,jump-none) infinite;
  }
  #launch .launch-mark{animation-delay:var(--glass-delay,0s)}
- #launch:not([data-resumed]) .launch-mark{animation-name:glass-x,glass-y,glass-enter;animation-duration:.233333s,1.633331s,.2s;animation-iteration-count:7,1,1;animation-timing-function:steps(7,jump-none),steps(7,jump-none),ease-out}
+ #launch:not([data-resumed]) .launch-mark{animation-name:glass-x,glass-y,glass-enter;animation-duration:.233333s,1.633331s,.2s;animation-iteration-count:infinite,infinite,1;animation-timing-function:steps(7,jump-none),steps(7,jump-none),ease-out}
  @keyframes glass-enter{from{opacity:0}to{opacity:1}}
  @keyframes glass-x{from{background-position-x:0%}to{background-position-x:100%}}
  @keyframes glass-y{from{background-position-y:0%}to{background-position-y:100%}}
 }
 @media(prefers-reduced-motion:reduce){.field-busy{transition:none}}
 @media print{.field-busy{display:none}}
+
+#launch.failed{z-index:2147483647}
+body:has(#launch) .field-network{display:none!important}

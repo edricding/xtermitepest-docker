@@ -54,11 +54,19 @@
   sheet.onerror=()=>document.documentElement.classList.add('glass-fallback');
   sheet.src='/field/x-liquid.webp';
  }
+ window.fieldConnectionError=()=>{
+  const layer=document.getElementById('launch');
+  if(!layer)return;
+  layer.classList.add('failed');
+  layer.removeAttribute('aria-label');
+  layer.innerHTML='<div role="alert">Connection error. Please try again later.</div>';
+ };
  window.fadeFieldLaunch=async (launch,remove)=>{
   if(!reduced.matches){
    const remaining=Math.max(0,launch.started+1650-performance.now());
    await new Promise(resolve=>setTimeout(resolve,remaining));
   }
+  if(launch.classList.contains("failed"))return;
   document.documentElement.style.removeProperty('background-color');
   if(!remove)document.getElementById('sign-in').hidden=false;
   if(!reduced.matches){
@@ -86,11 +94,12 @@
   if(!document.getElementById('launch'))document.body.insertAdjacentHTML('beforeend',`<div id="launch">
    <div class="launch-mark" role="img" aria-label="XTERMITE"></div>
  <div role="status" aria-live="polite"></div>
- <button type="button" hidden></button>
+
 </div>
 `);
   const launch=document.getElementById('launch');
   launch.started??=performance.now();
+
   if(work){
    const key='xt.switch.'+url.searchParams.get('field');
    try{
@@ -106,23 +115,15 @@
   if(work || location.pathname.startsWith('/dashboard/')){
    document.documentElement.dataset.sidenavSize='full';
    installBanner();
-   launch.className='field-handoff';
-   launch.querySelector('button')?.remove();
+   launch.classList.add('field-handoff');
+
    // One screen-level indicator for overlapping photo, form and notification requests.
    const busy=document.createElement('div');
    busy.className='field-busy';
    busy.setAttribute('aria-hidden','true');
    busy.innerHTML='<div class="launch-mark"></div>';
    document.body.append(busy);
-   const timeout=setTimeout(()=>{
-    document.documentElement.style.removeProperty('background-color');
-    launch.remove();
-    const retry=document.createElement('button');
-    retry.className='btn btn-secondary m-3';
-    retry.textContent=new URLSearchParams(location.search).get('lang')==='zh'?'重试':'Try again';
-    retry.onclick=()=>location.reload();
-    document.getElementById('content')?.replaceChildren(retry);
-   },30000);
+   const timeout=setTimeout(window.fieldConnectionError,30000);
    window.finishFieldLaunch=()=>{
     clearTimeout(timeout);
     window.fadeFieldLaunch(launch,true);

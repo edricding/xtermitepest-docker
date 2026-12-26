@@ -478,3 +478,7 @@ The Field launcher shares a white liquid glass X with busy states. The animation
 ### Field workspace transitions (development)
 v1.8.6 已上线。后续开发版在选中另一工作区时同步挂载加载层，淡入 190 ms，再通过标签页临时时间戳衔接新页面的动画。无权限、数据库及桌面端流程变更。
 Chrome, Edge, Firefox and WebKit verified immediate feedback, continued playback under a simulated 950 ms navigation delay, workspace recall and staff isolation.
+
+### Field startup (development)
+启动和工作区加载循环播放液态玻璃 X。仅缓存公开启动资源，未缓存 API、会话和后台数据。离线启动需此前成功安装新版 Service Worker。Chrome、Edge、Firefox、WebKit 本地验证断网冷启动、循环、单句错误提示、恢复联网及工作区切换。
+The launcher retries the session check for up to ten seconds. Update the service worker cache name and public asset list with launcher changes. No schema changes.

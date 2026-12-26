@@ -2544,15 +2544,8 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
  window.xtNotifications?.init();
 }).catch(err=>{
  if(passwordChangeRedirecting)return;
- window.finishFieldLaunch?.();
- $('#content').textContent=err.message;
- if(document.documentElement.hasAttribute('data-field')){
-  const retry=document.createElement('button');
-  retry.className='btn btn-secondary d-block mt-3';
-  retry.textContent=tr('Try again','重试');
-  retry.onclick=()=>location.reload();
-  $('#content').append(retry);
- }
+ if(document.documentElement.hasAttribute('data-field'))window.fieldConnectionError();
+ else $('#content').textContent=err.message;
  console.error(err);
 });
 function refreshDirectory(){

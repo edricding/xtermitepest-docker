@@ -19,16 +19,13 @@ function paint(){
 }
 paint();
 const signIn=document.querySelector('#sign-in'),launch=document.querySelector('#launch');
-const retry=launch.querySelector('button'),statusText=launch.querySelector('[role=status]');
-retry.textContent=local('Try again','重新尝试');
-
 function loading(message){
  signIn.hidden=true;
  if(launch.hidden){launch.hidden=false;launch.started=performance.now();}
- retry.hidden=true;
+
 
  launch.setAttribute('aria-label',message);
- statusText.textContent='';
+
 }
 async function openHome(data){
  loading(local('Opening XTERMITE…','正在进入外勤版…'));
@@ -37,7 +34,7 @@ async function openHome(data){
  if(mode==='manage')window.enableFieldManagement();
  const target='/dashboard/?field='+mode+'&lang='+local('en','zh')+'#home';
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),15000);
+ const timeout=setTimeout(()=>{controller.abort();window.fieldConnectionError()},15000);
  try{
   const response=await fetch(target,{cache:'no-store',signal:controller.signal,redirect:'error'});
   if(!response.ok)throw Error();
@@ -72,12 +69,7 @@ async function openHome(data){
   }
   await Promise.all(resources);
  }catch{
-  if(!launch.isConnected)return;
-
-  statusText.textContent=local('Could not open XTERMITE. Check your connection.','无法打开 XTERMITE，请检查网络。');
-  const button=launch.querySelector('button')||launch.appendChild(retry);
-  button.hidden=false;
-  button.onclick=()=>location.replace('/field/?lang='+local('en','zh'));
+  window.fieldConnectionError();
  }finally{clearTimeout(timeout)}
 }
 async function checkSession(){
@@ -85,7 +77,15 @@ async function checkSession(){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),10000);
  try{
-  const response=await fetch('/api/directory',{cache:'no-store',signal:controller.signal});
+  let response;
+  while(!controller.signal.aborted){
+   try{
+    response=await fetch('/api/directory',{cache:'no-store',signal:controller.signal});
+    if(response.status<500)break;
+   }catch{if(controller.signal.aborted)break}
+   await new Promise(resolve=>setTimeout(resolve,1500));
+  }
+  if(controller.signal.aborted||!response)throw Error();
   if(response.ok){
    const data=await response.json();
    if(data.field===true)return openHome(data);
@@ -94,11 +94,10 @@ async function checkSession(){
   await window.fadeFieldLaunch(launch,false);
  }catch{
 
-  statusText.textContent=local('Could not check your session. Check your connection and try again.','暂时无法检查登录状态，请检查网络后重试。');
-  retry.hidden=false;
+  window.fieldConnectionError();
  }finally{clearTimeout(timer)}
 }
-retry.onclick=checkSession;
+
 checkSession();
 form.onsubmit=async e=>{
  e.preventDefault();
@@ -108,9 +107,10 @@ form.onsubmit=async e=>{
  submit.disabled=true;loading('Signing in');
  try{
   const response=await fetch(reset?'/api/accounts/complete-reset':'/api/login',{
-   method:'POST',headers:{'Content-Type':'application/json'},
+   method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},
    body:JSON.stringify(reset?{password:first.value,confirm:second.value}:{email:first.value.trim(),password:second.value,mode:'field',remember:String(form.elements.remember.checked)})
   });
+  if(response.status>=500)throw Error();
   if(!response.ok){
    alertText.textContent=response.status===429?local('Too many attempts. Try again later.','尝试次数过多，请稍后再试。'):reset?local('Choose a different password or sign in again.','请更换密码或重新登录。'):response.status===401?local('Check your email and password.','请检查邮箱和密码。'):local('Sign in unavailable. Try again later.','暂时无法登录，请稍后重试。');
    return;
@@ -121,9 +121,9 @@ form.onsubmit=async e=>{
    await window.fadeFieldLaunch(launch,false);first.focus();return;
   }
   form.reset();await checkSession();
- }catch{alertText.textContent=local('Check your connection and try again.','请检查网络后重试。')}
+ }catch{window.fieldConnectionError()}
  finally{
-  if(launch.isConnected&&signIn.isConnected&&signIn.hidden&&retry.hidden)await window.fadeFieldLaunch(launch,false);
+  if(launch.isConnected&&signIn.isConnected&&signIn.hidden&&!launch.classList.contains('failed'))await window.fadeFieldLaunch(launch,false);
   submit.disabled=false;paint();
  }
 };
