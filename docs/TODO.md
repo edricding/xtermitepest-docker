@@ -174,3 +174,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 每次按 [审核清单](review-checklist.md) 留证，补查 iPhone 真机启动、签名与 PDF 分享。
 
 一般除虫报告回归时核对中英文虫种、草稿再打开、已删照片不重复导入及已签发 PDF 不变。
+
+iPhone 真机复查 v1.9.0 已安装应用升级、慢网切换和减弱动态效果。

@@ -1,9 +1,11 @@
 <p align="center">
   <img src="frontend/public/assets/images/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
   &nbsp;&nbsp;
-  <img src="design/brand/images/intro-van.gif" alt="X Termite service van" height="88">
+  <img src="frontend/public/assets/images/animations/intro-pickup.svg" alt="X Termite service pickup" height="88">
   &nbsp;&nbsp;
   <img src="frontend/public/dashboard/images/bug-loop-04b500a.gif" alt="X Termite" width="88" height="88">
+  &nbsp;&nbsp;
+  <img src="design/brand/images/pwa-liquid.webp" alt="XTERMITE PWA loader" width="88" height="88">
 </p>
 
 # X Termite & Pest Control
@@ -13,6 +15,12 @@
 X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual site explains pest treatments, shows morning and afternoon availability and lets visitors request a quote. The dashboard tracks customers, service visits and follow-ups.
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
+
+## XTERMITE for iPhone · v1.9.0
+
+Open [XTERMITE](https://db.xtermitepest.com.au/field/) in Safari and choose Share → Add to Home Screen. The app runs in English. Staff see their own tasks, calendar, service records and invoices. Administrators can use the arrows at the top to switch to Admin for customers, bookings, stock, reports and invoices.
+
+Switching keeps the page open. The liquid glass X fades in immediately, holds for one second between loops and fades out when the workspace is ready. Open General pest report from Service details to reuse job information and photos. Verify actual products and work before signing.
 
 ## Dashboard workflow
 

@@ -2283,7 +2283,9 @@ const changeLabel=tr('Change password','修改密码');
 const resetLabel=tr('Reset password','重置密码');
 const deleteLabel=tr('Delete account','删除账号');
 let passwordChangeRedirecting=false;
+let workspaceEpoch=0;
 async function accountRequest(action,data){
+ const epoch=workspaceEpoch;
  const response=await fetch(action?'/api/accounts/'+action:'/api/directory',{
   cache:'no-store',...(action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  });
@@ -2305,6 +2307,7 @@ async function accountRequest(action,data){
  })[response.status]||tr('Could not complete the request.','操作失败，请重试。'));
  if(!action){
   const next=await response.json();
+  if(epoch!==workspaceEpoch)return;
   if((new URLSearchParams(location.search).has('field')&&!next.field)||
      (directory.me&&(next.me!==directory.me||next.field!==directory.field))){
    location.replace(next.field?'/dashboard/?field=1':fieldLogin());
@@ -2565,8 +2568,25 @@ function route(event){
  render();window.scrollTo({top:0,behavior:'instant'});
 
 }
-accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger(),loadSettings()])).then(()=>{
-
+async function loadWorkspace(){
+ await accountRequest();
+ await Promise.all([loadCustomers(),loadServices(),loadLedger(),loadSettings()]);
+}
+if(document.documentElement.hasAttribute('data-field')){
+ window.reloadFieldWorkspace=async mode=>{
+  if(!staffPhone()||!directory.canManage||!['1','manage'].includes(mode))throw Error('Invalid workspace');
+  ++workspaceEpoch;
+  ++customerRequest; ++serviceRequest; ++ledgerSerial; ++settingsRequest;
+  customerList=[]; serviceList=[]; ledgerData={inventory:[],movements:[],bills:[]};
+  window.fieldManagement=mode==='manage';
+  await loadWorkspace();
+  history.replaceState(null,'','?field='+mode+'&lang=en#home');
+  $('#bar').replaceChildren();
+  route();
+  window.xtNotifications?.refresh();
+ };
+}
+loadWorkspace().then(()=>{
  window.onhashchange=route;
 
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
@@ -2580,9 +2600,12 @@ accountRequest().then(()=>Promise.all([loadCustomers(),loadServices(),loadLedger
  console.error(err);
 });
 function refreshDirectory(){
+ if(document.querySelector('#launch.switching'))return;
+ const epoch=workspaceEpoch;
  window.xtNotifications?.refresh({list:page==='notifications'});
  if(document.hidden||page==='settings'||page==='forbidden'||page==='notFound')return;
  Promise.all([accountRequest(),loadCustomers(),loadServices(),loadLedger(),loadSettings()]).then(()=>{
+  if(epoch!==workspaceEpoch)return;
   if(editor.classList.contains('show')||!['accounts','customers','home','tasks','visits','calendar','invoices','inventory','expenses','payroll'].includes(page))return;
   if(staffPhone()&&($('#content input:focus,#content select:focus,#content details[open]')||location.hash.includes('/pdf/')))return;
   if(displayedService&&displayedService===serviceSnapshot(read()))return;

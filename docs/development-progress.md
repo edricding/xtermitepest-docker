@@ -500,3 +500,5 @@ The launcher retries the session check for up to ten seconds. Update the service
 v1.8.7 涵盖报价确认、开票变更原因、最终除虫报告及外勤加载体验。详见 [版本说明](releases/v1.8.7.md)。
 
 一般除虫报告沿用后台黑色顶栏、暖白背景和白卡片。预约虫种匹配服务类型，初检与实际施工分栏，带入验收、计划和照片。报价项目仅供对照，模板手动选择。
+
+v1.9.0 工作区在当前页面重新鉴权和加载数据，启动与切换共用动画，每轮保留末帧约一秒。见 [发布说明](releases/v1.9.0.md)。

@@ -4,17 +4,15 @@
  const url=new URL(location.href);
  if(url.searchParams.get('lang')==='zh'){url.searchParams.set('lang','en');history.replaceState(null,'',url)}
  window.fieldManagement=false;
- window.enableFieldManagement=()=>{
-  if(window.fieldManagement)return;
-  window.fieldManagement=true;
-  const send=window.fetch.bind(window);
-  window.fetch=(input,options={})=>{
-   const u=new URL(input instanceof Request?input.url:input,location.href);
-   if(u.origin!==location.origin||!u.pathname.startsWith('/api/'))return send(input,options);
-   const headers=new Headers(options.headers||(input instanceof Request?input.headers:undefined));
-   headers.set('X-Field-Workspace','manage');
-   return send(input,{...options,headers});
-  };
+ window.enableFieldManagement=()=>{window.fieldManagement=true};
+ const send=window.fetch.bind(window);
+ window.fetch=(input,options={})=>{
+  if(!window.fieldManagement)return send(input,options);
+  const u=new URL(input instanceof Request?input.url:input,location.href);
+  if(u.origin!==location.origin||!u.pathname.startsWith('/api/'))return send(input,options);
+  const headers=new Headers(options.headers||(input instanceof Request?input.headers:undefined));
+  headers.set('X-Field-Workspace','manage');
+  return send(input,{...options,headers});
  };
  if(work&&url.searchParams.get('field')==='manage')window.enableFieldManagement();
  window.fieldWorkspace=(account,mode)=>{
@@ -77,18 +75,25 @@
   if(remove)launch.remove();
   else launch.hidden=true;
  };
- // Paint before navigation, then resume the same frame in the new document.
+ // Keep the current document and its decoded sprite throughout the handoff.
  window.switchFieldWorkspace=async mode=>{
   if(document.getElementById('launch'))return;
   const layer=document.createElement('div');
   layer.id='launch';
-  layer.innerHTML='<div class="launch-mark" role="status" aria-label="Loading"></div>';
+  layer.className='switching';
+  layer.started=performance.now();
+  layer.innerHTML='<div class="launch-mark" role="img" aria-label="Loading"></div>';
   document.body.append(layer);
-  const start=Date.now();
-  if(!reduced.matches)await layer.animate([{opacity:0},{opacity:1}],{duration:190,easing:'ease-out'}).finished.catch(()=>{});
-  try{sessionStorage.setItem('xt.switch.'+mode,String(start))}catch{}
-  location.assign('?field='+mode+'#home');
-  setTimeout(()=>layer.remove(),30000);
+  const timeout=setTimeout(window.fieldConnectionError,30000);
+  try{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await window.reloadFieldWorkspace(mode);
+   clearTimeout(timeout);
+   await window.fadeFieldLaunch(layer,true);
+  }catch{
+   clearTimeout(timeout);
+   window.fieldConnectionError();
+  }
  };
  window.mountFieldLaunch=()=>{
   if(!document.getElementById('launch'))document.body.insertAdjacentHTML('beforeend',`<div id="launch">
@@ -100,18 +105,6 @@
   const launch=document.getElementById('launch');
   launch.started??=performance.now();
 
-  if(work){
-   const key='xt.switch.'+url.searchParams.get('field');
-   try{
-    const elapsed=Date.now()-Number(sessionStorage.getItem(key));
-    sessionStorage.removeItem(key);
-    if(elapsed>=0&&elapsed<30000){
-     launch.started-=elapsed;
-     launch.style.setProperty('--glass-delay',-elapsed+'ms');
-     launch.dataset.resumed='true';
-    }
-   }catch{}
-  }
   if(work || location.pathname.startsWith('/dashboard/')){
    document.documentElement.dataset.sidenavSize='full';
    installBanner();

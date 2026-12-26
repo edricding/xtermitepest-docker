@@ -1,9 +1,11 @@
 <p align="center">
   <img src="frontend/public/assets/images/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
   &nbsp;&nbsp;
-  <img src="design/brand/images/intro-van.gif" alt="X Termite 除虫服务车" height="88">
+  <img src="frontend/public/assets/images/animations/intro-pickup.svg" alt="X Termite 除虫服务皮卡" height="88">
   &nbsp;&nbsp;
   <img src="frontend/public/dashboard/images/bug-loop-04b500a.gif" alt="X Termite" width="88" height="88">
+  &nbsp;&nbsp;
+  <img src="design/brand/images/pwa-liquid.webp" alt="XTERMITE PWA 加载动画" width="88" height="88">
 </p>
 
 # X Termite & Pest Control
@@ -13,6 +15,12 @@
 X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务。访客可以在中英文官网了解服务、查看上门时间并咨询报价。后台用于管理客户档案、服务记录和后续跟进。
 
 登录、账号、客户、预约、初检与发票快照、库存、财务和设置均使用 MySQL，上传文件使用私有归档。启动 Docker Desktop 后，在项目根目录运行 `pwsh -File dev.ps1 up`，即可使用带合成测试数据的本地栈，打开[本地登录页](http://localhost:8080/login.html)。
+
+## XTERMITE 外勤版 · v1.9.0
+
+在 iPhone Safari 打开 [XTERMITE](https://db.xtermitepest.com.au/field/)，轻点分享，选择添加到主屏幕。外勤版使用英文。员工可查看自己的任务、排班、服务记录和发票。管理员可点顶部双向箭头切换至 Admin，管理客户、预约、库存、报告和发票。
+
+切换时保留当前页面，液态玻璃 X 立即淡入。等待期间每轮停留约 1 秒，加载完成后淡出。一般除虫报告可从服务详情打开，自动带入已有记录和照片，签发前请核实现场用药和施工内容。
 
 ## 后台操作流程
 
