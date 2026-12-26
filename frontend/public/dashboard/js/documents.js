@@ -157,6 +157,11 @@ document.addEventListener('click',event=>{
  frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
  frame.src='/dashboard/pest/index.html?id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ if(location.pathname.startsWith('/dashboard/')&&typeof window.fieldManagement==='undefined'&&!new URLSearchParams(location.search).has('field')&&innerWidth>=960){
+  dialog.className='pest-editor';
+  dialog.style.removeProperty('height');dialog.style.removeProperty('width');
+  frame.src+='&desktop=1';
+ }
  dialog.append(frame);document.body.append(dialog);
  const onMessage=e=>{
   if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='close-pest')dialog.close();

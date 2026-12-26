@@ -493,6 +493,7 @@
     if (step) $("#prev").onclick = () => navigate(step - 1);
     $("#draft").onclick = () => save("draft");
     $("#next").onclick = () => (last ? save("issue") : navigate(step + 1));
+    if (desktop) desktopLayout(app, bar);
     showStatus();
     hydratePhotos();
     bindSig();
@@ -1614,6 +1615,7 @@
     if (e.key === "Escape") closeReport();
   });
   function issued() {
+    if (desktop) $(".top #state")?.remove();
     $(".bar")?.remove();
     $("#app").innerHTML =
       `<section class="card issued"><small>${esc(job.code)}</small><h2>${t("Report issued", "报告已出具")}</h2><p>${esc(job.client.name)} · ${esc(job.client.address)}</p>
@@ -1904,6 +1906,120 @@
     "What was this job for? Changing it updates the work template and after-service notes.":
       "选择服务类型后，系统会带入英文施工模板及注意事项。",
   };
+  // Desktop editor only. Keep the same controls, field bindings and validation.
+  function desktopLayout(app, bar) {
+    const r = S.cur;
+    const close = $("#close");
+    close.ariaLabel = t("Close", "关闭");
+    close.innerHTML = symbol("M6 6l12 12 M18 6L6 18");
+    $(".top h1 small").textContent = r.reportNo;
+    $(".top #state")?.remove();
+    $(".top").insertBefore(app.querySelector("#state"), close);
+    const meta = [
+      [
+        "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+        r.client.address,
+      ],
+      ["M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4", fmtDate(r.date)],
+      ["M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-3q0-5 8-5t8 5v3", job.tech],
+    ];
+    $(".summary").innerHTML =
+      `<small>${t("CLIENT", "客户")}</small><strong>${esc(r.client.name)}</strong>${meta.map(([path, val]) => `<p>${symbol(path)}${esc(val)}</p>`).join("")}`;
+    $("nav").ariaLabel = t("Report steps", "报告步骤");
+    app.querySelectorAll("nav button").forEach((b, i) => {
+      b.firstElementChild.remove();
+      b.insertAdjacentHTML("afterbegin", `<b>${i + 1}</b>`);
+    });
+    const main = $("main");
+    main.dataset.index = step;
+    const intro = main.querySelector(".note");
+    if (!step && intro) {
+      intro.textContent = t(
+        "Select all services performed. Review the suggested wording before issuing the report.",
+        "可多选。系统会带入英文施工模板和建议，出具前请按实际情况核对。",
+      );
+      const jobCard = main.querySelector(".card:last-child");
+      jobCard.querySelector("h2").textContent = t("Visit details", "上门信息");
+      jobCard.querySelector(".note").remove();
+      const row = jobCard.querySelector(".row");
+      row.prepend(row.nextElementSibling);
+      row.classList.add("visit-fields");
+    }
+    if (step === 2) {
+      main.querySelectorAll(".ar").forEach((h) => {
+        const group = document.createElement("div");
+        group.className = "product-area";
+        h.before(group);
+        group.append(h);
+        while (group.nextElementSibling?.matches(".chips,select.more,.item"))
+          group.append(group.nextElementSibling);
+      });
+    }
+    if (step === 3 && zh) {
+      main
+        .querySelector("h2")
+        .insertAdjacentHTML(
+          "afterend",
+          '<div class="note">勾选的英文建议会原文显示在客户报告中。</div>',
+        );
+    }
+    if (step === 4) {
+      const sign = main.querySelector(".card:last-of-type");
+      const blocks = document.createElement("div");
+      blocks.className = "signatures";
+      const tech = document.createElement("div"),
+        client = document.createElement("div");
+      let group = tech;
+      for (const el of [...sign.children].slice(1)) {
+        if (el.matches("label.f,[data-act=custon]")) group = client;
+        group.append(el);
+      }
+      if (r.custOn) {
+        client.prepend(client.querySelector("label.f"));
+        tech.insertAdjacentHTML(
+          "afterbegin",
+          `<div class="tech-name">${t("Technician", "技术员")}<strong>${esc(job.tech)}</strong></div>`,
+        );
+        client.append(client.querySelector("[data-act=custoff]"));
+      }
+      main.querySelector("header").append($("#preview"));
+      const treatment = main.querySelector('.review [data-step="2"] span');
+      if (r.products.length) {
+        treatment.textContent = r.findings;
+        for (const product of r.products) {
+          const line = document.createElement("span");
+          line.className = "product-line";
+          const area = zh ? labels[product.area] || product.area : product.area;
+          line.textContent = [area, product.name, String(product.qty || "").replace(/ /g, "\u00a0")].filter(Boolean).join(" · ");
+          treatment.append(line);
+        }
+      }
+      blocks.append(tech, client);
+      sign.append(blocks);
+    }
+    if (zh) {
+      main
+        .querySelectorAll(".ih button,[data-delph]")
+        .forEach((b) => (b.textContent = "移除"));
+      main
+        .querySelectorAll('[placeholder="Caption"]')
+        .forEach((el) => (el.placeholder = "照片说明"));
+    }
+    if (step) $("#prev").append(t("Previous", "上一步"));
+    $("#draft").insertAdjacentHTML(
+      "afterbegin",
+      symbol("M4 3h13l4 4v14H4z M8 3v6h8V3 M8 21v-8h9v8"),
+    );
+    bar.querySelector("#next").title =
+      step === 4 ? t("Issue PDF", "出具报告") : title(step + 1);
+  }
+  const desktop = params.get("desktop") === "1";
+  if (desktop) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "desktop.css";
+    document.head.append(link);
+  }
   localize($(".top"));
   if (zh) document.documentElement.lang = "zh-CN";
   init().catch(
