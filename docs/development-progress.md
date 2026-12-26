@@ -482,3 +482,5 @@ Chrome, Edge, Firefox and WebKit verified immediate feedback, continued playback
 ### Field startup (development)
 启动和工作区加载循环播放液态玻璃 X。仅缓存公开启动资源，未缓存 API、会话和后台数据。离线启动需此前成功安装新版 Service Worker。Chrome、Edge、Firefox、WebKit 本地验证断网冷启动、循环、单句错误提示、恢复联网及工作区切换。
 The launcher retries the session check for up to ten seconds. Update the service worker cache name and public asset list with launcher changes. No schema changes.
+
+开票修改报价需内部说明，保存在发票快照，不改客户 PDF 和签署报告。无迁移。Chrome、Edge、Firefox、WebKit 验证英文 PWA 及中文桌面端，另验证本地原价与改价开票、空白拒绝、付款及跟进。 Invoice edits require an internal reason when lines differ from the signed quote.

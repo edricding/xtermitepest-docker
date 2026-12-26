@@ -192,6 +192,11 @@ def invoice_data(service,d):
         text(line.get('description'),2000)
         if 'stockId' in line and not re.fullmatch('[0-9a-f]{32}',str(line['stockId'])): abort(400)
         gross+=quantity(line.get('qty'))*money(line.get('unit'))
+    def quote_line(row):
+        return (row.get('stockId') or '', row['description'].strip().replace('\r\n','\n').replace('\r','\n'),
+                quantity(row['qty']), money(row['unit']))
+    if list(map(quote_line,lines)) != list(map(quote_line,report['items'])):
+        b['quoteChangeReason']=text(d.get('quoteChangeReason'),1000)
     discount=money(d.get('discount'))
     paid=money(d.get('received'))
     total=gross-discount
@@ -222,8 +227,7 @@ def deductions(cur,b,report):
         x=locked(cur,uid)
         if x['archived'] or x['type']!='consumable' or x['qty']<item['qty']: abort(409)
         label=' · '.join(filter(None,[x['brand'],x['name']]))
-        quoted=any(l.get('stockId')==uid and money(l['unit'])==item['price'] and
-                   l['description']==item['description'] for l in report['items'])
+        quoted=any(l.get('stockId')==uid for l in report['items'])
         if not quoted and (item['price']!=x['price'] or item['description']!=label): abort(409)
         yield x,item
 

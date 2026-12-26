@@ -143,3 +143,5 @@ POST `/api/services/<service_id>/files/<file_id>/deliver` requires service acces
 Field login accepts the string `remember: "true"` with `mode: "field"`. The secure session renews on authenticated directory requests at most daily for another 365 days. Other sessions retain the 8-hour limit. Mandatory password changes complete before persistent access starts.
 
 GET /api/auth returns X-Web-Remembered: 1 for valid remembered browser sessions after mandatory reset. GET /api/directory renews remembered sessions. Field sessions retain staff scope.
+
+开票 POST /api/services/{id}/invoice 的 invoice JSON 中，明细与已签初检报告不一致时必须提交 quoteChangeReason（1–1000 字符，非空白），缺失返回 400。按顺序核对商品 ID、描述、数量和单价（分）。单独折扣沿用 reason。

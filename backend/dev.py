@@ -187,6 +187,10 @@ if os.environ['XT_ENV']=='ci':
                 bill['issuer']={**cfg['company'],'name':'Changed'}
                 check(issue(),409)
                 bill['issuer']=cfg['company']
+                check(issue(),400)
+                bill['quoteChangeReason']='  '
+                check(issue(),400)
+                bill['quoteChangeReason']='Changed treatment after inspection'
                 line['qty']='5'
                 check(issue(),409)
                 line['qty']='2'
@@ -206,6 +210,7 @@ if os.environ['XT_ENV']=='ci':
                 with patch('archive.secrets.token_urlsafe',return_value=invoice_token):
                     result=issue()
                 check(result,201)
+                assert result.json['quoteChangeReason']==bill['quoteChangeReason']
                 assert result.json['invoicePayment']=='cash'
                 assert all(result.json[k]==value for k,value in cfg['bank'].items())
                 check(issue(),409)

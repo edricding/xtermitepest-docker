@@ -1057,7 +1057,7 @@ function invoicePage(v,back){
  tr('Remaining balance after payments.','剩余应收已扣除累计收款。');
  const account=`<aside class="card ledger-account"><h3>${tr('Payment status','收款进度')}</h3>
  <dl class="ledger-sums">${line(tr('Outstanding balance','剩余应收'),balance===null?'—':money(balance))}</dl>
- <p>${note}</p>${paymentPanel(v)}
+ <p>${note}</p>${v.quoteChangeReason?`<div class="mb-3 text-break"><strong>${tr('Reason for changing the quote','修改报价原因')}</strong><div style="white-space:pre-wrap">${esc(v.quoteChangeReason)}</div></div>`:''}${paymentPanel(v)}
  <div class="ledger-notice">${icon('file-text')}<span>${v.invoicePdf?tr('Open the original PDF to print or save the invoice as issued. Later payments and refunds do not change the PDF.','查看原始 PDF 可打印或保存开票时的原件。后续收退款不会改写原件。'):tr('Original PDF unavailable.','原始 PDF 暂不可用。')}</span></div></aside>`;
  return {action:tools,view:`<div class="invoice-ledger">${summary}${staffPhone()?account+items:items+account}</div>`};
 }
@@ -1427,6 +1427,10 @@ function itemRow(item={},lockStock=false){
   <td><button type="button" class="border-0 bg-transparent text-muted fs-20 p-0" data-remove aria-label="${tr('Remove item','删除项目')}">${icon('trash')}</button></td>
  </tr>`;
 }
+function quoteChanged(quoted,items){
+ const normalize=row=>[row.stockId||'',row.description.trim().replace(/\r\n?/g,'\n'),Number(row.qty),Math.round(Number(row.unit)*100)];
+ return JSON.stringify(quoted.map(normalize))!==JSON.stringify(items.map(normalize));
+}
 function readItems(form){
  return [...form.querySelectorAll('[data-item]')].map((row,i,rows)=>{
   const [qty,unit]=row.querySelectorAll('input');
@@ -1487,6 +1491,11 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
     description:data.description??data.pest??data.issue,qty:data.qty??1,
     unit:data.unit??(data.cents!=null?data.cents/100:data.quote)
    }]))+
+   `<div class="col-12" hidden data-quote-change>
+    <label class="form-label" for="quote-change">${tr('Reason for changing the quote','修改报价原因')} <span class="text-danger">*</span></label>
+    <textarea class="form-control" id="quote-change" name="quoteChangeReason" rows="3" maxlength="1000" disabled aria-describedby="quote-note"></textarea>
+    <small id="quote-note" class="text-muted">${tr('Explain what changed and why. This note stays off the customer PDF.','请说明修改内容及原因。此备注不会显示在客户的 PDF 上。')}</small>
+   </div>`+
    field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
    field('reason',tr('Discount reason','折扣原因'),'text',false)+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
@@ -1590,12 +1599,25 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    calculate();
   };
   function calculate(){
-   const subtotal=itemSubtotal(readItems(form));
+   const rows=readItems(form);
+   const subtotal=itemSubtotal(rows);
    if(quoting){
     f.quote.readOnly=true;
     f.quote.value=(subtotal/100).toFixed(2);
     return;
    }
+   const quoted=data.inspectionReport.items;
+   for(const row of list.children){
+    if(row.dataset.stockId&&quoted.some(item=>item.stockId===row.dataset.stockId)){
+     row.querySelectorAll('[readonly]').forEach(el=>el.readOnly=false);
+    }
+   }
+   const changed=quoteChanged(quoted,rows);
+   const note=f.quoteChangeReason;
+   note.closest('[data-quote-change]').hidden=!changed;
+   note.disabled=!changed;
+   note.required=changed;
+   note.setCustomValidity(changed&&!note.value.trim()?tr('Explain the change to the quote.','请填写修改报价原因。'):'');
    const total=subtotal-Math.round(f.discount.value*100);
    f.reason.required=Number(f.discount.value)>0;
    form.querySelector('[for="field-reason"]').textContent=tr('Discount reason','折扣原因')+(f.reason.required?' *':'');
@@ -1764,6 +1786,9 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    if(v.issuedOn>today()||v.payBy<v.issuedOn)return error(tr('Check the issue and due dates.','开票日期不能晚于今天，付款截止日不能早于开票日期。'));
    if(read().visits.some(row=>row.id!==id&&row.invoiceNo?.toLowerCase()===v.invoiceNo.toLowerCase()))return error(tr('Invoice ID already exists.','该发票编号已登记。'));
    v.invoiceItems=readItems(form);
+   if(quoteChanged(data.inspectionReport.items,v.invoiceItems)){
+    if(!v.quoteChangeReason)return error(tr('Explain the change to the quote.','请填写修改报价原因。'));
+   }else delete v.quoteChangeReason;
    v.cents=itemSubtotal(v.invoiceItems)-Math.round(v.discount*100);
    v.paidCents=Math.round(v.received*100);
    if(!isAdmin()&&v.cents===0)return error(tr('Only administrators can issue zero-total invoices.','零金额发票仅限管理员开具。'));

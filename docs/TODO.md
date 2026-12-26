@@ -155,3 +155,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 - Check XT Field installation, updates, keyboard, camera, signing and interrupted connections on an iPhone over trusted HTTPS before release.
 
 - XT Field 真机检查冷启动侧栏残影、通知翻页和空列表。
+
+- [ ] iPhone 真机复核开票原因输入和键盘收起。
