@@ -878,6 +878,10 @@ def pest_report(service_id):
         cur.execute('SELECT name FROM users WHERE id=%s',(v['staff'],))
         tech=cur.fetchone()[0]
         company=site_config.read(cur)['company']
+        if request.method=='GET' and 'pdf' not in request.args:
+            cur.execute('''SELECT i.number,l.description FROM invoices i JOIN invoice_items l ON l.parent_id=i.id
+                           WHERE i.service_id=%s AND i.status!='cancelled' ORDER BY i.issued_at DESC,l.line_no''',(uid,))
+            lines=cur.fetchall()
     if request.method=='GET':
         issued=bool(prev and prev[3]=='issued')
         data=None
@@ -894,7 +898,8 @@ def pest_report(service_id):
                     code=v['code'],day=v['day'],time=v['time'],result=v['result'],stage=v['stage'],
                     client=dict(name=name,phone=phone,email=email or '',address=v['place']),
                     tech=tech,company=company,report=data,
-                    source=dict(pest=v['pest'],inspection=v['diagnosis'],proposal=v['work'],
+                    source=dict(invoice=lines[0][0] if lines else '',invoiceItems=[line[1] for line in lines],
+                                pest=v['pest'],inspection=v['diagnosis'],proposal=v['work'],
                                 items=[item['description'] for item in v['quoteItems']],
                                 followUp=v['plan'],photos=v['photoUrls'])),200,headers
     form=request.form

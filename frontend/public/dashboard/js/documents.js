@@ -154,15 +154,18 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-pest-report]');
  if(!button||button.disabled)return;
  const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
- dialog.style.cssText='padding:0;border:none;width:min(1120px,100vw);height:100dvh;max-width:100%;max-height:100%;margin:auto';
+ dialog.style.cssText='padding:0;border:none;width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:auto;overflow:hidden;box-sizing:border-box;outline:none';
  frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
- frame.src='/dashboard/pest/index.html?id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ frame.src='/dashboard/pest/index.html?v=wizard1&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
  if(location.pathname.startsWith('/dashboard/')&&typeof window.fieldManagement==='undefined'&&!new URLSearchParams(location.search).has('field')&&innerWidth>=960){
   dialog.className='pest-editor';
   dialog.style.removeProperty('height');dialog.style.removeProperty('width');
-  frame.src+='&desktop=1';
+
  }
+ const page=document.documentElement;
+ const overflow=page.style.overflow;
+ page.style.overflow='hidden';
  dialog.append(frame);document.body.append(dialog);
  const onMessage=e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
@@ -189,6 +192,6 @@ document.addEventListener('click',event=>{
  };
  window.addEventListener('message',onMessage);
  dialog.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('close')?.click()};
- dialog.onclose=()=>{window.removeEventListener('message',onMessage);dialog.remove();button.focus()};
+ dialog.onclose=()=>{window.removeEventListener('message',onMessage);dialog.remove();page.style.overflow=overflow;button.focus({preventScroll:true})};
  dialog.showModal();
 });

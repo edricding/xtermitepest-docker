@@ -1,35 +1,54 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; img-src data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"
-    />
-    <title>X Termite General Pest Report App</title>
-    <link rel="stylesheet" href="style.css?v=delivery1" />
-  </head>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src blob:; base-uri 'none'; form-action 'none'"
+  />
+  <title>General Pest Report</title>
+  <link rel="stylesheet" href="../css/scrollbars.css" />
+  <link rel="stylesheet" href="../../assets/css/scrollbar.css" />
+  <link rel="stylesheet" href="style.css?v=report1" />
   <body>
-    <div class="top" id="top">
-      <svg width="34" height="33" viewBox="30 30 790 773" aria-hidden="true">
-        <polygon points="40,40 288,40 403.2,207.2 295.4,362.7" fill="#F0A23C" />
+    <header>
+      <svg class="mark" viewBox="30 30 790 773" aria-hidden="true">
         <path
-          d="M555,60 L750,60 L195,772 L62,772 Z M343,433 L390,494 L411.9,494 L428.5,472.6 L398,433 Z"
+          fill="#f2a33c"
+          d="M40 40H288L403 207 295 363ZM417 398H470L507 438 538 400 807 793H636L432 535 467 490Z"
+        />
+        <path
           fill="#fff"
           fill-rule="evenodd"
-        />
-        <polygon
-          points="417,398 470,398 507,438 538,400 807,793 636,793 432,535 467,490"
-          fill="#F0A23C"
+          d="M555 60H750L195 772H62ZM343 433L390 494H412L429 473 398 433Z"
         />
       </svg>
-      <h1>General Pest Report<small>X Termite &amp; Pest Control</small></h1>
-      <button id="close">Close</button>
+      <h1>General Pest Report</h1>
+      <small id="state" role="status"></small
+      ><button id="close" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <path
+            d="M4 4L16 16M4 16L16 4"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+        </svg>
+      </button>
+    </header>
+    <div id="workspace">
+      <section class="center" role="status">
+        <img src="../images/bug-loop-04b500a.gif" alt="Loading" width="86" />
+      </section>
     </div>
-    <div class="wrap" id="app"><div class="empty">Loading…</div></div>
-    <script src="jspdf.umd.min.js"></script>
-    <script src="logo.js"></script>
-    <script src="app.js?v=delivery2"></script>
+    <footer hidden></footer>
+    <dialog></dialog>
+    <script src="../../assets/js/scrollbar.js"></script>
+    <script src="app.js?v=report1"></script>
+    <script defer src="jspdf.umd.min.js"></script>
+    <script defer src="logo.js"></script>
+    <script defer src="pdf.js?v=report1"></script>
   </body>
 </html>
