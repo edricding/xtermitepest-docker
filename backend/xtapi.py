@@ -1934,3 +1934,6 @@ def sign_by_link(action):
         try: remote_sign.send(site,r,address,mailer._origin()+'/sign.html#'+token,True)
         except Exception: app.logger.warning('Signed report email failed for service %s',uid)
     return {'signed':True},200,headers
+
+import report_updates
+report_updates.register(app, db, identity)

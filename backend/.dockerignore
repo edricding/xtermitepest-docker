@@ -34,3 +34,5 @@
 
 !remote_sign.py
 !remote_sign_test.py
+
+!report_updates.py
