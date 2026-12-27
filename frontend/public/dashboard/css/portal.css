@@ -1272,7 +1272,8 @@ select[multiple] + .select2.select2-container .select2-search__field{height:22px
 }
 #editor .booking-create:is(:hover,:focus-visible) { background:#ffdf9e; color:#182131 }
 
-#editor .booking-pests{background:white}
+#editor .booking-pests{background:white;margin-top:6px}
+body.staff-phone #editor .booking-pests{min-height:46px}
 #editor .booking-pests .filter-tags{flex:1}
 #editor .booking-pests .dropdown-menu{width:calc(100% + 2px)}
 #editor .booking-pests .xt-rail{top:7px;bottom:7px}

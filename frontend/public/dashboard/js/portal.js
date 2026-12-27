@@ -138,6 +138,7 @@ const bookingKeys=['customer','staff','day','time','place','pest','issue','paren
 async function persistService(action,v,original){
  const fields=action==='booking'?bookingKeys:action==='summary'?['stage','plan','result']:[];
  const body={action,revision:original?.revision};
+ if(action==='booking'&&!original)body.bookingType=v.bookingType;
  for(const field of fields)body[field]=v[field]||'';
  const response=await fetch('/api/services'+(original?'/'+original.id:''),{
   method:original?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -1520,10 +1521,8 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
-  const available=pending(db).filter(v=>!customer||v.customer===customer);
-  const parents=Object.fromEntries(available.map(v=>[v.id,[v.code,owner(db,v),fmt(v.day),v.pest||v.issue].join(' · ')]));
-  const orderFields=field('bookingType',tr('Order type','订单类型'),{new:tr('New order','新订单'),followup:tr('Follow-up','后续订单')})+
-   field('parentVisitId',tr('Previous service','前序订单'),{'':available.length?tr('Choose a service','选择前序订单'):tr('No services need follow-up','暂无待跟进订单'),...parents});
+  const orderFields=field('bookingType',tr('Order type','订单类型'),{new:tr('New order','新订单'),followup:tr('Follow-up','后续订单'),revisit:tr('Return visit','再次上门')})+
+   field('parentVisitId',tr('Previous service','前序订单'),{'':tr('Choose a service','选择前序订单')});
   body=(data.stage==='unsigned'?'<div class="col-12 text-warning">'+tr('Saving this booking will invalidate the unsigned report.','保存预约后，未签署的初检报告将失效。')+'</div>':'')+(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
@@ -1723,13 +1722,20 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
     f.place.value=prior?.place||db.customers.find(c=>c.id===prior?.customer)?.address||'';
     setPest(prior?.pest||prior?.issue||'');
    };
-   const availableForBooking=value=>db.visits.find(v=>v.id===value);
+   const eligible=type=>pending(db).filter(v=>stageOf(v)===type&&(!customer||v.customer===customer));
+   const availableForBooking=value=>eligible(f.bookingType.value).find(v=>v.id===value);
    const toggleBooking=()=>{
-    const follow=f.bookingType.value==='followup';
+    const type=f.bookingType.value;
+    const follow=type!=='new';
     section.hidden=parent.disabled=!follow;
     parent.required=f.customer.disabled=follow;
     if(follow){
-     draft={customer:f.customer.value,place:f.place.value,pest:jq(f.pest).val(),otherPest:f.otherPest.value};
+     const rows=eligible(type);
+     const prompt=rows.length?tr('Choose a service','选择前序订单'):type==='revisit'
+      ?tr('No services need a return visit','暂无需再次上门的订单'):tr('No services need follow-up','暂无待跟进订单');
+     parent.replaceChildren(new Option(prompt,''),...rows.map(v=>new Option([v.code,owner(db,v),fmt(v.day),v.pest||v.issue].join(' · '),v.id)));
+     jq(parent).trigger('change.select2');
+     draft??={customer:f.customer.value,place:f.place.value,pest:jq(f.pest).val(),otherPest:f.otherPest.value};
      chooseParent();
     }else{
      hint.hidden=true;
@@ -1738,6 +1744,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
       f.place.value=draft.place;
       f.otherPest.value=draft.otherPest;
       jq(f.pest).val(draft.pest).trigger('change');
+      draft=null;
      }
     }
    };
@@ -1860,16 +1867,15 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    if(stage==='booking'){
     const child=latest.visits.find(row=>row.parentVisitId===v.id);
     if(original&&(original.parentVisitId||child))v.customer=original.customer;
-    if(!id&&v.bookingType==='followup'){
-     const prior=pending(latest).find(row=>row.id===v.parentVisitId);
+    if(!id&&v.bookingType!=='new'){
+     const prior=pending(latest).find(row=>row.id===v.parentVisitId&&stageOf(row)===v.bookingType);
      if(!prior||customer&&prior.customer!==customer)return error(tr('This service is no longer available. Reopen the booking.','前序订单已变更，请重新打开预约窗口。'));
      v.customer=prior.customer;
     }else delete v.parentVisitId;
-    delete v.bookingType;
     const parent=latest.visits.find(row=>row.id===(original?.parentVisitId||v.parentVisitId));
     const stamp=row=>row.day+'T'+(row.time||'00:00');
     if((parent&&stamp(v)<=stamp(parent))||(child&&stamp(v)>=stamp(child)))
-     return error(tr('Each follow-up must be later than the previous service.','后续订单的预约时间必须晚于前序订单。'));
+     return error(tr('Choose a time after the previous service.','后续订单的预约时间必须晚于前序订单。'));
    }
    const merged={...original,...v};
    if(stage==='inspection')merged.inspectionReport=makeReport(latest,merged);
@@ -2623,7 +2629,7 @@ function visitDateMarkers(form,booking){
  return {
   onOpen(_,__,fp){
    const fields=form.elements;
-   const id=fields.bookingType?fields.bookingType.value==='followup'&&fields.parentVisitId.value:booking.parentVisitId;
+   const id=fields.bookingType?fields.bookingType.value!=='new'&&fields.parentVisitId.value:booking.parentVisitId;
    const visits=read().visits;
    const parent=id&&visits.find(v=>v.id===id);
    days.clear();

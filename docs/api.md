@@ -50,7 +50,7 @@ GET /api/customers 返回按姓名排序的客户数组。POST /api/customers �
 
 ## 订单和排期
 
-GET /api/services 返回订单列表。POST /api/services 提交 customer、staff、day、time、place、pest，可附 issue 和 parentVisitId。编号由员工号、阿德莱德预约日期和当日全员流水组成，改期保持不变。
+GET /api/services 返回订单列表。POST /api/services 提交 customer、staff、day、time、place、pest，可附 issue 和 parentVisitId。新预约提交 bookingType，new 不带前序订单，followup 和 revisit 必须关联同状态的前序订单。类型与关联不符返回 400，前序状态变化或重复安排返回 409。兼容旧客户端省略类型。编号由员工号、阿德莱德预约日期和当日全员流水组成，改期保持不变。
 
 PUT /api/services/{uuid} 必须带 revision。只接受 booking 和完整预约信息。签署和验收改用 [服务归档接口](service-archive.md)。版本冲突、重复跟进、无效前单或已锁定返回 409。已有后续预约的验收记录锁定。
 

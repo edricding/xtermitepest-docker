@@ -693,11 +693,15 @@ def save_service(service_id=None):
             tech = cur.fetchone()
             if not tech or not tech[0]: abort(400)
             parent = data.get('parentVisitId') or None
+            kind = data.get('bookingType')
+            if kind is not None and (kind not in ('new','followup','revisit') or bool(parent) != (kind != 'new')):
+                abort(400)
             if current and (parent or '') != current['parentVisitId']: abort(409)
             if parent:
                 cur.execute('SELECT customer_id,appointment,stage,technician_id FROM services WHERE id=%s FOR UPDATE',(parent,))
                 prior = cur.fetchone()
                 if prior and not current and role!='admin' and prior[3]!=actor: abort(403)
+                if prior and kind and kind != prior[2]: abort(409)
                 if not prior or prior[0]!=customer or prior[1]>=at or prior[2] not in ('followup','revisit'): abort(409)
                 cur.execute('SELECT id FROM services WHERE parent_id=%s AND id<>%s',(parent,uid))
                 if cur.fetchone(): abort(409)

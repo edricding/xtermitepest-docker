@@ -408,7 +408,11 @@ def main():
         assert rows[0]['unread'] and rows[0]['payload']['plan'] == 'Second round plan'
         second_round[client] = rows[0]
 
-    child = create_booking(manager, customer_id, a_id, future + timedelta(days=1), '09:00', parent=s1_id)
+    linked = dict(booking_payload(customer_id, a_id, future + timedelta(days=1)),
+                  parentVisitId=s1_id)
+    ok(manager.post('/api/services', json=dict(linked, bookingType='new')), 400)
+    ok(manager.post('/api/services', json=dict(linked, bookingType='revisit')), 409)
+    child = ok(manager.post('/api/services', json=dict(linked, bookingType='followup')), 201).json
     for client in (a, manager, second_admin):
         assert pending_for(client, 'followup.required', 'serviceId', s1_id) == []
         row = next(item for item in for_subject(client, 'followup.required', 'serviceId', s1_id)
