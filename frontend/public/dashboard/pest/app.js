@@ -458,20 +458,26 @@ root.oninput = (e) => {
 };
 function bindPen(c) {
   const ctx = c.getContext("2d");
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#192737";
+  // Size the bitmap to the writing surface, excluding its dashed border.
+  // Keep it intact between strokes, even if the window changes size.
   const point = (e) => {
     const b = c.getBoundingClientRect();
     return [
-      ((e.clientX - b.left) * c.width) / b.width,
-      ((e.clientY - b.top) * c.height) / b.height,
+      ((e.clientX - b.left - c.clientLeft) * c.width) / (b.width - 2 * c.clientLeft),
+      ((e.clientY - b.top - c.clientTop) * c.height) / (b.height - 2 * c.clientTop),
     ];
   };
   let active = null,
     moved = false;
   c.onpointerdown = (e) => {
     if (active !== null) return;
+    if (!r[c.dataset.sign]) {
+      c.width = c.clientWidth * 2;
+      c.height = c.clientHeight * 2;
+      ctx.lineWidth = 4;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.strokeStyle = "#192737";
+    }
     active = e.pointerId;
     c.setPointerCapture(active);
     ctx.beginPath();

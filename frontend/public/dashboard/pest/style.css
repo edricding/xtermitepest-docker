@@ -299,6 +299,12 @@ figure img {
   height: 175px;
   background: #f2f5f7;
 }
+canvas {
+  object-fit: fill;
+}
+.signature {
+  object-fit: contain;
+}
 canvas,
 .signature {
   display: block;
@@ -306,7 +312,6 @@ canvas,
   border: 1px dashed #718297;
   width: 100%;
   height: 160px;
-  object-fit: contain;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
