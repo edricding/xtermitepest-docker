@@ -164,6 +164,42 @@ async function start() {
       );
     job = await res.json();
     if (job.issued) return archived();
+    chooseReport();
+  } catch (e) {
+    statusText.textContent = "";
+    root.innerHTML = `<section class="center"><p>${html(e.message)}</p>${button("retry", t("Retry", "重试"))}</section>`;
+  }
+}
+function chooseReport(upload = false) {
+  state();
+  const option = (action, icon, title, hint) =>
+    `<button class="method" data-action="${action}"><span>${glyph(icon)}</span><span><strong>${title}</strong><small>${hint}</small></span>${glyph("next")}</button>`;
+  root.innerHTML = `<main><article class="receipt methods">
+    <small class="label">${html(job.code)} · ${html(job.day.split("-").reverse().join("/"))}</small>
+    <h2>${html(job.client.name)}</h2><p>${html(job.client.address)}</p>
+    ${upload ? `<label for="finalFile">${t("Upload final report","上传最终报告")}</label>
+    <small id="fileHint">${t("One PDF · Up to 20 MB · No password","单份 PDF，最大 20 MB，不可加密")}</small>
+    <input type="file" id="finalFile" accept=".pdf,application/pdf" aria-describedby="fileHint">
+    <p role="alert" id="fileError"></p>
+    <p class="lockHint">${t("Check the customer and file before uploading. The final PDF cannot be replaced.","请核对客户和文件。上传后，最终报告将锁定，无法替换。")}
+    ${job.report?t("You will no longer be able to edit the draft.","已有草稿将不能继续编辑。"):""}</p>
+    <div class="actions">${button("choose",t("Back","返回"))}<button class="primary" data-action="archiveFile" disabled>${glyph("save")}${t("Upload & lock","上传并锁定")}</button></div>` :
+    option("pickFile","share",t("Upload final report","上传最终报告"),t("Use a completed PDF from your device.","从设备选择已完成的 PDF 文件。"))+
+    option("wizard","file",job.report?t("Continue draft","继续填写草稿"):t("Create final report","进入最终报告流程"),t("Review service details, add photos and sign.","核对服务信息，补充照片并签名。"))}
+  </article></main>`;
+  rails();
+  if (upload) {
+    const input = $("#finalFile");
+    input.onchange = () => {
+      const f = input.files[0];
+      const valid = f && /\.pdf$/i.test(f.name) && f.size && f.size <= 20*1024*1024;
+      $('[data-action="archiveFile"]').disabled = !valid;
+      $("#fileError").textContent = f && !valid ? t("Choose a non-empty PDF up to 20 MB.","请选择不超过 20 MB 的非空 PDF。") : "";
+    };
+    input.focus();
+  }
+}
+async function beginWizard() {
     r = initial();
     if (r.otherPest && r.jobTypes.includes(r.otherPest))
       r.jobTypes = r.jobTypes.filter((x) => x !== r.otherPest);
@@ -177,10 +213,6 @@ async function start() {
       await importPhotos();
     }
     render();
-  } catch (e) {
-    statusText.textContent = "";
-    root.innerHTML = `<section class="center"><p>${html(e.message)}</p>${button("retry", t("Retry", "重试"))}</section>`;
-  }
 }
 function field(path, label, multi = false, kind = "text") {
   const val = path.split(".").reduce((item, k) => item?.[k], r) ?? "";
@@ -571,12 +603,12 @@ function validate() {
       t("Enter the customer name and signature.", "请填写客户姓名并签名。"),
     );
 }
-async function save(pdf) {
+async function save(pdf, upload = false) {
   const data = new FormData();
-  data.set("action", pdf ? "issue" : "draft");
+  data.set("action", upload ? "upload" : pdf ? "issue" : "draft");
   data.set("revision", job.revision);
   data.set("version", job.version || "");
-  if (pdf) data.set("pdf", pdf, "report.pdf");
+  if (pdf) data.set("pdf", pdf, upload ? pdf.name : "report.pdf");
   else
     data.set(
       "draft",
@@ -591,6 +623,8 @@ async function save(pdf) {
       "draft.json",
     );
   const res = await adminFetch(endpoint, { method: "POST", body: data });
+  if (upload && [400,413].includes(res.status))
+    throw Error(t("Use a valid, unencrypted PDF up to 20 MB and 100 pages without scripts or embedded files.","请选择有效、未加密、无脚本和附件的 PDF，最多 100 页、20 MB。"));
   if (!res.ok)
     throw Error(
       res.status === 409
@@ -747,6 +781,16 @@ document.addEventListener("click", (e) => {
   const [action, n] = el.dataset.action.split(":");
   if (modal.open) modal.close();
   switch (action) {
+    case "pickFile": return chooseReport(true);
+    case "choose": return chooseReport();
+    case "wizard": return run(beginWizard);
+    case "archiveFile":
+      return run(async () => {
+        await save($("#finalFile").files[0], true);
+        job.issued = true;
+        parent.postMessage("issued-pest", location.origin);
+        archived();
+      });
     case "retry":
       start();
       return;

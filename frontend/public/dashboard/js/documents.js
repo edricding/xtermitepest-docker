@@ -25,7 +25,7 @@ function serviceDocuments(db,v){
  const headers=[tr('Document','文档'),tr('Reference','编号'),tr('Issue date','出具日期'),tr('Status','状态'),tr('Actions','操作')];
  const rows=[];
  function row(type,name,ref,date,statusCell){
-  const link=`#visits/pdf/${encodeURIComponent(v.id)}/${type}`+(type==='invoice'?'/'+encodeURIComponent(ref):'');
+  const link=type==='pest'?'/api/services/'+encodeURIComponent(v.id)+'/pest-report?pdf=1':`#visits/pdf/${encodeURIComponent(v.id)}/${type}`+(type==='invoice'?'/'+encodeURIComponent(ref):'');
   const label=tr('View PDF','查看 PDF')+' · '+name;
   rows.push(`<tr><td data-label="${headers[0]}"><strong>${icon('file-type-pdf')} ${name}</strong></td>
    <td data-label="${headers[1]}">${esc(ref)}</td><td data-label="${headers[2]}">${date}</td>${statusCell}
@@ -34,6 +34,7 @@ function serviceDocuments(db,v){
  const report=v.inspectionReport;
  if(report)row('inspection',inspectionTitle(),report.code,new Date(report.created).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${approvalStatus(v)}</td>`);
  for(const bill of invoices(db).filter(b=>b.id===v.id))row('invoice',tr('Invoice','发票'),bill.invoiceNo,fmt(bill.issuedOn),tableStatus(invoiceStatus(bill),billingStates));
+ if(v.pestIssuedAt)row('pest',tr('General Pest Report','一般除虫报告'),'GP-'+v.code,new Date(v.pestIssuedAt).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${tr('Issued','已出具')}</td>`);
  return `<div class="card records"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
  <h2 class="card-title mb-0">${esc(v.code)}</h2><span class="text-muted">${esc(owner(db,v))}</span>
  <a class="ms-auto" href="#visits/detail/${encodeURIComponent(v.id)}">${tr('Service details','服务详情')} ${icon('arrow-up-right')}</a></div>
@@ -157,7 +158,7 @@ document.addEventListener('click',event=>{
  dialog.style.cssText='padding:0;border:none;width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:auto;overflow:hidden;box-sizing:border-box;outline:none';
  frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
- frame.src='/dashboard/pest/index.html?v=wizard3&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ frame.src='/dashboard/pest/index.html?v=wizard4&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
  if(location.pathname.startsWith('/dashboard/')&&typeof window.fieldManagement==='undefined'&&!new URLSearchParams(location.search).has('field')&&innerWidth>=960){
   dialog.className='pest-editor';
   dialog.style.removeProperty('height');dialog.style.removeProperty('width');
@@ -172,7 +173,7 @@ document.addEventListener('click',event=>{
   if(e.data==='issued-pest'){
    const row=serviceList.find(v=>v.id===button.dataset.pestReport);
    if(row)row.pestIssuedAt=new Date().toISOString();
-   if(staffPhone()&&location.hash.startsWith('#visits/documents/'))render();
+   if(location.hash.startsWith('#visits/documents/'))render();
    return;
   }
   if(e.data==='close-pest')return dialog.close();

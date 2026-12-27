@@ -359,6 +359,7 @@ def main():
     ok(mobile.post('/api/login',json=dict(email=staff['a']['email'],password=password,mode='field')),204)
     mobile_path = '/api/services/'+signed_a['id']+'/pest-report'
     ok(mobile.get(mobile_path),409)
+    ok(mobile.post(mobile_path,data={'action':'upload'}),409)
     ok(mobile.post(mobile_path,data={'action':'draft'}),409)
     before_admin2 = summary(second_admin)['unread']
     s1_summary = set_summary(a, signed_a, 'followup', 'Treatment complete; monitor',
@@ -435,6 +436,22 @@ def main():
         qrBox='[20,10,160]', revision=child_draft['revision'], name='Child Signer',
         pricingAccepted='yes',consent='I agree', signature=picture(), page=picture('JPEG'))), 200).json
     set_summary(a, child_signed, 'followup', 'Child needs follow-up', 'Child follow-up plan')
+    path = '/api/services/'+child_signed['id']+'/pest-report'
+    meta = ok(mobile.get(path),200).json
+    def upload(client,raw,name='final.pdf'):
+        return client.post(path,data=dict(action='upload',version=meta['version'],revision=meta['revision'],
+                                         pdf=(io.BytesIO(raw),name)))
+    final = io.BytesIO()
+    Image.new('RGB',(120,90),'white').save(final,'PDF')
+    raw = final.getvalue()
+    ok(upload(b,raw),403)
+    ok(upload(mobile,b'%PDF-invalid %%EOF'),400)
+    ok(upload(mobile,raw,'file.png'),400)
+    assert ok(upload(mobile,raw),200).json['issued']
+    assert ok(manager.get(path+'?pdf=1'),200).data == raw
+    assert ok(mobile.get(path),200).json['issued']
+    ok(upload(manager,raw),409)
+
     for client in (a, manager, second_admin):
         rows = pending_for(client, 'followup.required', 'serviceId', child['id'])
         assert len(rows) == 1 and rows[0]['unread'] and rows[0]['id'] != second_round[client]['id']

@@ -1,5 +1,7 @@
 # 当前进度
 
+开发分支 · 桌面与 PWA 的最终报告支持上传 PDF 或在线填写。Documents 显示已归档文件。
+
 开发分支 · Service Quote / Pest issues 覆盖后台、PWA、客户签署页和新 PDF。迁移 0031 保存作废记录。验收前管理员或指派技师可作废，重新签署并验收后才能开票。
 
 - 开发分支：外部除虫报告插件日志接口与 [Claude 交接包](claude/CLAUDE-PROMPT.md)。迁移 0029/0030，默认无授权。

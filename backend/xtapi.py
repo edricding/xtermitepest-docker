@@ -921,20 +921,27 @@ def pest_report(service_id):
                                 items=[item['description'] for item in v['quoteItems']],
                                 followUp=v['plan'],photos=v['photoUrls'])),200,headers
     form=request.form
-    issue=form.get('action')=='issue'
-    if form.get('action') not in ('draft','issue'): abort(400)
+    upload=form.get('action')=='upload'
+    issue=upload or form.get('action')=='issue'
+    if form.get('action') not in ('draft','issue','upload'): abort(400)
     if form.get('revision')!=v['revision'] or form.get('version')!=(prev[0] if prev else '') or (prev and prev[3]=='issued'): abort(409)
     doc=uuid.uuid4().hex
     base=archive.prefix(v)+'/general-pest/'+doc
     if issue:
         if v['stage'] not in ('closed','followup','revisit'): abort(409)
-        if not prev or prev[3]!='draft': abort(409)
-        draft=json.loads(archive.get(prev[2]))
-        if not draft.get('jobTypes') or not str(draft.get('findings') or '').strip(): abort(400)
-        if draft.get('custOn') and not draft.get('custSig'): abort(400)
-        raw=request.files['pdf'].read()
-        # jsPDF's default page-fit instruction is unnecessary. Preserve xref offsets.
-        raw=raw.replace(b'/OpenAction [3 0 R /FitH null]',b' '*len(b'/OpenAction [3 0 R /FitH null]'))
+        if upload:
+            files=request.files.getlist('pdf')
+            if len(files)!=1 or not (files[0].filename or '').lower().endswith('.pdf'): abort(400)
+            raw=files[0].read()
+            if len(raw)>20*1024*1024: abort(413)
+        else:
+            if not prev or prev[3]!='draft': abort(409)
+            draft=json.loads(archive.get(prev[2]))
+            if not draft.get('jobTypes') or not str(draft.get('findings') or '').strip(): abort(400)
+            if draft.get('custOn') and not draft.get('custSig'): abort(400)
+            raw=request.files['pdf'].read()
+            # jsPDF's default page-fit instruction is unnecessary. Preserve xref offsets.
+            raw=raw.replace(b'/OpenAction [3 0 R /FitH null]',b' '*len(b'/OpenAction [3 0 R /FitH null]'))
         if not expenses._pdf_is_safe(raw): abort(400)
         if not raw.startswith(b'%PDF-') or not raw.rstrip().endswith(b'%%EOF'): abort(400)
         key=archive.put(base+'.pdf',raw,'application/pdf')
@@ -962,8 +969,8 @@ def pest_report(service_id):
             VALUES(%s,%s,'pest',%s,%s,%s,%s)""",
             (doc,uid,prev[1]+1 if prev else 1,key,hashlib.sha256(raw).digest(),'issued' if issue else 'draft'))
         audit.record(cur,actor,'services','pest_issued' if issue else 'pest_draft','service',uid,v['code'],
-                     ('Issued general pest report ' if issue else 'Saved general pest draft ')+v['code'],
-                     ('出具除虫报告 ' if issue else '保存除虫报告草稿 ')+v['code'])
+                     ('Uploaded final PDF ' if upload else 'Issued general pest report ' if issue else 'Saved general pest draft ')+v['code'],
+                     ('上传最终报告 PDF ' if upload else '出具除虫报告 ' if issue else '保存除虫报告草稿 ')+v['code'])
         conn.commit()
     return dict(version=doc,issued=issue),200,headers
 

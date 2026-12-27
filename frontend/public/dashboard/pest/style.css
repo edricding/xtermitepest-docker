@@ -719,3 +719,17 @@ footer .primary {
 .previewMail p {
   margin: 12px 0;
 }
+
+.receipt.methods {max-width:600px}
+.methods h2 {margin:8px 0 4px}
+.methods p {margin:0 0 20px;color:#526175}
+.methods .method {display:grid;width:100%;grid-template-columns:40px 1fr 18px;gap:14px;text-align:left;padding:16px;margin-top:14px;white-space:normal;height:auto;line-height:1.4}
+.method span:first-child {display:grid;place-items:center;background:#fff1d9;color:#874500;border-radius:9px;height:40px}
+.method strong,.methods label {font-size:16px;font-weight:700}
+.methods small:not(.label) {display:block;font-size:14px;color:#526175;margin-top:4px;font-weight:400}
+.methods input[type=file] {display:block;width:100%;min-height:50px;height:auto;padding:10px;margin:12px 0;border:1px dashed #687786;background:#fffbf4}
+.methods .lockHint {border-left:3px solid #faa52c;background:#fff6e5;padding:12px;color:#413321}
+.methods #fileError {color:#aa2424}
+.methods .actions {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.methods button {min-height:44px}
+@media(max-width:540px){.methods .method {padding:12px;gap:9px}.receipt.methods {margin:0 auto}}
