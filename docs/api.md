@@ -157,3 +157,5 @@ GET /api/services/<uuid>/pest-report returns authorised job details and latest d
 The authorised pest-report GET includes source.pest, inspection, proposal, items (quote descriptions), invoice and invoiceItems (non-cancelled invoice reference and descriptions), followUp and protected before/after photo URLs. The client copies service photos into new reports and reopens saved photo selections without reimporting removed photos. No initial signature or payment amounts are copied.
 
 Desktop and field pest-report access requires final review (409 otherwise). Issued reports expose pestIssuedAt in the service list. GET pest-report?pdf=1 returns the verified PDF. Issued pest PDFs support POST /api/services/<uuid>/files/<file_id>/deliver for seven-day links or verified attachments. Drafts cannot be delivered.
+
+GET /api/web-entry returns only the avatar key for active web sessions. Anonymous, password-change and field sessions return {}. Credentialed cross-origin reads are limited to the HTTPS apex and www site. Never cache this response.

@@ -51,3 +51,55 @@
  setInterval(sync,30000);
  sync();
 })();
+
+// Resolve the web session on the dashboard host, including restored tabs.
+(() => {
+ const link = document.querySelector('a.account');
+ if (!link) return;
+ const zh = link.pathname.endsWith('login-zh.html');
+ const host = ['xtermitepest.com.au','www.xtermitepest.com.au'].includes(location.hostname)
+   ? 'https://db.xtermitepest.com.au' : location.origin;
+ const login = host + link.pathname;
+ const dashboard = host + '/dashboard/?lang=' + (zh ? 'zh' : 'en');
+ const icon = link.querySelector('svg');
+ const avatar = new Image(32,32);
+ avatar.alt = '';
+ avatar.style.cssText = 'display:block;border-radius:50%;object-fit:cover';
+ avatar.onerror = () => avatar.replaceWith(icon);
+ let pending, navigating = false;
+ function show(key) {
+   const active = typeof key === 'string' && /^(default|boar|(male|female)-(young|middle|senior))$/.test(key);
+   link.href = active ? dashboard : login;
+   link.setAttribute('aria-label',active ? (zh?'进入后台':'Open dashboard') : (zh?'登录':'Log in'));
+   if (!active) return link.replaceChildren(icon);
+   const src = host + '/dashboard/images/avatars/' + key + '.png';
+   if (avatar.src !== src || !avatar.isConnected) avatar.src = src;
+   link.replaceChildren(avatar);
+ }
+ function refresh() {
+   if (pending) return pending;
+   const controller = new AbortController();
+   const timer = setTimeout(() => controller.abort(), 3500);
+   pending = fetch(host + '/api/web-entry', {
+     credentials:'include', cache:'no-store', signal:controller.signal
+   }).then(res => res.ok ? res.json() : {}).then(data => show(data.avatar))
+     .catch(() => show(null)).finally(() => {clearTimeout(timer);pending=null});
+   return pending;
+ }
+ show(null);
+ refresh();
+ window.addEventListener('pageshow', event => {
+   navigating=false;
+   if (event.persisted) refresh();
+ });
+ window.addEventListener('focus',refresh);
+ document.addEventListener('visibilitychange',() => {if (!document.hidden) refresh()});
+ link.addEventListener('click',async event => {
+   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+   event.preventDefault();
+   if (navigating) return;
+   navigating=true;
+   await refresh();
+   location.assign(link.href);
+ });
+})();

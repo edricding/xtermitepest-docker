@@ -178,3 +178,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 iPhone 真机复查 v1.9.0 已安装应用升级、慢网切换和减弱动态效果。
 
 iPhone 真机复查报告键盘、相册、触控签名、Documents 多页预览和打印保存。核对草稿用药说明及分享链接、附件与原件的一致性。弱网下复测签发，遇到 400 先核对是否已归档，再记录失败阶段和响应状态，勿记录客户资料。
+
+发布后在官网与后台两个域名之间复查头像、保持登录、退出后的入口及 iPhone Safari。

@@ -72,6 +72,22 @@ def login():
  res=session_response(token)
  if user[2]:res.headers['X-Password-Change-Required']='1'
  return res
+@app.get('/api/web-entry')
+def web_entry():
+ # The public site may learn only which built-in avatar to display.
+ headers={'Cache-Control':'private, no-store','Vary':'Origin, Cookie'}
+ origin=request.headers.get('Origin')
+ if origin in ('https://xtermitepest.com.au','https://www.xtermitepest.com.au'):
+  headers.update({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true'})
+ token=request.cookies.get('__Host-xt')
+ if not token or field_session():return {},200,headers
+ with db() as conn,conn.cursor() as c:
+  c.execute('''SELECT u.avatar FROM sessions s JOIN users u ON u.id=s.user_id
+               WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP() AND u.active=1
+               AND u.must_change_password=0 AND u.role IN ('admin','staff')''',(digest(token),))
+  row=c.fetchone()
+ return ({'avatar':row[0] or 'default'} if row else {}),200,headers
+
 @app.get('/api/auth')
 def auth():
  with db() as conn,conn.cursor() as c:
