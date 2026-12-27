@@ -157,7 +157,7 @@ document.addEventListener('click',event=>{
  dialog.style.cssText='padding:0;border:none;width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:auto;overflow:hidden;box-sizing:border-box;outline:none';
  frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
- frame.src='/dashboard/pest/index.html?v=wizard2&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ frame.src='/dashboard/pest/index.html?v=wizard3&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
  if(location.pathname.startsWith('/dashboard/')&&typeof window.fieldManagement==='undefined'&&!new URLSearchParams(location.search).has('field')&&innerWidth>=960){
   dialog.className='pest-editor';
   dialog.style.removeProperty('height');dialog.style.removeProperty('width');
@@ -176,19 +176,6 @@ document.addEventListener('click',event=>{
    return;
   }
   if(e.data==='close-pest')return dialog.close();
-  const {action,version}=e.data||{};
-  if(!['share','email'].includes(action)||!/^([a-f0-9]{32})$/.test(version))return;
-  const db=read(),v=db.visits.find(row=>row.id===button.dataset.pestReport);
-  if(!v)return;
-  const customer=db.customers.find(c=>c.id===v.customer)||v.assignedContact;
-  async function deliver(recipient){
-   const res=await fetch('/api/services/'+v.id+'/files/'+version+'/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,recipient})});
-   if(!res.ok)throw Error(res.status===400?'invalid_email':'unavailable');
-   if(action==='share')return location.origin+(await res.json()).path;
-  }
-  dialog.close();
-  if(action==='share')phShare(v,customer,deliver);
-  else emailSigningLink(v,customer,deliver,'pest');
  };
  window.addEventListener('message',onMessage);
  dialog.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('close')?.click()};

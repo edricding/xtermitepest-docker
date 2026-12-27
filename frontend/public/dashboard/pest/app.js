@@ -16,6 +16,10 @@ const html = (value) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 const paths = {
+  pdf: "M6 9V3h12v6M6 17H2V9h20v8h-4M6 14h12v7H6z",
+  email: "M2 4h20v16H2zM2 5l10 8L22 5",
+  share: "M12 16V2m-6 6 6-6 6 6M4 12v9h16v-9",
+  file: "M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6",
   save: "M3 3h13l5 5v13H3z M7 3v6h9V3M7 21v-8h10v8",
   next: "M9 5l7 7-7 7",
   back: "M15 5l-7 7 7 7",
@@ -144,7 +148,11 @@ async function importPhotos() {
   }
   missing = retry;
 }
+function loading() {
+  statusText.innerHTML = `${t("Loading", "加载中")}<span class="waitDots" aria-hidden="true">...</span>`;
+}
 async function start() {
+  loading();
   root.innerHTML = loader;
   try {
     const res = await adminFetch(endpoint);
@@ -170,6 +178,7 @@ async function start() {
     }
     render();
   } catch (e) {
+    statusText.textContent = "";
     root.innerHTML = `<section class="center"><p>${html(e.message)}</p>${button("retry", t("Retry", "重试"))}</section>`;
   }
 }
@@ -463,8 +472,10 @@ function bindPen(c) {
   const point = (e) => {
     const b = c.getBoundingClientRect();
     return [
-      ((e.clientX - b.left - c.clientLeft) * c.width) / (b.width - 2 * c.clientLeft),
-      ((e.clientY - b.top - c.clientTop) * c.height) / (b.height - 2 * c.clientTop),
+      ((e.clientX - b.left - c.clientLeft) * c.width) /
+        (b.width - 2 * c.clientLeft),
+      ((e.clientY - b.top - c.clientTop) * c.height) /
+        (b.height - 2 * c.clientTop),
     ];
   };
   let active = null,
@@ -505,8 +516,7 @@ async function run(task) {
   pending = true;
   root.inert = foot.inert = true;
   $("#close").disabled = true;
-  statusText.innerHTML =
-    '<img width="36" src="../images/bug-loop-04b500a.gif" alt="…">';
+  loading();
   try {
     await task();
   } catch (e) {
@@ -629,7 +639,97 @@ async function showPDF(original) {
 function archived() {
   foot.hidden = true;
   statusText.textContent = t("Issued", "已出具");
-  root.innerHTML = `<section class="center"><div class="card"><small class="label">GP-${html(job.code)}</small><h2>${t("Report issued", "报告已出具")}</h2><p>${html(job.client.name)} · ${html(job.client.address)}</p><div class="actions">${button("pdf", t("Print / Save PDF", "打印 / 保存 PDF"), "primary")}${button("share", t("Share", "分享"))}${button("email", t("Email", "邮件"))}</div></div></section>`;
+  root.innerHTML = `<main class="issued"><article class="receipt">
+<div class="reportId"><span>${glyph("file")}</span><div><small>PDF · ${t("Final copy", "归档原件")}</small><h2>GP-${html(job.code)}</h2></div></div>
+<div class="facts">${details(t("Customer", "客户"), job.client.name)}${details(t("Service date", "服务日期"), job.day.split("-").reverse().join("/"))}${details(t("Service location", "服务地址"), job.client.address)}${details(t("Technician", "技师"), job.tech)}</div>
+<div class="tools">${button("pdf", t("Print / Save PDF", "打印 / 保存 PDF"), "primary")}${button("share", t("Share", "分享"))}${button("email", t("Email", "邮件"))}</div>
+<section id="delivery" hidden></section><div id="result" role="status"></div>
+</article></main>`;
+  rails();
+}
+function delivery(mode) {
+  const box = $("#delivery");
+  const trigger = $('.tools [aria-expanded="true"]');
+  $("#result").textContent = "";
+  for (const b of document.querySelectorAll(".tools button:not(.primary)")) {
+    b.setAttribute("aria-expanded", String(b.dataset.action === mode));
+    b.setAttribute("aria-controls", "delivery");
+  }
+  box.hidden = !mode;
+  if (!mode) {
+    box.replaceChildren();
+    trigger?.focus();
+    return;
+  }
+  const mail = mode === "email";
+  box.innerHTML = `<form><h3>${mail ? t("Email report", "发送报告邮件") : t("Share report", "分享报告")}</h3>
+ ${
+   mail
+     ? `<label>${t("Recipient email", "收件人邮箱")}<input name="recipient" type="email" required maxlength="254" autocomplete="email" value="${html(job.client.email)}"></label>
+ <div class="previewMail"><small>${t("Subject", "主题")}</small><strong>X Termite | General pest report</strong>
+ <p>Hello,<br><br>Your general pest report is attached as a PDF.<br><br>${html(job.company.name)}</p>
+ <div>${glyph("file")} GP-${html(job.code)} · PDF</div></div>`
+     : `<p>${t("Anyone with this link can open the PDF. Share it only with the intended recipient.", "任何持有链接的人都能打开 PDF，请只发给指定收件人。")}</p>`
+ }
+ <div class="sendRow">${button("cancelDelivery", t("Cancel", "取消"))}<button class="primary" type="submit">${glyph(mode)}${mail ? t("Send email", "发送邮件") : t("Copy link", "复制链接")}</button></div></form>`;
+  const form = box.querySelector("form");
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const recipient = form.elements.recipient?.value.trim();
+    run(async () => {
+      const result = $("#result");
+      result.textContent = "";
+      try {
+        const res = await adminFetch(
+          "/api/services/" +
+            encodeURIComponent(id) +
+            "/files/" +
+            job.version +
+            "/deliver",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: mode, recipient }),
+          },
+        );
+        if (!res.ok) {
+          result.textContent =
+            res.status === 400 && mail
+              ? t("Check the recipient email.", "请检查收件人邮箱。")
+              : t(
+                  "Request failed. Check the report and try again.",
+                  "操作失败，请检查报告后重试。",
+                );
+          return;
+        }
+        if (mail) {
+          delivery();
+          result.textContent = t("Email sent to ", "邮件已发送至 ") + recipient;
+        } else {
+          const url = location.origin + (await res.json()).path;
+          try {
+            await navigator.clipboard.writeText(url);
+            delivery();
+            result.textContent = t("Link copied.", "链接已复制。");
+          } catch {
+            result.innerHTML = `<label>${t("Copy this link", "请复制此链接")}<input readonly value="${html(url)}"></label>`;
+            requestAnimationFrame(() =>
+              result.querySelector("input")?.select(),
+            );
+          }
+        }
+      } catch {
+        result.textContent = t(
+          "Connection lost. Check delivery before trying again.",
+          "连接中断，请先确认是否已发送再重试。",
+        );
+      } finally {
+        result.scrollIntoView({ block: "nearest" });
+      }
+    });
+  };
+  box.querySelector("input,button").focus({ preventScroll: true });
+  box.scrollIntoView({ block: "nearest" });
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("button");
@@ -667,7 +767,11 @@ document.addEventListener("click", (e) => {
       return run(() => showPDF(action === "pdf"));
     case "share":
     case "email":
-      parent.postMessage({ action, version: job.version }, location.origin);
+      return delivery(
+        el.getAttribute("aria-expanded") === "true" ? null : action,
+      );
+    case "cancelDelivery":
+      delivery();
       return;
     case "photos":
       return run(async () => {
