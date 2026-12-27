@@ -25,6 +25,13 @@ function pdfDeliveryButtons(mobile=false){
  return [['share','share',tr('Share','分享')],['email','mail',tr('Email','邮件')]].map(([action,i,label])=>
   `<button type="button" class="${mobile?'':'border-0 bg-transparent p-1 link-reset fs-20 d-inline-flex align-items-center'}" data-delivery="${action}" aria-label="${label}" title="${label}">${icon(i)}${mobile?' '+label:''}</button>`).join('');
 }
+function desktopPdfDelivery(v,type){
+ const file=type==='invoice'?v.invoicePdf:v.pdfUrl;
+ if(!file||staffPhone()||(type==='invoice'?invoiceStatus(v)==='cancelled':!approved(v)))return '';
+ return `<div class="d-inline-flex gap-2 d-print-none flex-nowrap" data-doc="${type}" data-service="${esc(v.id)}" data-file="${esc(file)}">
+ ${[['share','share',tr('Share','分享')],['email','mail',tr('Email','邮件')]].map(([action,i,label])=>
+  `<button type="button" class="btn btn-outline-primary d-inline-flex align-items-center gap-2 text-nowrap" data-delivery="${action}">${icon(i)}${label}</button>`).join('')}</div>`;
+}
 function serviceDocuments(db,v){
  const headers=[tr('Document','文档'),tr('Reference','编号'),tr('Issue date','出具日期'),tr('Status','状态'),tr('Actions','操作')];
  const rows=[];

@@ -213,7 +213,7 @@ function phDocument(v,type){
   `<button type="button" class="btn btn-${action==='view'?'secondary':'light'}" data-delivery="${action}">${icon(i)}${label}</button>`).join('')}</div>`;
 }
 async function phDeliver(btn){
- const {service,doc,file}=btn.closest('.ph-doc-actions').dataset;
+ const {service,doc,file}=btn.closest('[data-doc][data-service][data-file]').dataset;
  const db=read(),v=doc==='invoice'?invoices(db).find(x=>x.id===service&&x.invoicePdf===file):db.visits.find(x=>x.id===service);
  const path=doc==='pest'&&v?.pestIssuedAt?pestPreview(v):doc==='invoice'?v?.invoicePdf:v?.pdfUrl;
  if(!path||path!==file)return notify(tr('PDF unavailable','PDF 暂不可用'));

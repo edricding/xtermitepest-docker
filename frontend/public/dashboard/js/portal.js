@@ -1039,7 +1039,7 @@ function invoiceReady(v){
 }
 function invoicePage(v,back){
  const tools=`<div class="tools invoice-actions"><a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('clipboard-check')} ${esc(v.code)}</a>
- ${v.invoicePdf?staffPhone()?phDocument(v,'invoice'):`<a class="btn btn-secondary" target="_blank" rel="noopener" href="${esc(v.invoicePdf)}">${icon('file-type-pdf')} ${tr('View original PDF','查看原始 PDF')}</a>`:''}${invoiceMenu(v)}${back}</div>`;
+ ${v.invoicePdf?staffPhone()?phDocument(v,'invoice'):`<a class="btn btn-secondary" target="_blank" rel="noopener" href="${esc(v.invoicePdf)}">${icon('file-type-pdf')} ${tr('View original PDF','查看原始 PDF')}</a>${desktopPdfDelivery(v,'invoice')}`:''}${invoiceMenu(v)}${back}</div>`;
  document.title=v.invoiceNo+' - '+(v.issuer||originalIssuer).name;
  const state=invoiceStatus(v),discount=Math.round(v.discount*100);
  const balance=state==='cancelled'?null:Math.max(0,v.cents-v.paidCents);
