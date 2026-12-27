@@ -16,7 +16,9 @@ X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual 
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
-## XTERMITE for iPhone · v1.9.1
+## XTERMITE for iPhone · v1.9.2
+
+[v1.9.2 release notes](docs/releases/v1.9.2.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
 
 Open [XTERMITE](https://db.xtermitepest.com.au/field/) in Safari and choose Share → Add to Home Screen. The app runs in English. Staff see their own tasks, calendar, service records and invoices. Administrators can use the arrows at the top to switch to Admin for customers, bookings, stock, reports and invoices.
 
