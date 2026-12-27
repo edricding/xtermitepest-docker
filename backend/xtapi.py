@@ -869,6 +869,8 @@ def pest_report(service_id):
         v=with_media(cur,service_row(row))
         if not v.get('pdfUrl'): abort(409)
         prev=pest_latest(cur,uid)
+        if not field_session() and v['stage'] not in ('closed','followup','revisit') and not (prev and prev[3]=='issued'):
+            abort(409)
         cur.execute('SELECT name,phone,email FROM customers WHERE id=%s',(v['customer'],))
         name,phone,email=cur.fetchone()
         cur.execute('SELECT name FROM users WHERE id=%s',(v['staff'],))
@@ -1160,7 +1162,7 @@ def document_qr(service_id,file_id):
 def active_document(cur, file_id, service_id):
     cur.execute("""SELECT object_key,checksum,kind,token_hash FROM documents
         WHERE id=%s AND service_id=%s AND token_hash IS NOT NULL AND
-        ((kind='inspection' AND status='signed') OR (kind='invoice' AND status='issued'))""",
+        ((kind='inspection' AND status='signed') OR (kind IN ('invoice','pest') AND status='issued'))""",
         (file_id,service_id))
     row=cur.fetchone()
     if not row: abort(404)
@@ -1186,6 +1188,11 @@ def deliver_document(service_id,file_id):
     if not re.fullmatch('[a-f0-9]{32}',doc): abort(404)
     with db() as conn,conn.cursor() as cur:
         check_file_access(cur,uid)
+        # Provision a private signing key on demand, including reports archived before sharing.
+        if data.get('action') in ('share','email'):
+            cur.execute("""UPDATE documents SET token_hash=%s WHERE service_id=%s AND id=%s
+                AND kind='pest' AND status='issued' AND token_hash IS NULL""",(secrets.token_bytes(32),uid,doc))
+            if cur.rowcount: conn.commit()
         row=active_document(cur,doc,uid)
         if data.get('action')=='share':
             token=pdf_signer(row[3]).dumps([uid,doc])
@@ -1199,7 +1206,7 @@ def deliver_document(service_id,file_id):
     from email.headerregistry import Address
     config=mailer.configuration(site)
     prefs=mailer.preferences(site)
-    title='Invoice' if row[2]=='invoice' else 'Signed inspection report'
+    title={'invoice':'Invoice','pest':'General pest report','inspection':'Signed inspection report'}[row[2]]
     msg=EmailMessage()
     msg['From']=Address(prefs['name'],addr_spec=config['sender'])
     if prefs['reply']: msg['Reply-To']=Address(addr_spec=prefs['reply'])

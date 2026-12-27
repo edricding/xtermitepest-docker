@@ -70,4 +70,4 @@ dev.ps1 up 重建本地环境。backend/dev.py 的 CI 模式只用于隔离空�
 
 ### General pest report
 
-一般除虫报告复用 documents，kind=pest，按服务单递增 revision。私有 services/年/月/日/服务号/general-pest/ 下存草稿 JSON（含照片签名）与出具的 PDF，校验 SHA-256。恢复时同时还原数据库和对应对象版本，不删除旧草稿。上传后事务失败可能有孤立对象，按数据库指针恢复。没有公开令牌，不改变原初检、发票或库存。
+一般除虫报告复用 documents，kind=pest，按服务单递增 revision。私有 services/年/月/日/服务号/general-pest/ 下存草稿 JSON（含照片签名）与出具的 PDF，校验 SHA-256。恢复时同时还原数据库和对应对象版本，不删除旧草稿。上传后事务失败可能有孤立对象，按数据库指针恢复。签发原件可通过七天签名链接分享或作为邮件附件发送，旧报告首次递送时生成独立签名密钥，不改变原初检、发票或库存。

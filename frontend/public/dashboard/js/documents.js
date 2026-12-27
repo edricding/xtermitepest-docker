@@ -147,7 +147,8 @@ async function openServicePdf(v,type,capturing=false){
 
 function pestButton(v){
  if(!approved(v))return '';
- return `<button type="button" class="btn btn-light d-inline-flex gap-2 align-items-center my-2" style="min-height:44px" data-pest-report="${esc(v.id)}">${icon('file-text')} ${tr('General pest report','一般除虫报告')} ${icon('chevron-right')}</button>`;
+ const locked=!staffPhone()&&!outcomes[v.stage];
+ return `<button type="button" ${locked?'disabled':''} class="btn btn-light d-inline-flex gap-2 align-items-center my-2" style="min-height:44px" data-pest-report="${esc(v.id)}">${icon('file-text')} ${tr('General pest report','一般除虫报告')} ${icon('chevron-right')}</button>`;
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-pest-report]');
@@ -164,7 +165,21 @@ document.addEventListener('click',event=>{
  }
  dialog.append(frame);document.body.append(dialog);
  const onMessage=e=>{
-  if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='close-pest')dialog.close();
+  if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
+  if(e.data==='close-pest')return dialog.close();
+  const {action,version}=e.data||{};
+  if(!['share','email'].includes(action)||!/^([a-f0-9]{32})$/.test(version))return;
+  const db=read(),v=db.visits.find(row=>row.id===button.dataset.pestReport);
+  if(!v)return;
+  const customer=db.customers.find(c=>c.id===v.customer)||v.assignedContact;
+  async function deliver(recipient){
+   const res=await fetch('/api/services/'+v.id+'/files/'+version+'/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,recipient})});
+   if(!res.ok)throw Error(res.status===400?'invalid_email':'unavailable');
+   if(action==='share')return location.origin+(await res.json()).path;
+  }
+  dialog.close();
+  if(action==='share')phShare(v,customer,deliver);
+  else emailSigningLink(v,customer,deliver,'pest');
  };
  window.addEventListener('message',onMessage);
  dialog.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('close')?.click()};

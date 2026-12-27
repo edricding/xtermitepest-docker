@@ -176,3 +176,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 一般除虫报告回归时核对中英文虫种、草稿再打开、已删照片不重复导入及已签发 PDF 不变。
 
 iPhone 真机复查 v1.9.0 已安装应用升级、慢网切换和减弱动态效果。
+
+真机复查一般除虫报告的 PDF 打印与保存，确认分享链接和附件为同一份原件。

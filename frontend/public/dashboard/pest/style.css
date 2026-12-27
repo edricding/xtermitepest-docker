@@ -832,3 +832,11 @@ button {
   white-space: pre-line;
 }
 .source-note strong { margin-right: 8px; }
+
+.archive-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:24px auto 6px; }
+.issued .archive-actions .btn { width:auto; min-height:44px; margin:0; padding:10px 18px; }
+.issued .archive-actions #open-pdf { background:#f0a23c; color:#172331; }
+@media(max-width:540px){
+ .issued .archive-actions .btn { flex:1; }
+ .issued .archive-actions #open-pdf { flex-basis:100%; }
+}

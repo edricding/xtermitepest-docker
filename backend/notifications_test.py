@@ -172,7 +172,16 @@ def check_pest_report(manager, assigned, other, service):
     ok(submit('issue',version,b'%PDF-1.3 invalid %%EOF'),400)
     out = io.BytesIO()
     Image.new('RGB',(100,100),'white').save(out,'PDF')
-    ok(submit('issue',version,out.getvalue()),200)
+    issued = ok(submit('issue',version,out.getvalue()),200).json['version']
+    endpoint = f"/api/services/{service['id']}/files/{issued}/deliver"
+    ok(other.post(endpoint,json={'action':'share'}),403)
+    ok(manager.post(endpoint.replace(issued,version),json={'action':'share'}),404)
+    link = ok(manager.post(endpoint,json={'action':'share'}),200).json['path']
+    assert ok(app.test_client().get(link),200).data == out.getvalue()
+    from unittest.mock import patch
+    with patch('mailer.configuration',return_value={'sender':'test@example.invalid','host':'localhost','port':25,'username':'','password':''}), patch('mailer._deliver') as send:
+        ok(assigned.post(endpoint,json={'action':'email','recipient':'demo@example.invalid'}),204)
+        assert next(send.call_args.args[1].iter_attachments()).get_payload(decode=True)==out.getvalue()
     assert ok(manager.get(path+'?pdf=1'),200).data==out.getvalue()
     ok(other.get(path+'?pdf=1'),403)
     ok(submit('draft',version,draft),409)
@@ -342,6 +351,7 @@ def main():
     assert for_subject(a, 'inspection.signed', 'serviceId', dedupe_signed['id']) == []
 
     # C. Follow-up notifications, text edits, closure, a new round and a child order.
+    ok(a.get('/api/services/'+signed_a['id']+'/pest-report'),409)
     before_admin2 = summary(second_admin)['unread']
     s1_summary = set_summary(a, signed_a, 'followup', 'Treatment complete; monitor',
                              'Apply bait in two weeks')

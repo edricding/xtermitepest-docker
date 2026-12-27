@@ -1621,19 +1621,32 @@
     $(".bar")?.remove();
     $("#app").innerHTML =
       `<section class="card issued"><small>${esc(job.code)}</small><h2>${t("Report issued", "报告已出具")}</h2><p>${esc(job.client.name)} · ${esc(job.client.address)}</p>
- <a class="btn" download href="${api}?pdf=1">${t("Download PDF", "下载 PDF")}</a></section>`;
-    $(".issued a").onclick = async (e) => {
-      e.preventDefault();
+ <div class="archive-actions">
+ <button class="btn" id="open-pdf">${t("Print / Save PDF", "打印 / 保存 PDF")}</button>
+ <button class="btn sec" data-send="share">${t("Share", "分享")}</button>
+ <button class="btn sec" data-send="email">${t("Email", "发送邮件")}</button></div></section>`;
+    for (const button of document.querySelectorAll("[data-send]")) {
+      button.onclick = () => parent.postMessage({action:button.dataset.send, version:job.version}, location.origin);
+    }
+    $("#open-pdf").onclick = async () => {
+      const tab = window.open("about:blank", "_blank");
       try {
         const res = await parent.fetch(api + "?pdf=1", { cache: "no-store" });
         if (!res.ok) throw Error();
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(await res.blob());
-        link.download = "GP-" + job.code + ".pdf";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        const url = URL.createObjectURL(await res.blob());
+        if (tab) {
+          tab.opener = null;
+          tab.location.replace(url);
+        } else {
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "GP-" + job.code + ".pdf";
+          link.click();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
       } catch {
-        toast(t("Download failed. Try again.", "下载失败，请重试。"));
+        tab?.close();
+        toast(t("Could not open PDF. Try again.", "无法打开 PDF，请重试。"));
       }
     };
     scrollTo(0, 0);
