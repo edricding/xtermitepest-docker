@@ -32,7 +32,7 @@ async function buildReport(job, r, draft) {
     value,
     x,
     top,
-    size = 14,
+    size = 16,
     weight = 400,
     color = ink,
     align = "left",
@@ -43,7 +43,7 @@ async function buildReport(job, r, draft) {
     ctx.textBaseline = "top";
     ctx.fillText(value, x, top);
   }
-  function lines(value, width = 730, size = 14) {
+  function lines(value, width = 730, size = 16) {
     ctx.font = "400 " + size + "px Arial, sans-serif";
     const out = [];
     for (const line of String(value).split("\n")) {
@@ -111,28 +111,32 @@ async function buildReport(job, r, draft) {
     }
   }
   function section(title) {
-    room(86);
-    box(46, y, 735, 29, "#edf2f7");
-    box(46, y, 4, 29, accent);
-    text(title, 60, y + 7, 13, 700);
-    y += 39;
+    room(108);
+    y += 12;
+    box(46, y, 735, 40, ink);
+    box(46, y, 6, 40, accent);
+    text(title, 64, y + 11, 16, 700, "white");
+    y += 58;
   }
   function row(title, value) {
     if (!String(value ?? "").trim()) return;
     const parts = lines(value, 552);
     if (!parts.length) return;
-    room(23);
-    text(title, 46, y, 13, 700, muted);
+    room(30);
+    text(title, 46, y, 14, 700, muted);
     for (const line of parts) {
-      room(20);
+      room(24);
       text(line, 225, y);
-      y += 19;
+      y += 24;
     }
-    y += 6;
+    y += 5;
+    box(46,y,735,1,"#e4eaf0");
+    y += 10;
   }
   const join = (items) =>
     items.filter((x) => String(x ?? "").trim()).join(" · ");
   begin();
+  section("SERVICE DETAILS");
   row("Customer", r.client.name);
   row("Service address", r.client.address);
   row("Visit", join([r.date, r.time, "Adelaide time", r.client.propType]));
@@ -221,13 +225,13 @@ async function buildReport(job, r, draft) {
   }
   for (let i = 0; i < r.photos.length; ) {
     const count = r.photos.length - i;
-    if (1092 - y < 206) room(207);
-    section("SITE PHOTOGRAPHS");
+    room(1100);
+    section("APPENDIX   /   PHOTO ATTACHMENTS");
     const rows = Math.min(
       Math.ceil(count / 2),
-      Math.max(1, Math.floor((1092 - y) / 190)),
+      2,
     );
-    const rowH = Math.min(420, Math.floor((1092 - y) / rows));
+    const rowH = Math.min(count===1?820:440, Math.floor((1092 - y) / rows));
     for (let j = 0; j < rows && i < r.photos.length; j++) {
       const cols = Math.min(2, r.photos.length - i),
         w = cols === 1 ? 735 : 360;

@@ -340,3 +340,13 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .fd-actions .fd-details{flex:1 0 100%}
 .fd-actions>[data-delivery]{white-space:nowrap;gap:5px}
 @media(max-width:365px){.fd-actions>[data-delivery=view]{flex-basis:100%}}
+
+.job-files{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.job-files>*{display:grid;place-content:center;gap:5px;text-align:center;min-height:74px;border:1px solid #dae3ec;border-radius:13px;background:white;color:#162b41;font:600 13px/1.3 system-ui}
+.job-files i{font-size:22px}.job-files span{color:#526478;background:#edf2f7}
+.field-reader{border:0;padding:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#e6ebf0;color:#172638}
+.field-reader[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.field-reader header{padding:env(safe-area-inset-top) 12px 0;background:white;display:flex;justify-content:space-between;border-bottom:1px solid #d7dee7}
+.field-reader header>:not([hidden]),.staff-phone .quote-back{display:inline-grid;place-items:center;width:46px;height:48px;background:transparent;color:#172638;border:none;font-size:23px}
+.field-reader section{overflow:auto;overscroll-behavior:contain;padding:8px 0 calc(12px + env(safe-area-inset-bottom));text-align:center}
+.field-reader canvas{display:block;width:var(--sheet,100%);max-width:none;height:auto;margin:0 0 10px;background:white}

@@ -629,7 +629,7 @@ async function showPhotos(){
  for(const el of document.querySelectorAll('.photo-list[data-set]')){
   const {set,group}=el.dataset;
   if(!set||!el.isConnected)continue;
-  const end=portalBusy.begin(el.closest('.photos')||el,tr('Loading photos','正在加载照片'));
+  const end=staffPhone()?()=>{}:portalBusy.begin(el.closest('.photos')||el,tr('Loading photos','正在加载照片'));
   try{
    if(!cache.has(set))cache.set(set,await photoData(set));
    const files=cache.get(set)[group];
@@ -2542,6 +2542,16 @@ jq('#content').on('change','input[data-module]',async e=>{
  }catch(err){input.checked=!input.checked;notify(err.message)}
  finally{finish();switches.forEach(el=>el.disabled=false)}
 });
+const fieldOrigins=new Map();
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="#"]');
+ if(!staffPhone()||!a||a.target||e.defaultPrevented)return;
+ if(a.matches('.quote-back')&&fieldOrigins.has(location.hash)){
+  e.preventDefault();history.back();return;
+ }
+ if(a.hash!==location.hash&&/^#visits\/(inspection|documents|detail)\//.test(a.hash))
+  fieldOrigins.set(a.hash,{from:location.hash,y:scrollY});
+},true);
 function route(event){
  if(location.hash==='#settings')history.replaceState(null,'','#settings/home');
  if(location.hash==='#bank')history.replaceState(null,'','#settings/bank');
@@ -2573,7 +2583,11 @@ function route(event){
  if(editor.classList.contains('show'))closeForm();
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);
  if(!returning)filter=page==='tasks'?taskStaff:id==='pending'||page==='customers'?id||'':'';
- render();window.scrollTo({top:0,behavior:'instant'});
+ const old=event?.oldURL&&new URL(event.oldURL).hash;
+ const previous=staffPhone()&&fieldOrigins.get(old);
+ const restore=previous&&previous.from===location.hash;
+ if(restore)fieldOrigins.delete(old);
+ render();window.scrollTo({top:restore?previous.y:0,behavior:'instant'});
 
 }
 async function loadWorkspace(){

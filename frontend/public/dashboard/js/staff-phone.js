@@ -183,7 +183,11 @@ function phService(db,v,c,tools,billing,history){
  <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${stages[stageOf(v)]}</span></div>
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}</div>
- <div class="ph-actions">${tools}</div>
+ <div class="ph-actions">${tools}
+ ${outcomes[v.stage]?`<div class="job-files">
+ <a href="${reportLink(v)}">${icon('file-text')}Service Quote</a>
+ ${v.invoicePdf?`<a href="${invoiceLink(v)}">${icon('file-invoice')}Invoice</a>`:'<span>Invoice<br>Not issued</span>'}
+ <button type="button" data-pest-report="${esc(v.id)}">${icon('clipboard-check')}${v.pestIssuedAt?'Final report':'Create report'}</button></div>`:''}</div>
  <small>${esc(v.code)} · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</small>
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
  ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
@@ -197,7 +201,7 @@ function phService(db,v,c,tools,billing,history){
  ${quoteControls(v)}
  ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
  <div class="photos">${photoCards(v.photoSet)}</div>
- ${pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;
+ ${outcomes[v.stage]?'':pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;
 }
 function phCalendar(controls,days,db,state,appointments){
  return `<section class="ph-month"><div class="ph-calendar-bar">${controls}</div><div class="grid7">${tr('M T W T F S S','一 二 三 四 五 六 日').split(' ').map(d=>`<b>${d}</b>`).join('')}${days}</div>${legend()}</section>
@@ -234,6 +238,7 @@ async function phDeliver(btn){
  const customer=db.customers.find(c=>c.id===v.customer)||v.assignedContact;
  if(action==='email')return emailSigningLink(v,customer,deliver,doc);
  if(action==='share')return phShare(v,customer,deliver,doc);
+ if(staffPhone()&&action==='view')return viewFieldPDF(path,doc,v);
  const dialog=document.createElement('dialog');
  dialog.className='ph-preview';
  const close=document.createElement('button');
@@ -348,4 +353,51 @@ function fieldProfile(db,c){
  ${c.notes?`<section class="fp-notes"><b>Customer notes</b><div>${esc(c.notes)}</div></section>`:''}
  <h2 class="fd-label">Service records <span>${visits.length}</span></h2>
  ${visits.length?fieldRecordRows(db,visits,false,visits.length,true):'<section class="fd-empty"><h2>No services yet</h2><p>Bookings for this customer will appear here.</p></section>'}`;
+}
+
+async function viewFieldPDF(path,doc,v){
+ if(document.querySelector('.field-reader'))return;
+ const reader=document.createElement('dialog'),stop=new AbortController();
+ reader.className='field-reader';
+ reader.setAttribute('aria-label',documentLabel(v,doc));
+ reader.innerHTML=`<header><button aria-label="Back">${icon('arrow-left')}</button><a aria-label="Download" hidden>${icon('download')}</a></header><section tabindex="0"><p role="status">Opening PDF…</p></section>`;
+ document.body.append(reader);
+ const pane=reader.querySelector('section'),download=reader.querySelector('a');
+ let task,url,zoom=1,initial,scale;
+ reader.querySelector('button').onclick=()=>reader.close();
+ const close=()=>reader.close();
+ addEventListener('hashchange',close,{once:true,signal:stop.signal});
+ reader.onclose=()=>{stop.abort();task?.destroy();if(url)URL.revokeObjectURL(url);reader.remove()};
+ reader.showModal();
+ const resize=n=>{zoom=Math.max(1,Math.min(n,4));pane.style.setProperty('--sheet',zoom*100+'%')};
+ pane.addEventListener('touchstart',e=>{if(e.touches.length===2){initial=Math.hypot(e.touches[1].pageX-e.touches[0].pageX,e.touches[1].pageY-e.touches[0].pageY);scale=zoom}});
+ pane.addEventListener('touchmove',e=>{if(initial&&e.touches.length===2){e.preventDefault();resize(scale*Math.hypot(e.touches[1].pageX-e.touches[0].pageX,e.touches[1].pageY-e.touches[0].pageY)/initial)}},{passive:false});
+ pane.ondblclick=()=>resize(zoom>1?1:2);
+ try{
+  const res=await fetch(path,{cache:'no-store',signal:stop.signal});
+  if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf'))throw Error();
+  const blob=await res.blob();
+  if(!reader.open)return;
+  download.href=url=URL.createObjectURL(blob);
+  download.download=({inspection:'Service-Quote',invoice:'Invoice',pest:'General-Pest-Report'})[doc]+'_'+v.code+'.pdf';
+  download.hidden=false;
+  const lib=await import('./vendor/pdfjs/pdf.min.js');
+  lib.GlobalWorkerOptions.workerSrc=new URL('js/vendor/pdfjs/pdf.worker.min.js',document.baseURI).href;
+  const data=await blob.arrayBuffer();
+  if(!reader.open)return;
+  task=lib.getDocument({data,isEvalSupported:false});
+  const pdf=await task.promise;
+  for(let n=1;n<=pdf.numPages&&reader.open;n++){
+   const page=await pdf.getPage(n),base=page.getViewport({scale:1});
+   const viewport=page.getViewport({scale:Math.min(1250/base.width,1800/base.height,Math.sqrt(24000000/pdf.numPages/base.width/base.height))});
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   canvas.setAttribute('aria-label','Page '+n+' of '+pdf.numPages);
+   await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+   if(n===1)pane.replaceChildren();
+   pane.append(canvas);page.cleanup();
+  }
+ }catch{
+  if(reader.open)pane.textContent=url?'Preview unavailable. Download the PDF to open it.':'Could not open PDF. Go back and try again.';
+ }
 }

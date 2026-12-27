@@ -819,11 +819,15 @@ def service_file(service_id,file_id):
                 (uid,file_id,uid,file_id))
         row=cur.fetchone()
         if not row: abort(404)
-    key=row[0]
+        key=row[0]
+        filename=key.split('/')[-1]
+        if key.endswith('.pdf'):
+            cur.execute('SELECT d.kind,s.code FROM documents d JOIN services s ON s.id=d.service_id WHERE d.service_id=%s AND d.id=%s',(uid,file_id))
+            filename=document_filename(*cur.fetchone())
     ext=key.rsplit('.',1)[1]
     mime='application/pdf' if ext=='pdf' else 'image/'+ext
     return Response(archive.get(key),mimetype=mime,headers={'Cache-Control':'private, no-store',
-        'X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="'+key.split('/')[-1]+'"'})
+        'X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="'+filename+'"'})
 
 def check_file_access(cur,uid):
     actor,role=identity(cur)
@@ -908,7 +912,7 @@ def pest_report(service_id):
             if hashlib.sha256(raw).digest()!=prev[4]: abort(503)
             if issued:
                 if 'pdf' in request.args:
-                    headers['Content-Disposition']='attachment; filename="GP-'+v['code']+'.pdf"'
+                    headers['Content-Disposition']='inline; filename="General-Pest-Report_'+v['code']+'.pdf"'
                     return Response(raw,mimetype='application/pdf',headers=headers)
             else: data=json.loads(raw)
         if 'pdf' in request.args: abort(404)
@@ -1257,7 +1261,7 @@ def document_qr(service_id,file_id):
                     headers={'Cache-Control':'private, no-store'})
 
 def active_document(cur, file_id, service_id):
-    cur.execute("""SELECT object_key,checksum,kind,token_hash FROM documents
+    cur.execute("""SELECT object_key,checksum,kind,token_hash,(SELECT code FROM services WHERE id=documents.service_id) FROM documents
         WHERE id=%s AND service_id=%s AND token_hash IS NOT NULL AND
         ((kind='inspection' AND status='signed') OR (kind IN ('invoice','pest') AND status='issued'))""",
         (file_id,service_id))
@@ -1269,6 +1273,11 @@ def active_document(cur, file_id, service_id):
 def pdf_signer(secret):
     from itsdangerous import URLSafeTimedSerializer
     return URLSafeTimedSerializer(secret,salt='xt-field-document-v1',signer_kwargs={'digest_method':hashlib.sha256})
+
+
+def document_filename(kind,code):
+    prefix={'pest':'General-Pest-Report','inspection':'Service-Quote','invoice':'Invoice'}[kind]
+    return prefix+'_'+re.sub('[^A-Za-z0-9_-]','_',code)+'.pdf'
 
 
 def verified_pdf(row):
@@ -1310,7 +1319,7 @@ def deliver_document(service_id,file_id):
     msg['To']=address
     msg['Subject']='X Termite | '+title
     msg.set_content('Hello,\n\nYour '+title.lower()+' is attached as a PDF.\n\n'+site['company']['name'])
-    msg.add_attachment(verified_pdf(row),maintype='application',subtype='pdf',filename=f'{row[2]}-{doc}.pdf')
+    msg.add_attachment(verified_pdf(row),maintype='application',subtype='pdf',filename=document_filename(row[2],row[4]))
     mailer._deliver(config,msg)
     return '',204
 
@@ -1327,7 +1336,7 @@ def view_document(service_id,file_id,token):
     except BadData:
         abort(404)
     return Response(verified_pdf(row),mimetype='application/pdf',headers={
-        'Content-Disposition':f'inline; filename="{row[2]}-{doc}.pdf"',
+        'Content-Disposition':f'inline; filename="{document_filename(row[2],row[4])}"',
         'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
         'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive',
         'X-Frame-Options':'DENY'})
@@ -1337,7 +1346,7 @@ def view_document(service_id,file_id,token):
 def shared_pdf(token):
     if not re.fullmatch('[a-zA-Z0-9_-]{32}',token): abort(404)
     with db() as conn,conn.cursor() as cur:
-        cur.execute("""SELECT object_key,checksum,kind,id FROM documents WHERE token_hash=%s AND
+        cur.execute("""SELECT object_key,checksum,kind,(SELECT code FROM services WHERE id=documents.service_id) FROM documents WHERE token_hash=%s AND
             ((kind='inspection' AND status='signed') OR (kind='invoice' AND status='issued'))""",(digest(token),))
         row=cur.fetchone()
         if not row: abort(404)
@@ -1346,7 +1355,7 @@ def shared_pdf(token):
     if not secrets.compare_digest(hashlib.sha256(pdf).digest(),checksum): abort(503)
     mode='attachment' if request.args.get('download')=='1' else 'inline'
     return Response(pdf,mimetype='application/pdf',headers={
-        'Content-Disposition':f'{mode}; filename="{kind}-{uid}.pdf"',
+        'Content-Disposition':f'{mode}; filename="{document_filename(kind,uid)}"',
         'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
         'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive',
         'X-Frame-Options':'DENY'})

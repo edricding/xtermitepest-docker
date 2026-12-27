@@ -661,7 +661,7 @@ async function showPDF(original) {
     else {
       const a = document.createElement("a");
       a.href = url;
-      a.download = "GP-" + job.code + ".pdf";
+      a.download = "General-Pest-Report_" + job.code + ".pdf";
       a.click();
     }
     setTimeout(() => URL.revokeObjectURL(url), 120000);
