@@ -156,4 +156,4 @@ GET /api/services/<uuid>/pest-report returns authorised job details and latest d
 
 The authorised pest-report GET includes source.pest, inspection, proposal, items (descriptions only), followUp and protected before/after photo URLs. The client copies service photos into new reports and tracks imported URLs in drafts. No initial signature or payment amounts are copied.
 
-Desktop pest-report editing requires final review (409 otherwise). Issued pest PDFs support POST /api/services/<uuid>/files/<file_id>/deliver for seven-day links or verified attachments. Drafts cannot be delivered.
+Desktop and field pest-report access requires final review (409 otherwise). Issued reports expose pestIssuedAt in the service list. GET pest-report?pdf=1 returns the verified PDF. Issued pest PDFs support POST /api/services/<uuid>/files/<file_id>/deliver for seven-day links or verified attachments. Drafts cannot be delivered.

@@ -352,10 +352,18 @@ def main():
 
     # C. Follow-up notifications, text edits, closure, a new round and a child order.
     ok(a.get('/api/services/'+signed_a['id']+'/pest-report'),409)
+    mobile = app.test_client()
+    ok(mobile.post('/api/login',json=dict(email=staff['a']['email'],password=password,mode='field')),204)
+    mobile_path = '/api/services/'+signed_a['id']+'/pest-report'
+    ok(mobile.get(mobile_path),409)
+    ok(mobile.post(mobile_path,data={'action':'draft'}),409)
     before_admin2 = summary(second_admin)['unread']
     s1_summary = set_summary(a, signed_a, 'followup', 'Treatment complete; monitor',
                              'Apply bait in two weeks')
     check_pest_report(manager,a,b,signed_a)
+    assert next(v for v in ok(mobile.get('/api/services'),200).json if v['id']==signed_a['id'])['pestIssuedAt']
+    assert ok(mobile.get(mobile_path+'?pdf=1'),200).data.startswith(b'%PDF')
+    ok(b.get(mobile_path+'?pdf=1',headers={'X-Field-Workspace':'manage'}),403)
     first_follow = {}
     for client in (a, manager, second_admin):
         rows = pending_for(client, 'followup.required', 'serviceId', s1_id)

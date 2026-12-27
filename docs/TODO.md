@@ -178,3 +178,5 @@ Before release, verify the backup, migration 0028 and Safari on device.
 iPhone 真机复查 v1.9.0 已安装应用升级、慢网切换和减弱动态效果。
 
 真机复查一般除虫报告的 PDF 打印与保存，确认分享链接和附件为同一份原件。
+
+iPhone 真机复查 Documents 中除虫报告的多页预览及保存。

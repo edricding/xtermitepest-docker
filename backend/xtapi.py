@@ -127,7 +127,7 @@ def identity(cur,allow_password_change=False):
             if request.headers.get('X-Field-Workspace')=='manage' and (
                 rule in ('/api/directory','/api/customers','/api/products','/api/ledger','/api/invoices/status')
                 or (rule=='/api/services' and request.method=='POST' and payload().get('action','booking')=='booking')
-                or rule=='/api/services/<uuid:service_id>/pest-report'
+                or rule in ('/api/services/<uuid:service_id>/pest-report','/api/services/<uuid:service_id>/files/<file_id>/deliver')
                 or rule.startswith('/api/customers/')
                 or (request.method=='GET' and rule.startswith('/api/services'))):
                 return row[0], 'admin'
@@ -761,13 +761,14 @@ from flask import Response
 
 def with_media(cur, service):
     uid=service['id']
-    cur.execute("""SELECT i.snapshot,a.signer,a.consent,a.signed_at,d.id,m.version,d.token_hash IS NOT NULL
+    cur.execute("""SELECT i.snapshot,a.signer,a.consent,a.signed_at,d.id,m.version,d.token_hash IS NOT NULL,
+        (SELECT MAX(g.created_at) FROM documents g WHERE g.service_id=m.service_id AND g.kind='pest' AND g.status='issued')
         FROM service_media m JOIN inspections i ON i.id=m.inspection_id
         LEFT JOIN approvals a ON a.inspection_id=i.id LEFT JOIN documents d ON d.id=m.document_id
         WHERE m.service_id=%s""",(uid,))
     row=cur.fetchone()
     if not row: return service
-    snapshot,name,consent,at,doc,version,has_qr=row
+    snapshot,name,consent,at,doc,version,has_qr,pest_at=row
     r=json.loads(snapshot)
     url=f'/api/services/{uid}/files/'
     if not doc:
@@ -776,6 +777,7 @@ def with_media(cur, service):
     if doc:
         r['approval']=dict(name=name,consent=consent,at=at.isoformat()+'Z',image=url+'signature')
         service['pdfUrl']=url+doc
+        if pest_at: service['pestIssuedAt']=pest_at.isoformat()+'Z'
         if has_qr: service['inspectionQr']=url+doc+'/qr'
     cur.execute("SELECT id,phase FROM photos WHERE service_id=%s AND phase IN ('before','after') ORDER BY object_key",(uid,))
     groups={'before':[],'after':[]}
@@ -869,7 +871,7 @@ def pest_report(service_id):
         v=with_media(cur,service_row(row))
         if not v.get('pdfUrl'): abort(409)
         prev=pest_latest(cur,uid)
-        if not field_session() and v['stage'] not in ('closed','followup','revisit') and not (prev and prev[3]=='issued'):
+        if v['stage'] not in ('closed','followup','revisit') and not (prev and prev[3]=='issued'):
             abort(409)
         cur.execute('SELECT name,phone,email FROM customers WHERE id=%s',(v['customer'],))
         name,phone,email=cur.fetchone()

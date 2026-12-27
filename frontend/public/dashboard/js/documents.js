@@ -147,12 +147,12 @@ async function openServicePdf(v,type,capturing=false){
 
 function pestButton(v){
  if(!approved(v))return '';
- const locked=!staffPhone()&&!outcomes[v.stage];
+ const locked=!outcomes[v.stage]&&!v.pestIssuedAt;
  return `<button type="button" ${locked?'disabled':''} class="btn btn-light d-inline-flex gap-2 align-items-center my-2" style="min-height:44px" data-pest-report="${esc(v.id)}">${icon('file-text')} ${tr('General pest report','一般除虫报告')} ${icon('chevron-right')}</button>`;
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-pest-report]');
- if(!button)return;
+ if(!button||button.disabled)return;
  const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
  dialog.style.cssText='padding:0;border:none;width:min(1120px,100vw);height:100dvh;max-width:100%;max-height:100%;margin:auto';
  frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
@@ -166,6 +166,12 @@ document.addEventListener('click',event=>{
  dialog.append(frame);document.body.append(dialog);
  const onMessage=e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
+  if(e.data==='issued-pest'){
+   const row=serviceList.find(v=>v.id===button.dataset.pestReport);
+   if(row)row.pestIssuedAt=new Date().toISOString();
+   if(staffPhone()&&location.hash.startsWith('#visits/documents/'))render();
+   return;
+  }
   if(e.data==='close-pest')return dialog.close();
   const {action,version}=e.data||{};
   if(!['share','email'].includes(action)||!/^([a-f0-9]{32})$/.test(version))return;

@@ -1753,6 +1753,7 @@
         );
       if (action === "issue") {
         await send(action, pdf);
+        parent.postMessage("issued-pest", location.origin);
         issued();
         toast(t("Report issued", "已出具报告"));
       } else toast(t("Draft saved", "草稿已保存"));

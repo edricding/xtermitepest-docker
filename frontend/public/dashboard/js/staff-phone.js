@@ -214,7 +214,7 @@ function phDocument(v,type){
 async function phDeliver(btn){
  const {service,doc,file}=btn.closest('.ph-doc-actions').dataset;
  const db=read(),v=doc==='invoice'?invoices(db).find(x=>x.id===service&&x.invoicePdf===file):db.visits.find(x=>x.id===service);
- const path=doc==='invoice'?v?.invoicePdf:v?.pdfUrl;
+ const path=doc==='pest'&&v?.pestIssuedAt?pestPreview(v):doc==='invoice'?v?.invoicePdf:v?.pdfUrl;
  if(!path||path!==file)return notify(tr('PDF unavailable','PDF 暂不可用'));
  const action=btn.dataset.delivery;
  async function deliver(recipient){
@@ -233,12 +233,21 @@ async function phDeliver(btn){
  dialog.onclose=()=>dialog.remove();
  if(action==='view'){
   const frame=document.createElement('iframe');
-  frame.src=path;frame.title='PDF';
+  let src=path;
+  if(doc==='pest'){
+   try{
+    const response=await fetch(path,{cache:'no-store'});
+    if(!response.ok||!response.headers.get('content-type')?.includes('application/pdf'))throw Error();
+    src=URL.createObjectURL(await response.blob());
+    dialog.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true});
+   }catch{return notify('PDF unavailable')}
+  }
+  frame.src=src;frame.title='PDF';
   const print=document.createElement('button');
   print.className='btn btn-secondary';print.textContent=tr('Print','打印');
   print.onclick=()=>frame.contentWindow.print();
   const save=document.createElement('a');
-  save.href=path;save.download=(doc==='invoice'?v.invoiceNo:v.code)+'.pdf';
+  save.href=src;save.download=(doc==='pest'?'GP-'+v.code:doc==='invoice'?v.invoiceNo:v.code)+'.pdf';
   save.className='btn btn-light';save.textContent=tr('Save PDF','保存 PDF');
   dialog.append(print,save,frame);
  }
@@ -274,12 +283,13 @@ function phShare(visit,customer,deliver){
  }).catch(()=>{error.textContent=tr('Cannot share this PDF. Reopen to retry.','暂时无法分享，请重新打开后再试。')});
 }
 
+function pestPreview(v){return '/api/services/'+encodeURIComponent(v.id)+'/pest-report?pdf=1'}
 function fieldDocuments(db,visit){
  const id=encodeURIComponent(visit.id),details='#visits/detail/'+id;
  const files=[];
  function add(row,type,ref,date,state,status,file,href){
   const bill=type==='invoice';
-  const title=bill?'Invoice':inspectionTitle();
+  const title=bill?'Invoice':type==='pest'?'General pest report':inspectionTitle();
   const canPreview=file&&state!=='cancelled';
   const pdf='#visits/pdf/'+id+'/'+type+(bill?'/'+encodeURIComponent(ref):'');
   files.push(`<article class="fd-file">
@@ -289,11 +299,12 @@ function fieldDocuments(db,visit){
    <div class="fd-meta"><span>Issued ${date}</span>${bill?`<strong>${money(row.cents)}</strong>`:''}</div>
    <div class="fd-actions ph-doc-actions" data-doc="${type}" data-service="${esc(visit.id)}" data-file="${esc(file||'')}">
     ${canPreview?`<button type="button" data-delivery="view">${icon('file-type-pdf')} View PDF</button>`:`<a href="${pdf}" target="_blank" rel="noopener">${icon('file-type-pdf')} View PDF</a>`}
-    <a href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>
+    ${type==='pest'?`<button type="button" data-pest-report="${esc(visit.id)}">${icon('chevron-right')} View report</button>`:`<a href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>`}
    </div></article>`);
  }
  const r=visit.inspectionReport;
  if(r)add(visit,'inspection',r.code,new Date(r.created).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),approved(visit)?'closed':'open',approved(visit)?'Signed':'Awaiting signature',visit.pdfUrl,reportLink(visit));
+ if(visit.pestIssuedAt)add(visit,'pest',visit.code,new Date(visit.pestIssuedAt).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),'closed','Issued',pestPreview(visit));
  for(const b of invoices(db).filter(x=>x.id===visit.id)){
   const state=invoiceStatus(b);
   add(b,'invoice',b.invoiceNo,fmt(b.issuedOn),state,billingStates[state],b.invoicePdf,invoiceLink(b));
@@ -303,10 +314,10 @@ function fieldDocuments(db,visit){
  <div>${icon('calendar-event')} ${fmt(visit.day)} · ${esc(visit.time)}</div>
  <div>${icon('map-pin')} ${esc(visit.place)}</div>
  <a href="${details}">Service details ${icon('chevron-right')}</a></section>
- ${pestButton(visit)}
+ ${visit.pestIssuedAt?'':pestButton(visit)}
  ${files.length?`<h2 class="fd-label">Service documents <span>${files.length}</span></h2>${files.join('')}`:`
  <section class="fd-empty"><span>${icon('file-text')}</span><h2>No documents yet</h2>
- <p>The inspection report and invoices will appear here once issued.</p>
+ <p>Inspection reports, general pest reports and invoices will appear here once issued.</p>
  <a href="${details}">Open service ${icon('arrow-right')}</a></section>`}`;
 }
 
