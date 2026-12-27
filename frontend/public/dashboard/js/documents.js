@@ -21,24 +21,30 @@ function documentsAction(v){
   <path d="M22 19l-3 3l-3 -3" />
 </svg></a>`;
 }
+function pdfDeliveryButtons(mobile=false){
+ return [['share','share',tr('Share','分享')],['email','mail',tr('Email','邮件')]].map(([action,i,label])=>
+  `<button type="button" class="${mobile?'':'border-0 bg-transparent p-1 link-reset fs-20 d-inline-flex align-items-center'}" data-delivery="${action}" aria-label="${label}" title="${label}">${icon(i)}${mobile?' '+label:''}</button>`).join('');
+}
 function serviceDocuments(db,v){
  const headers=[tr('Document','文档'),tr('Reference','编号'),tr('Issue date','出具日期'),tr('Status','状态'),tr('Actions','操作')];
  const rows=[];
- function row(type,name,ref,date,statusCell){
+ function row(type,name,ref,date,statusCell,file){
   const link=type==='pest'?'/api/services/'+encodeURIComponent(v.id)+'/pest-report?pdf=1':`#visits/pdf/${encodeURIComponent(v.id)}/${type}`+(type==='invoice'?'/'+encodeURIComponent(ref):'');
   const label=tr('View PDF','查看 PDF')+' · '+name;
   rows.push(`<tr><td data-label="${headers[0]}"><strong>${icon('file-type-pdf')} ${name}</strong></td>
    <td data-label="${headers[1]}">${esc(ref)}</td><td data-label="${headers[2]}">${date}</td>${statusCell}
-   <td class="text-start justify-content-start"><div class="row-actions text-muted"><a class="${tableLink}" href="${link}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon('eye')}</a></div></td></tr>`);
+   <td class="text-start justify-content-start"><div class="row-actions text-muted ph-doc-actions d-flex gap-2 align-items-center flex-nowrap" data-doc="${type}" data-service="${esc(v.id)}" data-file="${esc(file||'')}">
+   ${type==='pest'?`<button type="button" class="border-0 bg-transparent p-1 link-reset fs-20 d-inline-flex align-items-center" title="${label}" aria-label="${label}" data-delivery="view">${icon('eye')}</button>`:`<a class="p-1 link-reset fs-20 d-inline-flex align-items-center" href="${link}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon('eye')}</a>`}
+   ${file?pdfDeliveryButtons():''}</div></td></tr>`);
  }
  const report=v.inspectionReport;
- if(report)row('inspection',inspectionTitle(),report.code,new Date(report.created).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${approvalStatus(v)}</td>`);
- for(const bill of invoices(db).filter(b=>b.id===v.id))row('invoice',tr('Invoice','发票'),bill.invoiceNo,fmt(bill.issuedOn),tableStatus(invoiceStatus(bill),billingStates));
- if(v.pestIssuedAt)row('pest',tr('General Pest Report','一般除虫报告'),'GP-'+v.code,new Date(v.pestIssuedAt).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${tr('Issued','已出具')}</td>`);
+ if(report)row('inspection',inspectionTitle(),report.code,new Date(report.created).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${approvalStatus(v)}</td>`,v.pdfUrl);
+ for(const bill of invoices(db).filter(b=>b.id===v.id))row('invoice',tr('Invoice','发票'),bill.invoiceNo,fmt(bill.issuedOn),tableStatus(invoiceStatus(bill),billingStates),invoiceStatus(bill)==='cancelled'?'':bill.invoicePdf);
+ if(v.pestIssuedAt)row('pest',tr('General Pest Report','一般除虫报告'),'GP-'+v.code,new Date(v.pestIssuedAt).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),tableStatus('closed',{closed:tr('Issued','已出具')}),pestPreview(v));
  return `<div class="card records"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
  <h2 class="card-title mb-0">${esc(v.code)}</h2><span class="text-muted">${esc(owner(db,v))}</span>
  <a class="ms-auto" href="#visits/detail/${encodeURIComponent(v.id)}">${tr('Service details','服务详情')} ${icon('arrow-up-right')}</a></div>
- <div class="card-body">${pestButton(v)}<div class="table-responsive"><table class="table table-nowrap table-hover mb-0">
+ <div class="card-body">${v.pestIssuedAt?'':pestButton(v)}<div class="table-responsive"><table class="table table-nowrap table-hover mb-0">
  <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
  ${rows.length?'':`<p class="text-center text-muted mt-4">${tr('No documents have been issued for this service.','这次服务尚未出具文档。')}</p>`}</div></div>`;
 }

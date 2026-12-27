@@ -1367,7 +1367,7 @@ function releaseSelects(container){
 }
 function closeForm(){modal.hide()}
 function emailSigningLink(visit,customer,send,pdf=''){
- const r=pdf?{customer:customer?.name,code:visit.invoiceNo&&pdf==='invoice'?visit.invoiceNo:visit.code}:visit.inspectionReport;
+ const r=pdf?{customer:customer?.name,code:documentLabel(visit,pdf)}:visit.inspectionReport;
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
  <form class="modal-content">
  <div class="modal-header bg-light">

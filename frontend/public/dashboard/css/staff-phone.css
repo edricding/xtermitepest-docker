@@ -336,3 +336,7 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .fp-contact button:active{filter:brightness(.9)}
 .fp-notes{margin-top:12px;padding:14px 16px;background:white;border:1px solid var(--line);border-radius:16px}
 .fp-notes div{margin-top:5px;color:#42546b;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.fd-actions .fd-details{flex:1 0 100%}
+.fd-actions>[data-delivery]{white-space:nowrap;gap:5px}
+@media(max-width:365px){.fd-actions>[data-delivery=view]{flex-basis:100%}}

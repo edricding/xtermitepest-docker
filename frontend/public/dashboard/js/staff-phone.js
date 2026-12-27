@@ -219,13 +219,21 @@ async function phDeliver(btn){
  if(!path||path!==file)return notify(tr('PDF unavailable','PDF 暂不可用'));
  const action=btn.dataset.delivery;
  async function deliver(recipient){
-  const res=await fetch(path+'/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,recipient})});
+  let target=path;
+  if(doc==='pest'){
+   const meta=await fetch(path.split('?')[0],{cache:'no-store'});
+   if(!meta.ok)throw Error('unavailable');
+   const {issued,version}=await meta.json();
+   if(!issued||!version)throw Error('unavailable');
+   target='/api/services/'+encodeURIComponent(service)+'/files/'+encodeURIComponent(version);
+  }
+  const res=await fetch(target+'/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,recipient})});
   if(!res.ok)throw Error(res.status===400?'invalid_email':'unavailable');
   if(action==='share')return location.origin+(await res.json()).path;
  }
  const customer=db.customers.find(c=>c.id===v.customer)||v.assignedContact;
  if(action==='email')return emailSigningLink(v,customer,deliver,doc);
- if(action==='share')return phShare(v,customer,deliver);
+ if(action==='share')return phShare(v,customer,deliver,doc);
  const dialog=document.createElement('dialog');
  dialog.className='ph-preview';
  const close=document.createElement('button');
@@ -255,7 +263,10 @@ async function phDeliver(btn){
  document.body.append(dialog);dialog.showModal();
 }
 
-function phShare(visit,customer,deliver){
+function documentLabel(v,doc){
+ return doc==='pest'?tr('General Pest Report','一般除虫报告')+' · GP-'+v.code:doc==='invoice'?tr('Invoice','发票')+' · '+v.invoiceNo:inspectionTitle()+' · '+v.code;
+}
+function phShare(visit,customer,deliver,doc){
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
  <div class="modal-content">
  <div class="modal-header bg-light">
@@ -264,7 +275,7 @@ function phShare(visit,customer,deliver){
  ${tr('Share PDF','分享 PDF')}</h2>
  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body">
- <div class="text-break"><strong>${esc(customer?.name||visit.billTo||'—')}</strong> <span class="text-muted"> · ${esc(visit.code)}</span></div>
+ <div class="text-break"><strong>${esc(customer?.name||visit.billTo||'—')}</strong> <span class="text-muted"> · ${esc(documentLabel(visit,doc))}</span></div>
  <small class="d-block mt-2 text-muted">${tr('Anyone with this link can view the PDF for 7 days.','持有链接的人可在 7 天内查看此 PDF。')}</small>
  <div role="alert" class="text-danger"></div></div>
  <div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button>
@@ -290,7 +301,7 @@ function fieldDocuments(db,visit){
  const files=[];
  function add(row,type,ref,date,state,status,file,href){
   const bill=type==='invoice';
-  const title=bill?'Invoice':type==='pest'?'General pest report':inspectionTitle();
+  const title=bill?'Invoice':type==='pest'?'General Pest Report':inspectionTitle();
   const canPreview=file&&state!=='cancelled';
   const pdf='#visits/pdf/'+id+'/'+type+(bill?'/'+encodeURIComponent(ref):'');
   files.push(`<article class="fd-file">
@@ -300,16 +311,17 @@ function fieldDocuments(db,visit){
    <div class="fd-meta"><span>Issued ${date}</span>${bill?`<strong>${money(row.cents)}</strong>`:''}</div>
    <div class="fd-actions ph-doc-actions" data-doc="${type}" data-service="${esc(visit.id)}" data-file="${esc(file||'')}">
     ${canPreview?`<button type="button" data-delivery="view">${icon('file-type-pdf')} View PDF</button>`:`<a href="${pdf}" target="_blank" rel="noopener">${icon('file-type-pdf')} View PDF</a>`}
-    ${type==='pest'?`<button type="button" data-pest-report="${esc(visit.id)}">${icon('chevron-right')} View report</button>`:`<a href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>`}
+    ${canPreview?pdfDeliveryButtons(true):''}
+    ${type==='pest'?'':`<a class="fd-details" href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>`}
    </div></article>`);
  }
  const r=visit.inspectionReport;
  if(r)add(visit,'inspection',r.code,new Date(r.created).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),approved(visit)?'closed':'open',approved(visit)?'Signed':'Awaiting signature',visit.pdfUrl,reportLink(visit));
- if(visit.pestIssuedAt)add(visit,'pest',visit.code,new Date(visit.pestIssuedAt).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),'closed','Issued',pestPreview(visit));
  for(const b of invoices(db).filter(x=>x.id===visit.id)){
   const state=invoiceStatus(b);
   add(b,'invoice',b.invoiceNo,fmt(b.issuedOn),state,billingStates[state],b.invoicePdf,invoiceLink(b));
  }
+ if(visit.pestIssuedAt)add(visit,'pest','GP-'+visit.code,new Date(visit.pestIssuedAt).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),'closed','Issued',pestPreview(visit));
  return `<div class="heading fd-heading"><h1>Documents</h1><a href="#visits">${icon('arrow-left')} Records</a></div>
  <section class="fd-service"><small>${esc(visit.code)}</small><h2>${esc(owner(db,visit))}</h2>
  <div>${icon('calendar-event')} ${fmt(visit.day)} · ${esc(visit.time)}</div>
