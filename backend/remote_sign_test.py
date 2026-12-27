@@ -57,7 +57,46 @@ def main():
     pdf=ok(call('pdf',token),200).data
     assert len(PdfReader(io.BytesIO(pdf)).pages)>=1
     assert get_service(manager,s['id'])['inspectionReport']['quote']=='250.00'
-    print('Remote signature OK')
+    void_url=url+'/quote-voids'
+    signed=get_service(manager,s['id'])
+    command=dict(revision=signed['revision'],reason='Scope changed',confirmed='yes')
+    ok(client.post(void_url,json=command),401)
+    ok(manager.post(void_url,json=dict(command,reason='  ')),400)
+    ok(manager.post(void_url,json=dict(command,confirmed='no')),400)
+    ok(manager.post(void_url,json=command),204)
+    ok(manager.post(void_url,json=command),409)
+    ok(call('pdf',token),404)
+    ok(call('view',token),404)
+    history=ok(manager.get(void_url),200).json['history']
+    assert history[0]['signed'] and history[0]['reason']==command['reason']
+    assert ok(manager.get(history[0]['pdf']),200).data==pdf
+    ok(manager.post(history[0]['pdf']+'/deliver',json=dict(action='share')),404)
+    def reissue():
+        current=get_service(manager,s['id'])
+        assert current['stage']=='booked' and 'pdfUrl' not in current
+        return ok(manager.post(url+'/archive/inspection',data=dict(revision=current['revision'],
+                  report=json.dumps(report),photos=picture())),200).json
+    draft=reissue()
+    assert 'approval' not in draft['inspectionReport']
+    ok(manager.post(url+'/archive/inspection',data=dict(revision=draft['revision'],report=json.dumps(report))),409)
+    old=invite()
+    ok(manager.post(void_url,json=dict(command,revision=draft['revision'])),204)
+    ok(call('view',old),404)
+    history=ok(manager.get(void_url),200).json['history']
+    assert len(history)==2 and not history[0]['signed']
+    assert PdfReader(io.BytesIO(ok(manager.get(history[0]['pdf']),200).data)).pages
+    draft=reissue()
+    new=invite()
+    buf=io.BytesIO()
+    img.save(buf,'PNG')
+    buf.seek(0)
+    with patch('remote_sign.send'):
+        ok(call('sign',new,name='Taylor West',agree='yes',pricingAccepted='yes',signature=(buf,'signature.png')),200)
+    signed=get_service(manager,s['id'])
+    assert signed['pdfUrl']!=history[1]['pdf']
+    reviewed=ok(manager.post(url+'/archive/summary',data=dict(revision=signed['revision'],stage='closed',result='Done')),200).json
+    ok(manager.post(void_url,json=dict(command,revision=reviewed['revision'])),409)
+    print('Remote signature, void, archive, reissue and review lock OK')
 
 if __name__=='__main__':
     from archive import fixture_directory

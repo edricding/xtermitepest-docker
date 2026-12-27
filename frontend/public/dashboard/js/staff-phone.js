@@ -191,9 +191,10 @@ function phService(db,v,c,tools,billing,history){
  <p>${esc(v.issue||'—')}</p>
  ${history?`<button class="btn btn-light" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}</section>
  ${r?`<section class="ph-sheet"><div class="ph-line"><h2>${inspection}</h2>${approvalStatus(v)}</div>
- <b>${tr('Findings','初检结果')}</b><p>${esc(r.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(r.work)}</p>
+ <b>${tr('Pest issues','虫害问题')}</b><p>${esc(r.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(r.work)}</p>
  ${signed?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
  </section>`:''}
+ ${quoteControls(v)}
  ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
  <div class="photos">${photoCards(v.photoSet)}</div>
  ${pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;
@@ -317,7 +318,7 @@ function fieldDocuments(db,visit){
  ${visit.pestIssuedAt?'':pestButton(visit)}
  ${files.length?`<h2 class="fd-label">Service documents <span>${files.length}</span></h2>${files.join('')}`:`
  <section class="fd-empty"><span>${icon('file-text')}</span><h2>No documents yet</h2>
- <p>Inspection reports, general pest reports and invoices will appear here once issued.</p>
+ <p>Service Quotes, general pest reports and invoices will appear here once issued.</p>
  <a href="${details}">Open service ${icon('arrow-right')}</a></section>`}`;
 }
 

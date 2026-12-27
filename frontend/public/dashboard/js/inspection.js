@@ -1,5 +1,5 @@
 'use strict';
-function inspectionTitle(){return tr('Initial inspection report','初检报告')}
+function inspectionTitle(){return tr('Service Quote','服务报价单')}
 function approvalStatus(v){
  const signed=v.inspectionReport?.approval;
  return `<span class="d-inline-flex align-items-center gap-1 fw-normal"><i class="ti ti-circle-filled fs-12 text-${signed?'success':'warning'}"></i>${signed?tr('Signed','已签署'):tr('Awaiting signature','待客户签署')}</span>`;
@@ -26,6 +26,7 @@ function inspectionView(v){
  <a class="btn btn-outline-primary" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')} ${tr('Service details','服务详情')}</a>
  <div class="${a&&staffPhone()?'ph-signed-actions':'d-flex align-items-center flex-wrap gap-3'}">${approvalStatus(v)}
  ${a?staffPhone()&&v.pdfUrl?phDocument(v,'inspection'):`<button type="button" class="btn btn-secondary" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>`:''}</div></div>
+ ${quoteControls(v)}
  ${a?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
  <strong>${tr('Remote signature','远程签署')}</strong>
  <small class="d-block mt-2">${tr('Each action replaces the previous link. Anyone with the new link can sign for 7 days and view the PDF after signing.','每次操作都会替换旧链接。持有新链接的人可在 7 天内签署，签后可查看 PDF。')}</small>
@@ -41,7 +42,7 @@ function inspectionView(v){
  <time datetime="${esc(r.created)}">${stamp(r.created)}</time></div>
  <div class="report-value"><small>${tr('Quoted total · AUD','报价合计 · 澳元')}</small><b>${money(itemSubtotal(r.items))}</b></div></div>
  <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}${info(pestLabel,r.pest)}${info(tr('Payment method','付款方式'),methods[r.payment])}</section>
- <section class="findings"><h2>${tr('Inspection findings','初检结果')}</h2><p>${esc(r.diagnosis)}</p>
+ <section class="findings"><h2>${tr('Pest issues','虫害问题')}</h2><p>${esc(r.diagnosis)}</p>
  <h2>${tr('Proposed treatment','建议处理方案')}</h2><p>${esc(r.work)}</p>
  <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>
  <section><h2>${tr('Quote','报价')}</h2>
@@ -53,14 +54,14 @@ function inspectionView(v){
  <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${tr('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></div>`}
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:
- `<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('E-sign report','电子签名')}</button>`}</section>
+ `<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('Sign Service Quote','电子签名')}</button>`}</section>
  </article></div>`;
 }
 function signReport(visit){
  const r=visit.inspectionReport;
  if(r.approval)return;
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" novalidate>
- <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${tr('Sign the report','签署初检报告')}</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${tr('Sign Service Quote','签署服务报价单')}</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body">
  <p class="text-muted">${esc(r.code)} · ${esc(r.customer)}</p>
  <label for="signer" class="form-label">${tr('Your full name','签署人姓名')}</label>
@@ -110,10 +111,10 @@ function signReport(visit){
   if(!name||!form.checkValidity())return fail(tr('Enter your name and confirm your agreement.','请填写姓名并勾选同意。'));
   if(!strokes.some(s=>s.some(([x,y])=>Math.hypot(x-s[0][0],y-s[0][1])>14)))return fail(tr('Please sign in the box.','请在签名区手写签名。'));
   const db=read(),current=db.visits.find(x=>x.id===visit.id)?.inspectionReport;
-  if(current?.revision!==r.revision||current.approval)return fail(tr('This report has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
+  if(current?.revision!==r.revision||current.approval)return fail(tr('This Service Quote has changed. Reopen it to review.','报告已更新，请重新打开核对。'));
   const approval={name,at:new Date().toISOString(),consent:r.pricingNotice[Number(zh)]+' '+consentText(r),image:canvas.toDataURL('image/png')};
   setButtonBusy(button,true);
-  const finish=portalBusy.begin(form,tr('Archiving signed report','正在归档签署报告'),0);
+  const finish=portalBusy.begin(form,tr('Archiving signed quote','正在归档签署服务报价单'),0);
   try{
    const page=await openServicePdf({...visit,inspectionReport:{...r,approval}},'inspection',true);
    if(!page)throw Error(tr('Capture interrupted. Please retry.','报告生成中断，请重试。'));
@@ -128,8 +129,83 @@ function signReport(visit){
    setButtonBusy(button,false);
    return fail(err.message);
   }finally{finish()}
-  editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Report signed','报告已签署'))},{once:true});
+  editor.addEventListener('hidden.bs.modal',()=>{render();notify(tr('Service Quote signed','服务报价单已签署'))},{once:true});
   closeForm();
  };
  modal=new bootstrap.Modal(editor);modal.show();
 }
+
+function quoteControls(v){
+ const active=v.inspectionReport&&['unsigned','inspected'].includes(v.stage);
+ if(!active&&!v.voidCount)return '';
+ return `<div class="quote-tools d-print-none">
+ ${v.voidCount?`<button type="button" class="btn btn-outline-primary" data-quote-history="${esc(v.id)}">${icon('history')} ${tr('Voided quotes','作废记录')} (${v.voidCount})</button>`:''}
+ ${active?`<button type="button" class="btn btn-outline-danger" data-quote-void="${esc(v.id)}" data-quote-version="${esc(v.revision)}">${icon('circle-x')} ${tr('Void quote','作废报价单')}</button>`:''}</div>`;
+}
+document.addEventListener('click',async event=>{
+ const btn=event.target.closest('[data-quote-void],[data-quote-history]');
+ if(!btn||editor.classList.contains('show'))return;
+ const history=!!btn.dataset.quoteHistory;
+ const id=btn.dataset.quoteHistory||btn.dataset.quoteVoid;
+ const v=read().visits.find(x=>x.id===id);
+ if(!v||(!history&&v.revision!==btn.dataset.quoteVersion))return notify(tr('Reopen the service to see the latest quote.','请重新打开服务详情查看最新报价。'));
+ const url='/api/services/'+encodeURIComponent(id)+'/quote-voids';
+ const r=v.inspectionReport;
+ const title=history?tr('Voided quotes','作废记录'):tr('Void Service Quote','作废服务报价单');
+ editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content quote-modal">
+ <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${icon(history?'history':'file-x')} ${title}</h2>
+ <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
+ <div class="modal-body">
+ <div class="quote-who"><div><strong>${esc(owner(read(),v))}</strong><small>${esc(v.code)}</small></div>${history?'':`<strong>AUD ${money(itemSubtotal(r.items))}</strong>`}</div>
+ ${history?`<div class="quote-list" role="status">${tr('Loading…','加载中…')}</div>`:`
+ <p class="quote-impact">${tr('The current signing and sharing links will stop working. The original stays in the archive. Issue a new quote and get a fresh signature before Final review.','当前签署和分享链接将失效，原件保留在作废记录中。请重新出具报价单并让客户签字，再进行验收。')}
+ ${v.invoiceNo?tr('The existing invoice will not change.','已开发票不受影响。'):''}</p>
+ <label class="form-label" for="quote-reason">${tr('Reason for voiding','作废原因')} <span class="text-danger">*</span></label>
+ <textarea id="quote-reason" class="form-control" rows="3" required maxlength="500" placeholder="${tr('For example, the treatment area changed on site.','例如：现场确认的施工范围有变化。')}"></textarea>
+ <label class="quote-check"><input class="form-check-input" type="checkbox" required><span>${tr('I confirm this quote should be voided. This cannot be undone.','我确认作废这份报价单，并知晓此操作无法撤销。')}</span></label>
+ <div class="text-danger" role="alert"></div>`}</div>
+ ${history?'':`<div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button><button type="submit" class="btn btn-danger" disabled>${tr('Void quote','确认作废')}</button></div>`}
+ </form></div>`;
+ modal=new bootstrap.Modal(editor);
+ const form=editor.querySelector('form');
+ modal.show();
+ if(history){
+  const list=form.querySelector('.quote-list');
+  try{
+   const res=await fetch(url,{cache:'no-store'});
+   if(!res.ok)throw Error();
+   const rows=(await res.json()).history;
+   list.innerHTML=rows.map(x=>`<article><div class="quote-who"><strong>${tr('Version','版本')} ${x.version} · ${money(x.cents)}</strong><span>${x.signed?tr('Signed','已签署'):tr('Unsigned','未签署')}</span></div>
+   <small>${esc(new Date(x.at).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short',timeZone:'Australia/Adelaide'}))} · ${esc(x.operator)}</small>
+   <p>${esc(x.reason)}</p><a class="btn btn-outline-primary" target="_blank" rel="noopener" href="${esc(x.pdf)}">${icon('file-text')} ${tr('View voided PDF','查看作废原件')}</a></article>`).join('');
+  }catch{list.textContent=tr('Could not load history. Reopen to retry.','读取失败，请重新打开。')}
+  return;
+ }
+ const reason=form.querySelector('textarea'),check=form.querySelector('input'),submit=form.querySelector('[type=submit]');
+ let busy=false;
+ const guard=e=>{if(busy)e.preventDefault()};
+ editor.addEventListener('hide.bs.modal',guard);
+ editor.addEventListener('hidden.bs.modal',()=>editor.removeEventListener('hide.bs.modal',guard),{once:true});
+ form.oninput=()=>{submit.disabled=busy||!reason.value.trim()||!check.checked};
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||!reason.value.trim()||!check.checked)return;
+  busy=true;
+  form.inert=true;
+  submit.textContent=tr('Voiding…','作废中…');
+  try{
+   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason.value.trim(),confirmed:'yes',revision:v.revision})});
+   if(!res.ok)throw Error();
+   await loadServices();
+   busy=false;
+   closeForm();
+   location.hash='visits/detail/'+id;
+   render();
+   notify(tr('Quote voided. Create a new Service Quote.','已作废，请重新出具服务报价单。'));
+  }catch{
+   busy=false;form.inert=false;submit.disabled=true;
+   submit.textContent=tr('Void quote','确认作废');
+   form.querySelector('[role=alert]').textContent=tr('Refresh the service and check the quote status before retrying.','请刷新服务详情，核对报价状态后再试。');
+  }
+ };
+});

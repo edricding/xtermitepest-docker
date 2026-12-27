@@ -156,6 +156,10 @@ if os.environ['XT_ENV']=='ci':
             check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
             assert len(approved.json['photoUrls']['before']) == int(with_photos)
             if with_photos: check(staff.get(approved.json['photoUrls']['before'][0]),200)
+            check(staff.post(url+'/invoice',data=dict(revision=approved.json['revision'])),409)
+            approved=staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done'))
+            check(approved,200)
+            check(staff.post(url+'/quote-voids',json=dict(revision=approved.json['revision'],reason='Late',confirmed='yes')),409)
             if row['id']==visit['id']:
                 admin=app.test_client()
                 check(admin.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)

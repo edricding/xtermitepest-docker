@@ -145,6 +145,7 @@ def identity(cur,allow_password_change=False):
                 or (rule=='/api/services' and request.method=='POST' and payload().get('action','booking')=='booking')
                 or rule in ('/api/services/<uuid:service_id>/pest-report','/api/services/<uuid:service_id>/files/<file_id>/deliver')
                 or rule.startswith('/api/customers/')
+                or rule=='/api/services/<uuid:service_id>/quote-voids'
                 or (request.method=='GET' and rule.startswith('/api/services'))):
                 return row[0], 'admin'
             if request.method=='GET' and '/files/' in rule and rule.startswith('/api/services/'):
@@ -588,15 +589,16 @@ def availability():
         return days
 
 SERVICE_SELECT = """SELECT s.id,s.code,s.customer_id,s.technician_id,s.parent_id,s.appointment,
-    s.location,s.pest,s.notes,s.stage,f.result,f.next_steps FROM services s
+    s.location,s.pest,s.notes,s.stage,f.result,f.next_steps,
+    (SELECT COUNT(*) FROM quote_voids q WHERE q.service_id=s.id) FROM services s
     LEFT JOIN final_reviews f ON s.id=f.service_id"""
 
 def service_row(row):
-    uid,code,customer,staff,parent,at,place,pest,issue,stage,result,plan = row
+    uid,code,customer,staff,parent,at,place,pest,issue,stage,result,plan,voids = row
     return dict(id=uid,code=code,customer=customer,staff=staff,parentVisitId=parent or '',
                 day=at.strftime('%Y-%m-%d'),time=at.strftime('%H:%M'),place=place,pest=pest,
-                issue=issue or '',stage=stage,result=result or '',plan=plan or '',
-                revision=hashlib.sha256(repr(row).encode()).hexdigest())
+                issue=issue or '',stage=stage,voidCount=voids,result=result or '',plan=plan or '',
+                revision=hashlib.sha256(repr(row if voids else row[:-1]).encode()).hexdigest())
 
 def service_audit_fields(cur,service):
     """Whitelisted service snapshot for audit; booking notes are represented by presence only."""
@@ -677,7 +679,7 @@ def save_service(service_id=None):
             cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
             child = cur.fetchone()
         if action == 'booking':
-            if current and current['stage'] not in ('booked','unsigned'): abort(409)
+            if current and current['stage']!='booked': abort(409)
             if any(not data.get(k) for k in ('customer','staff','day','time','place','pest')): abort(400)
             try:
                 at = datetime.strptime(data['day']+' '+data['time'],'%Y-%m-%d %H:%M')
@@ -707,10 +709,6 @@ def save_service(service_id=None):
                 if cur.fetchone(): abort(409)
             fields = (customer,staff,at,data['place'],data['pest'],data.get('issue',''))
             if current:
-                if current['stage']=='unsigned':
-                    cur.execute("DELETE FROM service_media WHERE service_id=%s",(uid,))
-                    cur.execute("UPDATE photos SET phase='old-before' WHERE service_id=%s AND phase='before'",(uid,))
-                    cur.execute("UPDATE services SET stage='booked' WHERE id=%s",(uid,))
                 cur.execute("""UPDATE services SET customer_id=%s,technician_id=%s,appointment=%s,
                                location=%s,pest=%s,notes=%s WHERE id=%s""",(*fields,uid))
                 if staff != current['staff']:
@@ -970,6 +968,71 @@ def pest_report(service_id):
     return dict(version=doc,issued=issue),200,headers
 
 
+@app.route('/api/services/<uuid:service_id>/quote-voids',methods=['GET','POST'])
+def quote_voids(service_id):
+    uid=str(service_id)
+    headers={'Cache-Control':'private, no-store'}
+    if request.method=='GET':
+        with db() as conn,conn.cursor() as cur:
+            check_file_access(cur,uid)
+            cur.execute("""SELECT i.revision,i.quote_cents,q.reason,q.operator_name,q.voided_at,
+                            q.document_id,a.signed_at IS NOT NULL
+                            FROM quote_voids q JOIN inspections i ON i.id=q.inspection_id
+                            LEFT JOIN approvals a ON a.inspection_id=q.inspection_id
+                            WHERE q.service_id=%s ORDER BY q.voided_at DESC""",(uid,))
+            return {'history':[dict(version=n,cents=amount,reason=reason,operator=operator,
+                        at=at.isoformat()+'Z',pdf=f'/api/services/{uid}/files/{doc}',signed=bool(signed))
+                        for n,amount,reason,operator,at,doc,signed in cur.fetchall()]},200,headers
+    data=payload()
+    reason=data.get('reason','').strip()
+    if not reason or len(reason)>500 or data.get('confirmed')!='yes': abort(400)
+
+    def current(cur):
+        v=check_write(cur,uid,data)
+        if v['stage'] not in ('unsigned','inspected') or not v.get('inspectionReport'): abort(409)
+        cur.execute('SELECT 1 FROM final_reviews WHERE service_id=%s',(uid,))
+        if cur.fetchone(): abort(409)
+        return v
+
+    with db() as conn,conn.cursor() as cur:
+        v=current(cur)
+        report=v['inspectionReport']
+        unsigned=not v.get('pdfUrl')
+        if unsigned:
+            cur.execute("SELECT object_key FROM photos WHERE service_id=%s AND phase='before' ORDER BY object_key",(uid,))
+            keys=[x[0] for x in cur.fetchall()]
+    if unsigned:
+        key,checksum=remote_sign.build(report,keys,None,None,None)
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,_=identity(cur)
+        v=current(cur)
+        cur.execute('SELECT name FROM users WHERE id=%s',(actor,))
+        operator=cur.fetchone()[0]
+        rid=report['revision']
+        if unsigned:
+            doc=uuid.uuid4().hex
+            cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
+                           SELECT %s,service_id,'inspection',revision,%s,%s,'void' FROM inspections WHERE id=%s""",
+                        (doc,key,checksum,rid))
+        else:
+            doc=v['pdfUrl'].split('/')[-1]
+            cur.execute("UPDATE documents SET status='void' WHERE id=%s AND service_id=%s AND status='signed'",(doc,uid))
+            if not cur.rowcount: abort(409)
+        cur.execute("""INSERT INTO quote_voids(inspection_id,service_id,document_id,voided_by,operator_name,reason,voided_at)
+                       VALUES(%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP(6))""",(rid,uid,doc,actor,operator,reason))
+        cur.execute('DELETE FROM service_media WHERE service_id=%s AND inspection_id=%s',(uid,rid))
+        if not cur.rowcount: abort(409)
+        cur.execute("UPDATE photos SET phase='old-before' WHERE service_id=%s AND phase='before'",(uid,))
+        cur.execute("UPDATE services SET stage='booked' WHERE id=%s",(uid,))
+        notifications.resolve_subject(cur,'inspection.signed',uid)
+        audit.record(cur,actor,'services','quote_voided','service',uid,v['code'],
+                     'Voided Service Quote '+v['code'],'作废服务报价单 '+v['code'],
+                     before={'stage':v['stage']},after={'stage':'booked'},reason=reason)
+        conn.commit()
+    return '',204,headers
+
+
 @app.post('/api/services/<uuid:service_id>/archive/<action>')
 def save_archive(service_id,action):
     uid=str(service_id)
@@ -979,7 +1042,7 @@ def save_archive(service_id,action):
         data=request.form
         service=check_write(cur,uid,data)
         if action=='inspection':
-            if service['stage'] not in ('booked','unsigned'): abort(409)
+            if service['stage']!='booked': abort(409)
             report,cents=report_snapshot(cur,service,data)
             stage='unsigned'
         elif action=='approve':
@@ -1040,8 +1103,8 @@ def save_archive(service_id,action):
         if action=='inspection':
             previous_photos=len(service.get('photoUrls',{}).get('before',[]))
             audit.record(cur,actor,'services','inspection_saved','service',uid,service['code'],
-                         f"Saved initial inspection report for {service['code']}",
-                         f"保存初检报告 {service['code']}",
+                         f"Saved Service Quote for {service['code']}",
+                         f"保存服务报价单 {service['code']}",
                          before=before_inspection,
                          after=inspection_audit_fields(report,stage,len(photos),previous_photos>0))
         elif action=='approve':
@@ -1049,8 +1112,8 @@ def save_archive(service_id,action):
                         (service['inspectionReport']['revision'],))
             signed_at=cur.fetchone()[0]
             audit.record(cur,actor,'services','inspection_signed','service',uid,service['code'],
-                         f"Recorded customer signature on initial inspection {service['code']} (signer: {name})",
-                         f"客户电子签署初检报告 {service['code']}（签署人：{name}）",
+                         f"Recorded customer signature on Service Quote {service['code']} (signer: {name})",
+                         f"客户电子签署服务报价单 {service['code']}（签署人：{name}）",
                          before={'stage':'unsigned'},
                          after={'stage':'inspected','signer_name':name,'signer_role':'customer','signed_at':signed_at})
         else:
@@ -1137,7 +1200,7 @@ def invoice_status():
 
 def invoice_source(cur,uid,data):
     service=check_write(cur,uid,data)
-    if not service.get('pdfUrl'): abort(409)
+    if not service.get('pdfUrl') or service['stage'] not in ('closed','followup','revisit'): abort(409)
     cur.execute('SELECT id FROM invoices WHERE active_service=%s',(uid,))
     if cur.fetchone(): abort(409)
     return service
@@ -1233,7 +1296,7 @@ def deliver_document(service_id,file_id):
     from email.headerregistry import Address
     config=mailer.configuration(site)
     prefs=mailer.preferences(site)
-    title={'invoice':'Invoice','pest':'General pest report','inspection':'Signed inspection report'}[row[2]]
+    title={'invoice':'Invoice','pest':'General pest report','inspection':'Signed Service Quote'}[row[2]]
     msg=EmailMessage()
     msg['From']=Address(prefs['name'],addr_spec=config['sender'])
     if prefs['reply']: msg['Reply-To']=Address(addr_spec=prefs['reply'])
@@ -1930,7 +1993,7 @@ def sign_by_link(action):
         cur.execute("UPDATE inspection_links SET completed=TRUE WHERE inspection_id=%s",(r['revision'],))
         notifications.inspection_signed(cur,uid,r['revision'])
         audit.record(cur,None,'services','inspection_signed','service',uid,r['code'],
-                     'Customer signed remotely','客户远程签署初检报告',before={'stage':'unsigned'},
+                     'Customer signed remotely','客户远程签署服务报价单',before={'stage':'unsigned'},
                      after={'stage':'inspected','signer_name':name,'signer_role':'customer','signed_at':at})
         site=site_config.read(cur)
         conn.commit()

@@ -68,3 +68,19 @@ body:has(.report-shell) .page-content{margin:0;padding:0;width:100%}
  .inspection-paper .signed-mark{width:170px}
  .inspection-lines :is(th,td),.quote-total{padding:6px}
 }
+
+.quote-tools,.quote-tools .btn,.quote-modal .modal-title,.quote-modal a.btn,.quote-who,.quote-check{display:flex;align-items:center;gap:10px}
+.quote-tools{margin:14px 0;justify-content:flex-end;flex-wrap:wrap}
+.quote-tools .btn,.quote-modal .btn{min-height:44px;justify-content:center}
+.quote-who{justify-content:space-between;flex-wrap:wrap;overflow-wrap:anywhere}
+.quote-who strong{font-size:17px}
+.quote-modal small{display:block;color:#52637a;margin-top:4px}
+.quote-impact{background:#fff5e4;border-left:3px solid #eea137;padding:12px 14px;margin:18px 0;line-height:1.55}
+.quote-check{align-items:flex-start;margin:18px 0 4px;cursor:pointer;line-height:1.5}
+.quote-check input{flex:none;margin-top:2px}
+.quote-list article{border-top:1px dashed #bec9d4;margin-top:18px;padding-top:18px}
+.quote-list p{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
+.quote-list a.btn{width:fit-content}
+.quote-list .quote-who span{color:#664115;background:#fff2de;border-radius:6px;padding:3px 8px;font-size:13px}
+body.staff-phone .quote-tools .btn,body.staff-phone .quote-modal .modal-footer .btn{flex:1;padding-inline:8px;gap:6px}
+body.staff-phone .quote-modal textarea{font-size:16px}

@@ -31,7 +31,7 @@ expenses/2026/11/123/<32位随机十六进制>.png
 
 前端见 dashboard/js 的 portal.js、inspection.js、documents.js，后端见 xtapi.py 和 archive.py。POST /api/services/{uuid}/archive/{action} 使用 multipart/form-data，必填 revision。仅管理员和指派技术员可写。单次请求最多 64 MiB，初检和最终验收均可省略 photos，每批 0 至 20 张照片，空批次表示当前阶段不附照片，每张最多 20 MiB、5000 万像素。
 
-1. inspection 接收 report JSON 和 photos。服务器从预约读取客户、技术员和地点，按分计算报价，保存 inspections 快照及事前照片，状态变为 unsigned。重新保存预约会撤下未签署草稿，须重新初检。
+1. inspection 接收 report JSON 和 photos。服务器从预约读取客户、技术员和地点，按分计算报价，保存 inspections 快照及事前照片，状态变为 unsigned。修改预约、改派或重新报价前须先作废当前报价。
 2. approve 接收 name、consent、signature PNG 和 page JPEG。浏览器渲染含照片、报价和签名的长图，Pillow 转成单页 PDF。签名和 PDF 都上传成功后，在同一事务登记 approvals、documents 并锁单为 inspected。旧 PUT approve 已禁用。PDF 文字不可搜索。画面采用设备时间，数据库记录服务器 UTC 入库时间。
 3. summary 接收 result、stage、plan 和事后 photos。须有已签署的 PDF。创建后续预约后禁止修改前单验收。
 4. 迁移 0002_service_media.sql 新增 service_media，按 service_id 指向当前 inspection_id、document_id 和版本。photos.phase 为 before 或 after，历史版本加 old-。documents.checksum 保存 PDF 二进制 SHA-256。GET /api/services 返回报告和私有链接。GET /api/services/{uuid}/files/{文件ID或signature} 需登录，按订单和数据库记录读取。Documents 和打印按钮打开同一份签署 PDF。新归档文件支持扫码，发票已接入，见 [发票与库存](invoice-inventory.md)。
@@ -73,3 +73,7 @@ dev.ps1 up 重建本地环境。backend/dev.py 的 CI 模式只用于隔离空�
 一般除虫报告复用 documents，kind=pest，按服务单递增 revision。私有 services/年/月/日/服务号/general-pest/ 下存草稿 JSON（含照片签名）与出具的 PDF，校验 SHA-256。恢复时同时还原数据库和对应对象版本，不删除旧草稿。上传后事务失败可能有孤立对象，按数据库指针恢复。签发原件可通过七天签名链接分享或作为邮件附件发送，旧报告首次递送时生成独立签名密钥，不改变原初检、发票或库存。
 
 新编辑器沿用草稿和锁定文件接口，重开已出具报告直接读取存档。新 PDF 使用 jsPDF 封装浏览器绘制的页面，支持中英文，正文不可全文搜索。
+
+## 服务报价单作废
+
+验收前，管理员或指派技师填写原因并勾选确认后可作废。已签 PDF 保留原文件，待签报价生成未签作废 PDF。通过作废历史查看操作人、时间、原因及文件。旧签署链接失效，重新出具后必须重新签署。完成验收后锁定报价，方可开票。既有发票不变。

@@ -698,7 +698,7 @@ function viewCustomer(id,inTable=false){
 function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
 }
-const inspection=tr('Initial inspection','现场初检'),summary=tr('Final review','验收与总结');
+const inspection=tr('Service Quote','服务报价单'),summary=tr('Final review','验收与总结');
 const pestTypes=[
  ['Termites','白蚁','termite'],['Spiders','蜘蛛','spider'],
  ['Rodents (rats and mice)','鼠类（大鼠和小鼠）','老鼠','鼠类','rodents','rats','mice'],
@@ -733,7 +733,7 @@ function bookingPestText(keys,custom,original){
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
 const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
-const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting inspection','待初检'),inspected:tr('Awaiting review','待验收'),...outcomes};
+const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting quote','待报价'),inspected:tr('Awaiting review','待验收'),...outcomes};
 const stageOf=v=>v.inspectionReport&&!v.inspectionReport.approval?'unsigned':v.stage||(v.done==='yes'?'closed':'followup');
 const tones={unsigned:['warning','pencil'],paid:['success','check'],overdue:['danger','clock'],open:['warning','clock'],cancelled:['dark','x'],booked:['info','calendar-event'],inspected:['primary','clipboard-check'],closed:['success','check'],followup:['warning','clock'],revisit:['danger','calendar-event'],yes:['success','check'],no:['danger','x']};
 function badge(key,label){
@@ -781,8 +781,8 @@ function orderDetails(db,v,c){
  const signed=approved(v),report=v.inspectionReport,reviewed=!!outcomes[v.stage]||(!v.stage&&v.done==='yes');
  const history=visitHistory(db,v);
  const button=(stage,label,symbol,primary=false,disabled=false)=>`<button type="button" class="btn ${primary?'btn-secondary':'btn-outline-primary'}" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${disabled?'disabled':''}>${icon(symbol)} ${label}</button>`;
- const viewReport=report?`<a class="btn ${signed?'btn-outline-primary':'btn-secondary'}" href="${reportLink(v)}">${icon(signed?'file-text':'writing-sign')} ${tr('View initial inspection report','查看初检报告')}</a>`:'';
- const inspect=signed?'':button('inspection',report?tr('Edit inspection','编辑初检'):inspection,'clipboard-check',!report);
+ const viewReport=report?`<a class="btn ${signed?'btn-outline-primary':'btn-secondary'}" href="${reportLink(v)}">${icon(signed?'file-text':'writing-sign')} ${tr('View Service Quote','查看服务报价单')}</a>`:'';
+ const inspect=report?'':button('inspection',inspection,'clipboard-check',true);
  const review=button('summary',summary,'checklist',signed&&!reviewed,!signed);
  const steps=[tr('Booking','预约派单'),inspection,tr('Customer approval','客户签署'),summary];
  const done=reviewed?4:signed?3:v.diagnosis?2:1;
@@ -802,6 +802,7 @@ function orderDetails(db,v,c){
  <strong class="fs-20">${v.quote!==undefined&&v.quote!==''?'AUD '+money(Math.round(Number(v.quote)*100)):'—'}</strong>
  <span>${esc(methods[v.payment]||tr('Payment method pending','待确认付款方式'))}</span></div>
  ${quoteSummary(v)}${invoice}
+ ${signed&&!reviewed&&!v.invoiceNo?`<small class="d-block text-muted mt-2">${tr('Complete Final review to create an invoice.','完成验收后才可开票。')}</small>`:''}
  <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
  ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
  if(staffPhone()){
@@ -825,8 +826,9 @@ function orderDetails(db,v,c){
  <div class="card-body">
  ${v.pest&&v.issue?`<dl class="visit-notes">${detail(tr('Booking notes','预约备注'),v.issue,'notes')}</dl>`:''}
  <div class="tools justify-content-between"><h3>${inspection}</h3><div class="tools">${report?(signed?viewReport:inspect):''}</div></div>
- <dl class="visit-fields">${detail(tr('Inspection findings','初检结果'),v.diagnosis)}${detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>
- ${!signed?`<p class="text-muted mb-0 mt-2 fs-13">${tr('Customer approval is required before treatment, invoicing and final review.','客户签署初检报告后，方可进行处理、开票和验收。')}</p>`:''}
+ ${quoteControls(v)}
+ <dl class="visit-fields">${detail(tr('Pest issues','虫害问题'),v.diagnosis)}${detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>
+ ${!signed?`<p class="text-muted mb-0 mt-2 fs-13">${tr('Get the Service Quote signed before treatment. Complete Final review before invoicing.','客户签署服务报价单后方可施工，完成验收后才可开票。')}</p>`:''}
  <div class="visit-divider">
  <div class="tools justify-content-between"><h3>${tr('Treatment and follow-up','处理与跟进')}</h3>${signed&&!reviewed?'':review}</div>
  <dl class="visit-fields">${detail(tr('Treatment results','结果报告'),v.result)}${detail(tr('Follow-up','后续跟进'),v.plan)}</dl>
@@ -1026,7 +1028,7 @@ async function saveSettings(e){
 function paymentPreview(v,db){
  const method=billMethod(v);
  const bank=v.invoiceNo&&validBank(v)?v:db.bank;
- if(!method)return tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。');
+ if(!method)return tr('Choose a payment method in the Service Quote.','请先在服务报价单中选择付款方式。');
  const heading=`<strong>${tr('Payment method','付款方式')} · ${methods[method]}</strong>`;
  if(method!=='transfer'&&!validBank(bank))return heading;
  if(!validBank(bank))return heading+`<p class="text-danger mb-0">${bankPrompt}</p>`;
@@ -1134,16 +1136,16 @@ function invoiceRow(db,v,headers){
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
 const approved=v=>Boolean(v?.stage!=='booked'&&v?.inspectionReport?.approval);
-const canInvoice=v=>Boolean(v&&!v.invoiceNo&&approved(v)&&v.pdfUrl);
+const canInvoice=v=>Boolean(v&&!v.invoiceNo&&approved(v)&&v.pdfUrl&&outcomes[v.stage]);
 function workflow(v){
  const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
  const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
  ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${statusDot(invoiceStatus(v),billingStates)}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
- ${v.inspectionReport?`<div class="w-100">${approvalStatus(v)}</div><a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View initial inspection report','查看初检报告')}</a>`:''}
- ${approved(v)?'':button('inspection',inspection,true)}${v.invoiceNo?'':button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:''}
+ ${v.inspectionReport?`<div class="w-100">${approvalStatus(v)}</div><a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View Service Quote','查看服务报价单')}</a>`:''}
+ ${v.inspectionReport?'':button('inspection',inspection,true)}${v.invoiceNo?'':button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:''}
  ${button('summary',summary,approved(v))}${pestButton(v)}
- ${!approved(v)?`<small class="text-muted">${tr('Get customer approval before treatment, invoicing or final review.','客户签署初检报告后，方可进行处理、开票和验收。')}</small>`:''}
+ ${!approved(v)?`<small class="text-muted">${tr('Get the Service Quote signed before treatment. Complete Final review before invoicing.','客户签署服务报价单后方可施工，完成验收后才可开票。')}</small>`:''}
  </footer>`;
 }
 function serviceCard(db,v){
@@ -1270,7 +1272,7 @@ function table(db){
  ${statusFilter()}
  <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${billing?issuedLabel:dateLabel}" placeholder="${billing?tr('Issue date range','开票日期范围'):tr('Service date range','服务日期范围')}"></div>
  <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!invoices(db).length?`<p class="text-muted my-3">${tr('Save the initial inspection, then select Create invoice in the service record.','保存现场初检后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!invoices(db).length?`<p class="text-muted my-3">${tr('Complete Final review, then select Create invoice in the service record.','完成验收后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
 }
 function search(){
  const empty=$('#empty'),term=query.trim().toLowerCase();
@@ -1377,7 +1379,7 @@ function emailSigningLink(visit,customer,send,pdf=''){
  <div class="mb-3 text-break"><strong>${esc(r.customer)}</strong> <span class="text-muted"> · ${esc(r.code)}</span></div>
  <label for="invite-address" class="form-label fw-semibold">${tr('Recipient email','收件邮箱')} <span class="text-danger">*</span></label>
  <input class="form-control fs-16" id="invite-address" type="email" inputmode="email" autocapitalize="none" autocomplete="off" required maxlength="254" placeholder="name@example.com">
- <small class="d-block mt-2 text-muted">${pdf?tr('Check the address. The original PDF will be attached.','请核对邮箱，原始 PDF 将作为附件发送。'):tr('The invitation and signed report go to this address.<br>The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱。<br>不会修改客户档案。')}</small>
+ <small class="d-block mt-2 text-muted">${pdf?tr('Check the address. The original PDF will be attached.','请核对邮箱，原始 PDF 将作为附件发送。'):tr('The invitation and signed Service Quote go to this address.<br>The customer profile stays unchanged.','签署邀请和已签报告将发至此邮箱。<br>不会修改客户档案。')}</small>
  <div class="text-danger mt-2" role="alert"></div></div>
  <div class="modal-footer"><button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">${cancel}</button>
  <button type="submit" class="btn btn-secondary d-inline-flex align-items-center gap-2">${icon('send')}${pdf?tr('Send PDF','发送 PDF'):tr('Send link','发送链接')}</button></div></form></div>`;
@@ -1467,8 +1469,8 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   catch(err){return notify(err.message)}
   if(location.hash!==hash||editor.classList.contains('show'))return;
  }
- if(kind==='visits'&&id&&['booking','inspection'].includes(stage)&&!['booked','unsigned'].includes(data.stage))
-  return notify(tr('This service is locked after approval.','签署后订单已锁定。'));
+ if(kind==='visits'&&id&&['booking','inspection'].includes(stage)&&data.stage!=='booked')
+  return notify(tr('Void the current Service Quote before making changes. Final reviews are locked.','请先作废当前服务报价单。已验收的订单无法修改。'));
  const field=(k,title,type='text',required=true,initial='')=>{
   const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
   const prefix={name:'user',email:'mail',phone:'phone',address:'map-pin',place:'map-pin'}[k];
@@ -1504,7 +1506,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    `<div class="col-12"><div class="bg-light rounded p-3">${paymentPreview(data,db)}</div></div>`;
  }else if(stage==='inspection'){
   if(approved(data))return;
-  body=field('diagnosis',tr('Inspection findings','初步检验报告'),'area')+
+  body=field('diagnosis',tr('Pest issues','虫害问题'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
    itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}],true)+
    field('quoteMode',tr('Quote type','报价方式'),{'':tr('Choose quote type','请选择报价方式'),onsite:tr('On-site quote','现场勘探报价'),remote:tr('Remote quote','远程报价')},true,data.inspectionReport?.quoteMode||'')+
@@ -1523,7 +1525,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   const location=db.customers.find(c=>c.id===(data.customer||customer))?.address||'';
   const orderFields=field('bookingType',tr('Order type','订单类型'),{new:tr('New order','新订单'),followup:tr('Follow-up','后续订单'),revisit:tr('Return visit','再次上门')})+
    field('parentVisitId',tr('Previous service','前序订单'),{'':tr('Choose a service','选择前序订单')});
-  body=(data.stage==='unsigned'?'<div class="col-12 text-warning">'+tr('Saving this booking will invalidate the unsigned report.','保存预约后，未签署的初检报告将失效。')+'</div>':'')+(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
+  body=(data.code?`<div class="col-12 text-muted">${tr('Service code','服务编号')} · ${esc(data.code)}</div>`:orderFields)+
   field('customer',client,{'':tr('Choose customer','选择客户'),...choices(db.customers)},true,customer)+field('place',tr('Service location','服务地点'),'text',true,location)+
   field('day',dateLabel,'date',true,today())+field('time',tr('Time (Adelaide)','服务时间（阿德莱德）'),'time',true)+
   field('staff',tr('Technician','服务人员'),{'':tr('Choose technician','选择技术人员'),...choices(db.accounts.filter(a=>id&&!isAdmin()?a.id===data.staff:(a.active==='yes'&&a.role!=='customer')||a.id===data.staff))},true)+
@@ -1785,7 +1787,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    v.invoiceCreatedAt=new Date().toISOString();
    v.issuer=db.company;
    v.invoicePayment=billMethod(record);
-   if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the initial inspection.','请先在现场初检中选择付款方式。'));
+   if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the Service Quote.','请先在服务报价单中选择付款方式。'));
    if(v.invoicePayment==='transfer'||validBank(db.bank)){
     const account=db.bank;
     if(!validBank(account))return error(bankPrompt);
@@ -1884,7 +1886,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
     delete merged.inspectionReport;
     merged.stage='booked';
    }
-   if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the inspection.','该订单已开票，请重新打开初检报告。'));
+   if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the Service Quote.','该订单已开票，请重新打开服务报价单。'));
    if(stage==='invoice'){
     if(original.lastVoid!==data.lastVoid||invoiceNumber(latest)!==v.invoiceNo||original.inspectionReport?.revision!==data.inspectionReport?.revision)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
     setButtonBusy(submit,true);

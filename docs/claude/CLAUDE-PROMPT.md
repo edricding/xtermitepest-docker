@@ -5,17 +5,17 @@
 网站服务于澳大利亚阿德莱德的除虫业务。桌面后台支持中英文，外勤 iPhone PWA 使用英文。管理员管理客户、库存、预约、指派和全公司记录，员工处理获授权的订单。日期按 Adelaide 当地时间，界面日期 DD/MM/YYYY，金额 AUD。下面列的是数据契约说明，写入接口不会提供任何客户资料。
 
 1. 建档和预约。客户姓名、电话、邮箱、服务地址，服务编号、日期、时间、技师、虫种、预约备注，可能关联上一次服务和跟进要求。服务地址可能不同于客户常用地址。
-2. 初检及报价。记录现场或远程报价、初检发现、拟议处理、报价项目及数量单价、报价金额、付款方式和可选照片。客户了解报价仅供参考、远程报价可能因现场情况变化后，现场或远程电子签署初检报告，签署的 PDF 锁定留档。
-3. 施工、开票和验收。发票项目和报价可能不同，修改时有原因。发票有独立的金额、状态、库存扣减和归档逻辑。验收记录实际施工结果、可选前后照片、是否跟进和后续计划。只有已签初检且已完成 Final review 的订单才可新建最终报告，不能把付款状态当作门槛。
+2. 服务报价单（Service Quote）。记录现场或远程报价、虫害问题（Pest issues）、拟议处理、报价项目及数量单价、报价金额、付款方式和可选照片。客户了解报价仅供参考、远程报价可能因现场情况变化后，现场或远程电子签署服务报价单，签署的 PDF 锁定留档。
+3. 施工、验收后开票。验收前作废的报价仅留档，须重新报价并签署。发票项目和报价可能不同，修改时有原因。发票有独立的金额、状态、库存扣减和归档逻辑。验收记录实际施工结果、可选前后照片、是否跟进和后续计划。只有已签服务报价单且已完成 Final review 的订单才可新建最终报告，不能把付款状态当作门槛。
 4. 最终报告。服务编号生成 GP-服务编号。支持草稿、预览、签字和正式签发。已签发原件锁定，可打印、保存、分享七天链接或邮件发送 PDF。不要重签、覆盖或删除历史文件。
 
 ## 现有报告的五步和字段
 
 - Service：id、reportNo、date、time、client（name、phone、email、address、propType）、tech、licence、techLicence、jobTypes、otherPest。预约虫种支持中英文近义匹配，蚂蚁和白蚁要区分。保留手动核对和补充。
-- Site findings：inspection 初检发现、observations 活动迹象和检查限制、weather.sky/wind/temp、precautions、photos 图注和可选前后照片。导入失败可重试，不得捏造缺失信息。
+- Site findings：inspection 虫害问题（Pest issues）、observations 活动迹象和检查限制、weather.sky/wind/temp、precautions、photos 图注和可选前后照片。导入失败可重试，不得捏造缺失信息。
 - Treatment：findings 实际施工及验收结果、areaNote 区域及方法、products 每项的 name、area、qty（含单位）、rate、active、method、registration、target。有效发票及报价描述只作为候选，人工确认实际使用的产品。不能从收费项目自动推断用药、浓度或安全要求。
 - Aftercare：reentry 安全说明、recNotes 预防维护建议、followUp 后续计划、nextService 下次日期。
-- Review & sign：核对、草稿 PDF 预览、技师签名、可选客户签名。不得复用初检签名。改内容需重新签字。A4 尽量一页，照片多时续页，保持图注清楚、签名完整。
+- Review & sign：核对、草稿 PDF 预览、技师签名、可选客户签名。不得复用服务报价单签名。改内容需重新签字。A4 尽量一页，照片多时续页，保持图注清楚、签名完整。
 
 网站报告直接可用的来源还包括 company 公司信息、code、day、time、tech、client、result、stage、source.pest、inspection、proposal、items、invoice、invoiceItems、followUp、photos.before/after，以及已有草稿与版本。这里的 source 子项均属于 source。预约备注、金额、完整发票、付款记录等属于其他业务模块，不一定传入报告。优先保留人工修订的草稿，再用已有数据填空。区分原始事实、建议和需技师确认的字段。不要为此接入生产数据。
 

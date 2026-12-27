@@ -124,6 +124,9 @@ def create_signed(manager, tech_client, customer, staff, day, time='09:00',
 def issue_invoice(manager, signed, items=None, issued_on=None, pay_by=None,
                   received='0', discount='0', reason=''):
     url = f"/api/services/{signed['id']}"
+    if signed['stage']=='inspected':
+        set_summary(manager,signed,'closed','Completed')
+        signed=get_service(manager,signed['id'])
     settings = ok(manager.get(url + '/invoice-settings'), 200).json
     ledger = ok(manager.get('/api/ledger'), 200).json
     lines = [dict(item) for item in (items or signed['inspectionReport']['items'])]

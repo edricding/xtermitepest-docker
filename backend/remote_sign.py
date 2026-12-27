@@ -1,4 +1,4 @@
-"""Capability links for one initial inspection. Never accept client report data."""
+"""Capability links for one Service Quote. Never accept client report data."""
 import hashlib
 import io
 import json
@@ -32,10 +32,10 @@ def signed_terms(r, zh):
 def send(site, report, address, link, signed):
     config = mailer.configuration(site)
     company = site['company']
-    title = 'Signed inspection report' if signed else 'Your signature is requested'
-    fields = dict(title=title, category='INITIAL INSPECTION', preheader=title,
+    title = 'Signed Service Quote' if signed else 'Your signature is requested'
+    fields = dict(title=title, category='SERVICE QUOTE', preheader=title,
         greeting='Hello '+report['customer']+',',
-        message='Your signed report is ready.' if signed else 'Please review the proposed treatment and quote before signing.',
+        message='Your signed Service Quote is ready.' if signed else 'Please review the proposed treatment and quote before signing.',
         detail_title=report['code'], detail_text='AUD $'+report['quote'],detail_note='',
         detail_footer='Keep this personal link private.',
         instructions='You can download the signed PDF.' if signed else 'Sign within seven days. Anyone with this link can sign.',
@@ -47,17 +47,19 @@ def send(site, report, address, link, signed):
     mailer._deliver(config,message)
 
 def build(report, keys, signer, terms, signed_at):
-    data=archive.image(request.files.get('signature'),'signature')[0]
-    with Image.open(io.BytesIO(data)) as src:
-        if src.width>2000 or src.height>1000: abort(400)
-        rgba=src.convert('RGBA')
-        mark=Image.new('RGB',src.size,'white')
-        mark.paste(rgba,mask=rgba.getchannel('A'))
-    bounds=mark.convert('L').point(lambda x:255 if x<140 else 0).getbbox()
-    if not bounds or bounds[2]-bounds[0]<15 or bounds[3]-bounds[1]<5: abort(400)
-    png=io.BytesIO()
-    mark.save(png,'PNG')
-    tile,qr_hash=archive.make_qr()
+    unsigned=signer is None
+    if not unsigned:
+        data=archive.image(request.files.get('signature'),'signature')[0]
+        with Image.open(io.BytesIO(data)) as src:
+            if src.width>2000 or src.height>1000: abort(400)
+            rgba=src.convert('RGBA')
+            mark=Image.new('RGB',src.size,'white')
+            mark.paste(rgba,mask=rgba.getchannel('A'))
+        bounds=mark.convert('L').point(lambda x:255 if x<140 else 0).getbbox()
+        if not bounds or bounds[2]-bounds[0]<15 or bounds[3]-bounds[1]<5: abort(400)
+        png=io.BytesIO()
+        mark.save(png,'PNG')
+        tile,qr_hash=archive.make_qr()
     pages=[]
     ink='#19283b'
     font='/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
@@ -68,7 +70,7 @@ def build(report, keys, signer, terms, signed_at):
         pages.append(img)
         d=ImageDraw.Draw(img)
         d.rectangle((70,62,82,100),fill='#efa137')
-        d.text((100,64),'INITIAL INSPECTION REPORT',font=bold,fill=ink)
+        d.text((100,64),'SERVICE QUOTE   /   VOID - UNSIGNED' if unsigned else 'SERVICE QUOTE',font=bold,fill=ink)
         d.text((1160,64),report['code'],anchor='rt',font=body,fill=ink)
         d.text((70,1670),'X TERMITE   /   '+str(len(pages)),font=bold,fill=ink)
         return d,140
@@ -93,7 +95,7 @@ def build(report, keys, signer, terms, signed_at):
     c=report['company']
     line(c['name']+'   |   '+c['phone']+'   |   '+c['email'])
     for title,key in [('Customer','customer'),('Service address','place'),('Technician','technician'),
-                      ('Pest type','pest'),('Inspection findings','diagnosis'),('Proposed treatment','work')]:
+                      ('Pest type','pest'),('Pest issues','diagnosis'),('Proposed treatment','work')]:
         line(title,True)
         line(report[key])
         if key=='place': line(report['day']+'   '+report['time']+'   Adelaide')
@@ -110,20 +112,23 @@ def build(report, keys, signer, terms, signed_at):
             line('Before treatment',True)
             pages[-1].paste(photo,(70,y))
             y+=photo.height+16
-    room(620)
-    line('Electronic approval',True)
-    line(terms)
-    line(signer)
-    line(signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'))
-    room(210)
-    mark=mark.crop(bounds)
-    mark.thumbnail((610,180))
-    pages[-1].paste(mark,(70,y))
-    pages[-1].paste(tile.resize((200,200),Image.Resampling.NEAREST),(960,y))
+    if not unsigned:
+        room(620)
+        line('Electronic approval',True)
+        line(terms)
+        line(signer)
+        line(signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'))
+        room(210)
+        mark=mark.crop(bounds)
+        mark.thumbnail((610,180))
+        pages[-1].paste(mark,(70,y))
+        pages[-1].paste(tile.resize((200,200),Image.Resampling.NEAREST),(960,y))
     buf=io.BytesIO()
     pages[0].save(buf,'PDF',resolution=150,quality=92,save_all=True,append_images=pages[1:])
     pdf=buf.getvalue()
     base=archive.prefix(report)+'/initial-inspection/'+archive.batch_id()
+    if unsigned:
+        return archive.put(base+"/void-unsigned.pdf",pdf,"application/pdf"),hashlib.sha256(pdf).digest()
     sig=archive.put(base+'/signature.png',png.getvalue(),'image/png')
     key=archive.put(base+'/'+report['code']+'-signed.pdf',pdf,'application/pdf')
     archive.save_qr(key,tile)

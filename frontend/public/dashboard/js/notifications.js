@@ -8,7 +8,7 @@
   'ops.recovered':{icon:'circle-check',tone:'assigned',en:'System recovery',zh:'系统恢复'},
   'contact.new':{icon:'message-circle',tone:'assigned',en:'New website enquiry',zh:'官网新留言',shortEn:'Enquiry',shortZh:'客户留言'},
   'service.assigned':{icon:'clipboard-plus',tone:'assigned',en:'New service assigned',zh:'新订单指派',shortEn:'Assignment',shortZh:'订单指派'},
-  'inspection.signed':{icon:'writing-sign',tone:'signed',en:'Inspection report signed',zh:'初检报告已签署',shortEn:'Signature',shortZh:'客户签名'},
+  'inspection.signed':{icon:'writing-sign',tone:'signed',en:'Service Quote signed',zh:'服务报价单已签署',shortEn:'Signature',shortZh:'客户签名'},
   'followup.required':{icon:'clock-exclamation',tone:'followup',en:'Follow-up required',zh:'需要跟进',shortEn:'Follow-up',shortZh:'待跟进'},
   'invoice.overdue':{icon:'receipt',tone:'overdue',en:'Invoice overdue',zh:'发票已逾期',shortEn:'Overdue',shortZh:'逾期发票'},
   'stock.low':{icon:'alert-triangle',tone:'stock',en:'Low stock alert',zh:'库存不足',shortEn:'Low stock',shortZh:'库存预警'}

@@ -23,23 +23,23 @@ $('#lang').onclick=()=>{
 function render(){
  const r=report;
  if(error){
-  main.innerHTML='<h1>'+t('Report unavailable','暂时无法打开报告')+'</h1><p>'+t('Try again. If the link has expired or changed, ask your technician for a new one.','请重试。若链接已过期或已更换，请联系技术员获取新链接。')+'</p>';
+  main.innerHTML='<h1>'+t('Service Quote unavailable','暂时无法打开服务报价单')+'</h1><p>'+t('Try again. If the link has expired or changed, ask your technician for a new one.','请重试。若链接已过期或已更换，请联系技术员获取新链接。')+'</p>';
   return;
  }
  if(!r)return;
  if(r.signed){
-  main.innerHTML=`<div class="kicker">${t('Signed • Read only','已签署 · 只读')}</div><h1>${t('Report signed','报告已签署')}</h1>
+  main.innerHTML=`<div class="kicker">${t('Signed • Read only','已签署 · 只读')}</div><h1>${t('Service Quote signed','服务报价单已签署')}</h1>
   <p>${t('Your signature is saved. Keep this link private.','您的签名已保存。请妥善保管此链接。')}</p><br>
-  ${pdf?`<a class="primary" href="${pdf}">${t('View signed PDF','查看已签 PDF')} ↗</a> <a download="inspection.pdf" href="${pdf}">${t('Download','下载')}</a>`:t('Opening PDF…','正在加载 PDF…')}`;
+  ${pdf?`<a class="primary" href="${pdf}">${t('View signed PDF','查看已签 PDF')} ↗</a> <a download="service-quote.pdf" href="${pdf}">${t('Download','下载')}</a>`:t('Opening PDF…','正在加载 PDF…')}`;
   return;
  }
  const section=(title,text)=>`<section><h2>${title}</h2><p>${esc(text)}</p></section>`;
  main.innerHTML=`<div class="kicker">${t('Awaiting signature','待您签署')}</div>
- <h1>${t('Initial inspection report','初检报告')}</h1>
+ <h1>${t('Service Quote','服务报价单')}</h1>
  <div class="muted">${esc(r.code)} · ${new Date(r.day+'T12:00').toLocaleDateString(zh?'zh-CN':'en-AU',{year:'numeric',month:'short',day:'numeric'})} · ${esc(r.time)}</div>
  <section class="summary"><small>${t('Customer','客户')}</small><strong>${esc(r.customer)}</strong><p>${esc(r.place)}</p>
  <div class="row"><div><small>${t('Technician','技术员')}</small>${esc(r.technician)}</div><div><small>${t('Pest type','虫害类型')}</small><b>${esc(r.pest)}</b></div></div></section>
- ${section(t('Inspection findings','初检发现'),r.diagnosis)}
+ ${section(t('Pest issues','虫害问题'),r.diagnosis)}
  ${section(t('Proposed treatment','处理方案'),r.work)}
  ${r.photos?`<section><h2>${t('Before treatment','处理前照片')}</h2><div class="photos">${photos.map(src=>`<img alt="${t('Before treatment','处理前照片')}" src="${src}">`).join('')}</div></section>`:''}
  <section><h2>${t('Quote','报价')}</h2>${r.items.map(i=>`<div class="row"><span>${esc(i.description)}<small>${esc(i.qty)} × $${Number(i.unit).toFixed(2)}</small></span><span>$${(i.qty*i.unit).toFixed(2)}</span></div>`).join('')}
@@ -61,7 +61,7 @@ async function load(){
  render();
 }
 function sign(){
- form.innerHTML=`<div class="row"><h2 id="title">${t('Sign report','签署报告')}</h2><button type="button" id="close" aria-label="${t('Close','关闭')}">✕</button></div>
+ form.innerHTML=`<div class="row"><h2 id="title">${t('Sign Service Quote','签署服务报价单')}</h2><button type="button" id="close" aria-label="${t('Close','关闭')}">✕</button></div>
  <label>${t('Full name','签署人姓名')}<input type="text" maxlength="160" required autocomplete="name"></label>
  <div class="row"><b>${t('Signature','手写签名')}</b><button type="button" id="clear">${t('Clear','清除')}</button></div>
  <canvas width="1080" height="480"></canvas>

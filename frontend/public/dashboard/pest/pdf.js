@@ -140,7 +140,7 @@ async function buildReport(job, r, draft) {
   row("Business licence", r.licence);
   section("INSPECTION & TREATMENT");
   row("Target pests", join([...r.jobTypes, r.otherPest, ...r.pests]));
-  row("Inspection", r.inspection);
+  row("Pest issues", r.inspection);
   row("Site observations", r.observations);
   row(
     "Conditions",

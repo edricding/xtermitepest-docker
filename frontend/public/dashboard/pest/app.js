@@ -237,7 +237,7 @@ function findings() {
   return (
     card(
       t("Inspection", "现场勘查"),
-      field("inspection", t("Inspection findings", "初检发现"), true) +
+      field("inspection", t("Pest issues", "虫害问题"), true) +
         field(
           "observations",
           t("Activity, evidence and access limits", "活动迹象与检查限制"),
@@ -275,7 +275,7 @@ function treatment() {
     card(
       t("Work performed", "实际施工"),
       details(
-        t("Initial proposal · reference only", "初检方案，仅供参考"),
+        t("Initial proposal · reference only", "服务报价单方案，仅供参考"),
         job.source.proposal,
       ) +
         field(
