@@ -182,3 +182,5 @@ POST /updates requires Authorization: Bearer followed by the device token. Send 
 GET /api/services/{id}/quote-voids returns history for the admin or assigned technician. POST with revision, reason (1–500 nonblank characters after trimming) and confirmed="yes" voids the current unsigned or signed quote before Final review. Invalid confirmation or reason returns 400, stale or locked state returns 409. Refresh after success (204). Only booked services accept a new quote. Invoice creation requires a completed Final review.
 
 POST /api/services/{id}/pest-report accepts multipart action=upload, revision, version (empty without a draft) and one pdf file after Final review. Admin or assigned technician only. The server checks PDF structure, safety, 100 pages and 20 MiB. An issued report or stale version returns 409. GET with ?pdf=1 returns the original file.
+
+Final report uploads accept static page destinations for existing pages. HTTP 400 pdfError values include file, empty, invalid, encrypted, pages and restricted. Size violations return 413. Issued reports remain immutable.

@@ -149,7 +149,19 @@ class _UnsafePdf(Exception):
     pass
 
 
-def _walk_pdf(value, seen, depth=0):
+def _destination(dest, refs):
+    from pypdf.generic import NullObject, NumberObject, FloatObject
+    if not isinstance(dest, ArrayObject) or len(dest) < 2:
+        return False
+    page, mode, *args = dest
+    sizes = {'/Fit':0, '/FitB':0, '/FitH':1, '/FitV':1, '/FitBH':1,
+             '/FitBV':1, '/XYZ':3, '/FitR':4}
+    return (isinstance(page, IndirectObject) and (page.idnum, page.generation) in refs
+            and isinstance(mode, NameObject) and sizes.get(mode) == len(args)
+            and all(isinstance(x, (NullObject, NumberObject, FloatObject)) for x in args))
+
+
+def _walk_pdf(value, seen, depth=0, refs=None):
     if depth > 80:
         raise _UnsafePdf()
     if isinstance(value, IndirectObject):
@@ -163,6 +175,8 @@ def _walk_pdf(value, seen, depth=0):
     if isinstance(value, DictionaryObject):
         for key, child in value.items():
             name = str(key)
+            if refs and name == '/OpenAction' and _destination(child, refs):
+                continue
             if name in ('/AcroForm', '/OpenAction', '/AA', '/JS', '/EmbeddedFiles', '/Collection'):
                 raise _UnsafePdf()
             if isinstance(child, NameObject) and str(child) in FORBIDDEN_PDF_NAMES:
@@ -178,20 +192,29 @@ def _walk_pdf(value, seen, depth=0):
 
 
 def _pdf_is_safe(data):
+    return pdf_problem(data) is None
+
+
+def pdf_problem(data, *, final_upload=False):
     try:
         reader = PdfReader(io.BytesIO(data), strict=True)
         if reader.is_encrypted:
-            return False
+            return 'encrypted'
         pages = reader.pages
-        if not 1 <= len(pages) <= MAX_PDF_PAGES:
-            return False
+        if not len(pages):
+            return 'empty'
+        if len(pages) > MAX_PDF_PAGES:
+            return 'pages'
+        refs = {(p.indirect_reference.idnum, p.indirect_reference.generation)
+                for p in pages} if final_upload else None
         seen = set()
-        _walk_pdf(reader.trailer.get('/Root'), seen)
+        _walk_pdf(reader.trailer.get('/Root'), seen, refs=refs)
         for page in pages:
             _walk_pdf(page, seen)
-        return True
+    except _UnsafePdf:
+        return 'restricted'
     except Exception:
-        return False
+        return 'invalid'
 
 
 def _clean_filename(filename, ext):

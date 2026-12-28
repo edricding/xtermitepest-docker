@@ -447,6 +447,19 @@ def main():
     ok(upload(b,raw),403)
     ok(upload(mobile,b'%PDF-invalid %%EOF'),400)
     ok(upload(mobile,raw,'file.png'),400)
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, NameObject, NullObject, DictionaryObject
+    writer = PdfWriter()
+    first = writer.add_blank_page(300,400)
+    writer.add_blank_page(300,400)
+    def with_open(value):
+        writer.root_object[NameObject('/OpenAction')] = value
+        stream = io.BytesIO()
+        writer.write(stream)
+        return stream.getvalue()
+    unsafe = with_open(DictionaryObject({NameObject('/S'):NameObject('/JavaScript')}))
+    assert ok(upload(mobile,unsafe),400).json['pdfError'] == 'restricted'
+    raw = with_open(ArrayObject([first.indirect_reference,NameObject('/FitH'),NullObject()]))
     assert ok(upload(mobile,raw),200).json['issued']
     assert ok(manager.get(path+'?pdf=1'),200).data == raw
     assert ok(mobile.get(path),200).json['issued']

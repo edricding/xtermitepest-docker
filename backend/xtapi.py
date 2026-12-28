@@ -935,8 +935,9 @@ def pest_report(service_id):
         if v['stage'] not in ('closed','followup','revisit'): abort(409)
         if upload:
             files=request.files.getlist('pdf')
-            if len(files)!=1 or not (files[0].filename or '').lower().endswith('.pdf'): abort(400)
+            if len(files)!=1 or not (files[0].filename or '').lower().endswith('.pdf'): return {'pdfError':'file'},400
             raw=files[0].read()
+            if not raw: return {'pdfError':'empty'},400
             if len(raw)>20*1024*1024: abort(413)
         else:
             if not prev or prev[3]!='draft': abort(409)
@@ -946,8 +947,10 @@ def pest_report(service_id):
             raw=request.files['pdf'].read()
             # jsPDF's default page-fit instruction is unnecessary. Preserve xref offsets.
             raw=raw.replace(b'/OpenAction [3 0 R /FitH null]',b' '*len(b'/OpenAction [3 0 R /FitH null]'))
-        if not expenses._pdf_is_safe(raw): abort(400)
-        if not raw.startswith(b'%PDF-') or not raw.rstrip().endswith(b'%%EOF'): abort(400)
+        if not raw.startswith(b'%PDF-') or not raw.rstrip().endswith(b'%%EOF'):
+            return {'pdfError':'invalid'},400
+        problem=expenses.pdf_problem(raw,final_upload=upload)
+        if problem: return {'pdfError':problem},400
         key=archive.put(base+'.pdf',raw,'application/pdf')
     else:
         raw=request.files['draft'].read()

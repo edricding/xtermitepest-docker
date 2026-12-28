@@ -623,8 +623,20 @@ async function save(pdf, upload = false) {
       "draft.json",
     );
   const res = await adminFetch(endpoint, { method: "POST", body: data });
-  if (upload && [400,413].includes(res.status))
-    throw Error(t("Use a valid, unencrypted PDF up to 20 MB and 100 pages without scripts or embedded files.","请选择有效、未加密、无脚本和附件的 PDF，最多 100 页、20 MB。"));
+  if (upload && !res.ok && res.status !== 409) {
+    const code = (await res.json().catch(() => null))?.pdfError;
+    const reasons = {
+      file: t("Select one .pdf file.", "请选择一个 .pdf 文件。"),
+      encrypted: t("Export an unencrypted copy of this PDF.", "文件已加密，请导出未加密的副本。"),
+      pages: t("This PDF exceeds 100 pages.", "PDF 超过 100 页。"),
+      empty: t("The file is empty or has no pages.", "文件为空或没有页面。"),
+      restricted: t("PDF security check failed. Export a flat PDF without forms, actions or attachments.", "PDF 未通过安全检查，请导出不含表单、自动操作或附件的静态 PDF。"),
+      invalid: t("Cannot read the PDF structure. Export a new PDF from the original document.", "无法解析 PDF 结构，请从原文档重新导出 PDF。"),
+    };
+    if (res.status === 413) throw Error(t("Choose a PDF up to 20 MB.", "请选择不超过 20 MB 的 PDF。"));
+    if ([401,403].includes(res.status)) throw Error(t("Check your login and access to this service.", "请检查登录状态和订单权限。"));
+    throw Error(reasons[code] || t("Upload not confirmed. Check Documents before retrying.", "未确认上传结果，请先查看服务文档再重试。"));
+  }
   if (!res.ok)
     throw Error(
       res.status === 409

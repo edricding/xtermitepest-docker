@@ -198,3 +198,5 @@ iPhone 真机复查报告键盘、相册、触控签名、Documents 多页预览
 签名回归检查两种签名框的左、中、右落笔位置，真机补测手指书写。
 
 iPhone 真机复核预约切换 Follow-up / Return visit 后的前序搜索和日期标记。
+
+待确认用户原始 PDF 拒绝原因，补测 iPhone 真机文件选择。
