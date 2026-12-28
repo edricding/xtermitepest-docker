@@ -12,7 +12,8 @@ function makeReport(db,v){
   revision:crypto.randomUUID(),created:new Date().toISOString(),
   company:db.company||originalIssuer,customer:db.customers.find(c=>c.id===v.customer)?.name,
   technician:db.accounts.find(a=>a.id===v.staff)?.name,code:v.code,day:v.day,time:v.time,
-  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,quoteMode:v.quoteMode,items:v.quoteItems
+  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,quoteMode:v.quoteMode,items:v.quoteItems,
+  discount:Number(v.quoteDiscount||0).toFixed(2),discountReason:v.discountReason||''
  };
 }
 function consentText(r){return r.terms[Number(zh)]}
@@ -40,14 +41,16 @@ function inspectionView(v){
  <div class="report-heading"><div><h1>${inspectionTitle()}</h1>
  <strong>${esc(r.code)}</strong>
  <time datetime="${esc(r.created)}">${stamp(r.created)}</time></div>
- <div class="report-value"><small>${tr('Quoted total · AUD','报价合计 · 澳元')}</small><b>${money(itemSubtotal(r.items))}</b></div></div>
+ <div class="report-value"><small>${tr('Quoted total · AUD','报价合计 · 澳元')}</small><b>${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</b></div></div>
  <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}${info(pestLabel,r.pest)}${info(tr('Payment method','付款方式'),methods[r.payment])}</section>
  <section class="findings"><h2>${tr('Pest issues','虫害问题')}</h2><p>${esc(r.diagnosis)}</p>
  <h2>${tr('Proposed treatment','建议处理方案')}</h2><p>${esc(r.work)}</p>
  <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>
  <section><h2>${tr('Quote','报价')}</h2>
  <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
- <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items))}</strong></div></section>
+ ${Number(r.discount)>0?`<div class="d-flex justify-content-between py-2"><span>${tr('Subtotal','小计')}</span><span>${money(itemSubtotal(r.items))}</span></div>
+ <div class="d-flex justify-content-between gap-2 pb-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(r.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(r.discount*100))}</strong></div>`:''}
+ <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong></div></section>
  <section><h2>${tr('Customer approval','客户确认')}</h2>
  ${a?`<p>${esc(a.consent)}</p>`:orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
  <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
@@ -156,7 +159,7 @@ document.addEventListener('click',async event=>{
  <div class="modal-header bg-light"><h2 class="modal-title" id="editor-title">${icon(history?'history':'file-x')} ${title}</h2>
  <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="${cancel}"></button></div>
  <div class="modal-body">
- <div class="quote-who"><div><strong>${esc(owner(read(),v))}</strong><small>${esc(v.code)}</small></div>${history?'':`<strong>AUD ${money(itemSubtotal(r.items))}</strong>`}</div>
+ <div class="quote-who"><div><strong>${esc(owner(read(),v))}</strong><small>${esc(v.code)}</small></div>${history?'':`<strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong>`}</div>
  ${history?`<div class="quote-list" role="status">${tr('Loading…','加载中…')}</div>`:`
  <p class="quote-impact">${tr('The current signing and sharing links will stop working. The original stays in the archive. Issue a new quote and get a fresh signature before Final review.','当前签署和分享链接将失效，原件保留在作废记录中。请重新出具报价单并让客户签字，再进行验收。')}
  ${v.invoiceNo?tr('The existing invoice will not change.','已开发票不受影响。'):''}</p>

@@ -802,7 +802,9 @@ function orderDetails(db,v,c){
  const billing=card(tr('Quote and payment','报价与付款'),`<div class="tools justify-content-between">
  <strong class="fs-20">${v.quote!==undefined&&v.quote!==''?'AUD '+money(Math.round(Number(v.quote)*100)):'—'}</strong>
  <span>${esc(methods[v.payment]||tr('Payment method pending','待确认付款方式'))}</span></div>
- ${quoteSummary(v)}${invoice}
+ ${quoteSummary(v)}
+ ${Number(report?.discount)>0?`<div class="d-flex justify-content-between gap-2 py-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(report.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(report.discount*100))}</strong></div>`:''}
+ ${invoice}
  ${signed&&!reviewed&&!v.invoiceNo?`<small class="d-block text-muted mt-2">${tr('Complete Final review to create an invoice.','完成验收后才可开票。')}</small>`:''}
  <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
  ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
@@ -1501,8 +1503,8 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
     <textarea class="form-control" id="quote-change" name="quoteChangeReason" rows="3" maxlength="1000" disabled aria-describedby="quote-note"></textarea>
     <small id="quote-note" class="text-muted">${tr('Explain what changed and why. This note stays off the customer PDF.','请说明修改内容及原因。此备注不会显示在客户的 PDF 上。')}</small>
    </div>`+
-   field('discount',tr('Discount (AUD)','折扣金额'),'number',true,'0')+
-   field('reason',tr('Discount reason','折扣原因'),'text',false)+
+   field('discount',tr('Discount (AUD)','折扣金额'),'number',true,report?.discount||'0')+
+   field('reason',tr('Discount reason','折扣原因'),'text',false,report?.discountReason||'')+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
    '<div class="col-sm-6 align-self-end"><output class="fw-bold" id="balance"></output></div>'+
    `<div class="col-12"><div class="bg-light rounded p-3">${paymentPreview(data,db)}</div></div>`;
@@ -1511,6 +1513,8 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   body=field('diagnosis',tr('Pest issues','虫害问题'),'area')+
    field('work',tr('Proposed treatment','初步处理方案'),'area')+
    itemEditor(db,data.quoteItems?.length?data.quoteItems:data.invoiceNo?invoiceItems(data):[{description:'',qty:1,unit:data.quote??''}],true)+
+   field('quoteDiscount',tr('Discount (AUD)','折扣金额（澳元）'),'number',false,'0')+
+   field('discountReason',tr('Discount reason (shown to customer)','折扣原因（客户可见）'),'text',false)+
    field('quoteMode',tr('Quote type','报价方式'),{'':tr('Choose quote type','请选择报价方式'),onsite:tr('On-site quote','现场勘探报价'),remote:tr('Remote quote','远程报价')},true,data.inspectionReport?.quoteMode||'')+
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
    field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),cash:methods.cash,transfer:methods.transfer})+photoFields('before');
@@ -1607,7 +1611,15 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    const subtotal=itemSubtotal(rows);
    if(quoting){
     f.quote.readOnly=true;
-    f.quote.value=(subtotal/100).toFixed(2);
+    const discount=Math.round(Number(f.quoteDiscount.value)*100);
+    Object.assign(f.quoteDiscount,{min:0,max:Math.min(subtotal/100,99999999.99),step:0.01,inputMode:'decimal'});
+    const reason=f.discountReason;
+    reason.maxLength=200;
+    reason.required=discount>0;
+    reason.disabled=!reason.required;
+    reason.setCustomValidity(reason.required&&!reason.value.trim()?tr('Enter a discount reason.','请填写折扣原因。'):'');
+    form.querySelector('[for="field-discountReason"]').textContent=tr('Discount reason (shown to customer)','折扣原因（客户可见）')+(reason.required?' *':'');
+    f.quote.value=discount>subtotal?'':((subtotal-discount)/100).toFixed(2);
     return;
    }
    const quoted=data.inspectionReport.items;
@@ -1812,7 +1824,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   if(stage==='inspection'&&form.elements.stockChoice){
    if(!v.quoteMode)return error(tr('Choose a quote type.','请选择报价方式。'));
    v.quoteItems=readItems(form);
-   v.quote=(itemSubtotal(v.quoteItems)/100).toFixed(2);
+   v.quote=form.elements.quote.value;
    if(!form.checkValidity())return error(tr('Check the quantity and unit price.','请检查数量和单价。'));
   }
   if(stage==='inspection'&&!form.elements.quote.validity.valid)return error(tr('Enter a valid amount.','请输入有效金额。'));

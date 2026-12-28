@@ -10,9 +10,11 @@ def main():
         address='28 Willow Street, Adelaide',email=run+'@example.invalid')),201).json
     s=create_booking(manager,customer['id'],'admin',today+timedelta(days=20))
     url='/api/services/'+s['id']
-    report=dict(quoteMode='remote',diagnosis='Termite activity near the back fence.',work='Install monitoring stations and inspect in four weeks.',
+    report=dict(quoteMode='remote',discount='12.35',discountReason='Referral',diagnosis='Termite activity near the back fence.',work='Install monitoring stations and inspect in four weeks.',
         payment='cash',company=dict(name='ignored',phone='1',email='a@example.invalid'),
         items=[dict(description='Termite monitoring',qty='2',unit='125.00')])
+    for bad in (dict(discount='-1'),dict(discount='250.01'),dict(discount='0.001'),dict(discountReason=' ')):
+        ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(dict(report,**bad)))),400)
     draft=ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(report),photos=picture())),200).json
     client=app.test_client()
     def invite(email=False):
@@ -36,7 +38,8 @@ def main():
         data=ok(call('view',token),200).json
         assert 'Remote quote' in data['pricingNotice'][0] and '远程报价' in data['pricingNotice'][1]
         ok(call('sign',token,name='Taylor West',agree='yes'),400)
-        assert data['quote']=='250.00' and 'email' not in data and 'revision' not in data
+        assert data['discount']=='12.35' and data['discountReason']=='Referral' and '237.65' in data['terms'][0]
+        assert data['quote']=='237.65' and 'email' not in data and 'revision' not in data
         ok(call('photo',token,index='0'),200)
         ok(call('photo',token,index='1'),404)
         ok(call('pdf',token),404)
@@ -56,7 +59,7 @@ def main():
     assert ok(call('view',token),200).json=={'signed':True}
     pdf=ok(call('pdf',token),200).data
     assert len(PdfReader(io.BytesIO(pdf)).pages)>=1
-    assert get_service(manager,s['id'])['inspectionReport']['quote']=='250.00'
+    assert get_service(manager,s['id'])['inspectionReport']['quote']=='237.65'
     void_url=url+'/quote-voids'
     signed=get_service(manager,s['id'])
     command=dict(revision=signed['revision'],reason='Scope changed',confirmed='yes')
@@ -94,6 +97,14 @@ def main():
         ok(call('sign',new,name='Taylor West',agree='yes',pricingAccepted='yes',signature=(buf,'signature.png')),200)
     signed=get_service(manager,s['id'])
     assert signed['pdfUrl']!=history[1]['pdf']
+    import billing
+    quote=signed['inspectionReport']
+    invoice=dict(invoiceItems=quote['items'],discount=quote['discount'],reason=quote['discountReason'],
+                 issuer=dict(name='Test',phone='1',email='a@example.invalid',abn='1'),billTo='Test',
+                 jobLocation='Test',issuedOn=str(today),payBy=str(today),received='0',
+                 invoiceNo='INV-'+today.strftime('%Y%m%d')+'-0001')
+    bill=billing.invoice_data(signed,invoice)
+    assert bill['cents']==23765 and bill['reason']=='Referral' and 'quoteChangeReason' not in bill
     reviewed=ok(manager.post(url+'/archive/summary',data=dict(revision=signed['revision'],stage='closed',result='Done')),200).json
     ok(manager.post(void_url,json=dict(command,revision=reviewed['revision'])),409)
     print('Remote signature, void, archive, reissue and review lock OK')

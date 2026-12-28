@@ -102,6 +102,10 @@ def build(report, keys, signer, terms, signed_at):
     line('Quote / AUD',True)
     for item in report['items']:
         line(f"{item['description']}    {item['qty']} x ${item['unit']}")
+    if float(report.get('discount',0)):
+        from decimal import Decimal
+        line(f"Subtotal AUD ${Decimal(report['quote'])+Decimal(report['discount']):.2f}")
+        line('Discount -AUD $'+report['discount']+'   '+report['discountReason'])
     line('Total AUD $'+report['quote']+'   /   '+('Cash' if report['payment']=='cash' else 'Bank transfer'),True)
     for key in keys:
         with Image.open(io.BytesIO(archive.get(key))) as pic:

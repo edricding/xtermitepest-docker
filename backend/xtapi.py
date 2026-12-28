@@ -913,6 +913,10 @@ def report_snapshot(cur,service,data):
                 label=' · '.join(filter(None,[x['brand'],x['name']]))
                 if x['archived'] or x['type']!='consumable' or item['description']!=label or billing.money(item['unit'])!=x['price']: abort(409)
             cents+=int(item['qty'])*billing.money(item['unit'])
+        discount=billing.money(r.get('discount','0'))
+        if discount>cents: abort(400)
+        reason=billing.text(r.get('discountReason'),200) if discount else ''
+        cents-=discount
     except (ValueError,KeyError,TypeError): abort(400)
     cur.execute('SELECT c.name,u.name FROM customers c JOIN users u ON u.id=%s WHERE c.id=%s',
                 (service['staff'],service['customer']))
@@ -920,7 +924,8 @@ def report_snapshot(cur,service,data):
     report={k:service[k] for k in ('code','day','time','place','pest')}
     report.update({k:r[k] for k in ('diagnosis','work','payment','items','company','quoteMode')})
     report['company']=site_config.read(cur)['company']
-    report.update(customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
+    report.update(discount=f'{discount/100:.2f}',discountReason=reason,
+                  customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
                   revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
     return report,cents
 
@@ -2083,6 +2088,7 @@ def sign_by_link(action):
         keys=[row[0] for row in cur.fetchall()]
         if action=='view':
             public={k:r[k] for k in ('code','day','time','customer','place','technician','pest','diagnosis','work','payment','quote')}
+            public.update(discount=r.get('discount','0.00'),discountReason=r.get('discountReason',''))
             public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]
             public.update(photos=len(keys),pricingNotice=[remote_sign.pricing_notice(r,z) for z in (False,True)],terms=[remote_sign.consent(r,z) for z in (False,True)],
                           company={k:r['company'][k] for k in ('name','phone','email')})
