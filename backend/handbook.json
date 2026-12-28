@@ -99,8 +99,8 @@
         "Checking availability"
       ],
       [
-        "管理员打开预约日历时默认看到全员概览。同一时段只要有一单就标记为占用，右侧列出当天所有订单。用右上角的人员菜单选择技术员，日历和订单会一起切换，日期不变。员工只能看本人档期。工作台的七天档期始终只显示本人安排。按阿德莱德当地时间选年月和日期。左点是上午，右点是下午，12:00 起算下午。点日期查看当天服务，进入详情核对技术员和地址。",
-        "Admins open Availability in the team overview. A single booking marks a time slot as occupied. The daily list shows every job in time order. Select a technician to filter both views without changing the date. Staff see only their own schedule. The seven-day dashboard calendar always shows your own bookings. Select a month and day in Adelaide time. The left dot represents morning and the right afternoon, starting at noon. Select a day to open its jobs and check the technician and location."
+        "服务记录的订单菜单在文档右侧。预约或改期时，电脑端时间上箭头减小、下箭头增大。外勤版滚动小时和分钟，点 Done 确认，时间按阿德莱德 24 小时制显示。管理员打开预约日历时默认看到全员概览。同一时段只要有一单就标记为占用，右侧列出当天所有订单。用右上角的人员菜单选择技术员，日历和订单会一起切换，日期不变。员工只能看本人档期。工作台的七天档期始终只显示本人安排。按阿德莱德当地时间选年月和日期。左点是上午，右点是下午，12:00 起算下午。点日期查看当天服务，进入详情核对技术员和地址。",
+        "In desktop Service records, find the order menu after Documents. For booking and rescheduling, the upper time arrow decreases the value and the lower arrow increases it. In the field app, scroll hours and minutes and tap Done. Times use the 24-hour Adelaide clock. Admins open Availability in the team overview. A single booking marks a time slot as occupied. The daily list shows every job in time order. Select a technician to filter both views without changing the date. Staff see only their own schedule. The seven-day dashboard calendar always shows your own bookings. Select a month and day in Adelaide time. The left dot represents morning and the right afternoon, starting at noon. Select a day to open its jobs and check the technician and location."
       ],
       [
         "后台可回看最早服务所在月份，向后查看一年范围。官网汇总全体人员的预约，仅显示本月和下月。派单时，同一技术员在同一天上午或下午已有安排会出现提示，仍可派单。时段根据预约占用，改期请编辑未锁定的订单，再检查新旧日期。",
@@ -141,8 +141,8 @@
         "Service Quote and signature"
       ],
       [
-        "在服务详情中，服务报价单和现场勘测可按任意顺序完成。报价有效期默认 14 天，可在公司设置调整或逐单指定截止日。过期未签请作废重开。勘测可暂存，填写检查区域、虫害程度、虫害问题和建议方案后出具独立 PDF，照片选填，无需客户签字。",
-        "In Service details, complete Service Quote and Pest Inspection in either order. Set the default validity (14 days) in company settings or change Valid until on the quote. Void and replace expired unsigned quotes. Save a draft or record areas, activity, pest issues and proposed treatment to issue the inspection PDF. Photos are optional. No signature is required for the inspection."
+        "在服务详情中，服务报价单和现场勘测可按任意顺序完成。新报价和发票使用公司的 GST 声明，留空沿用发票的未收 GST 说明。外勤版开工后显示施工照片、验收和开票区域。报价有效期默认 14 天，可在公司设置调整或逐单指定截止日。过期未签请作废重开。勘测可暂存，填写检查区域、虫害程度、虫害问题和建议方案后出具独立 PDF，照片选填，无需客户签字。",
+        "In Service details, complete Service Quote and Pest Inspection in either order. New quotes and invoices use the company GST statement. A blank statement uses the existing no-GST invoice wording. In the field app, treatment photos, review and invoicing appear after Start treatment. Set the default validity (14 days) in company settings or change Valid until on the quote. Void and replace expired unsigned quotes. Save a draft or record areas, activity, pest issues and proposed treatment to issue the inspection PDF. Photos are optional. No signature is required for the inspection."
       ],
       [
         "搜索耗材并填写用量，库存行沿用售价。人工等项目另加描述、数量和单价。核对总报价后保存，打开服务报价单交给客户阅读。此时报价尚未扣库存。",

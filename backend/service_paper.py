@@ -36,7 +36,7 @@ def paper(r,keys=(),approval=None):
         text(173,72,company['name'],27,True,width=475)
         text(173,112,company['phone']+'  /  '+company['email'],19,color=MUTE,width=475)
         text(1168,72,title,36,True,right=True,width=506)
-        text(1168,120,r.get('quoteNo') or r['number'],23,True,MUTE,True)
+        text(1168,120,'Quote no.  '+r['quoteNo'] if quote else r['number'],23,True,MUTE,True)
         draw.rectangle((72,166,1168,170),ACCENT)
         draw.line((72,1640,1168,1640),ACCENT,3)
         text(72,1661,company['name']+'   /   ABN '+company.get('abn',''),19,True,width=850)
@@ -123,7 +123,8 @@ def paper(r,keys=(),approval=None):
         text(722,y+20,'Total AUD',25,True)
         text(1148,y+17,f"${Decimal(r['quote']):,.2f}",31,True,right=True,width=242)
         y+=82
-        if company.get('gstNote'): paragraph(company['gstNote'],MUTE,21)
+        room(100)
+        paragraph(r.get('gstNote') or company.get('gstNote',''),INK,23)
         section('About this quote')
         paragraph(r['notice'],MUTE,23)
         if approval:

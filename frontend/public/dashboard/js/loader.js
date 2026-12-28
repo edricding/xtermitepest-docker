@@ -28,7 +28,21 @@ const portalBusy = (() => {
     setTimeout(() => node.remove(), reduced.matches ? 0 : 210);
   }
 
-  if (field) window.mountFieldLaunch();
+  if (field) {
+    window.mountFieldLaunch();
+    const busy=document.querySelector('.field-busy');
+    busy.removeAttribute('aria-hidden');
+    busy.setAttribute('role','status');
+    busy.insertAdjacentHTML('beforeend','<progress aria-label="Working"></progress><span>Loading…</span>');
+    const msg=busy.querySelector('span');
+    new MutationObserver(()=>{
+      const spinner=document.querySelector('button .spinner-border');
+      const label=document.querySelector('.portal-busy:not(.leaving) span')?.textContent;
+      const name=spinner?.closest('button').textContent;
+      const next=label||(!spinner?'Loading':/email|send/i.test(name)?'Sending':/PDF|print|issue/i.test(name)?'Generating PDF':'Saving');
+      if(msg.textContent!==next+'…')msg.textContent=next+'…';
+    }).observe(document.body,{subtree:true,childList:true});
+  }
   else if (!reduced.matches) {
     const boot = layer('', true);
     boot.setAttribute('aria-label', new URLSearchParams(location.search).get('lang') === 'zh' ? '正在加载' : 'Loading');
@@ -74,7 +88,7 @@ const portalBusy = (() => {
         window.removeEventListener('resize', place);
         state.observer?.disconnect();
         if (state.node) {
-          if (target.isConnected) fade(state.node);
+          if (target.isConnected && !field) fade(state.node);
           else state.node.remove();
         }
       };
@@ -89,7 +103,7 @@ const portalBusy = (() => {
       if (done) return;
       done = true;
       if (--state.count) return;
-      if (!state.node || !target.isConnected) return state.dispose();
+      if (field || !state.node || !target.isConnected) return state.dispose();
       state.node.style.pointerEvents = 'none';
       state.exit = setTimeout(state.dispose, Math.max(0, 300 - performance.now() + state.start));
     };

@@ -1,6 +1,7 @@
 # 待办
 
 - [x] 报价、现场勘测分开归档并校验施工条件（v1.11.1）。
+- [ ] iPhone 真机复核预约滚轮、数字键盘辅助栏与弹窗滚动隔离。
 - [ ] iPhone 真机复核勘测上传、签署和 PDF 查看。
 
 
@@ -176,6 +177,7 @@ Before release, verify the backup, migration 0028 and Safari on device.
 
 - XT Field 真机检查冷启动侧栏残影、通知翻页和空列表。
 
+- [ ] iPhone 真机复核预约滚轮、数字键盘辅助栏与弹窗滚动隔离。
 - [ ] iPhone 真机复核开票原因输入和键盘收起。
 
 ### Initial inspection estimates

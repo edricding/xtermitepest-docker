@@ -182,7 +182,7 @@ function phService(db,v,c,tools,billing,history){
  return `<article class="order-detail ph-service">
  <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${visitStageLabels(v)[stageOf(v)]}</span></div>
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
- ${phContact(v,c)}</div>
+ ${phContact(v,c)}<div class="visit-ref">Reference · ${esc(v.code)}<br>Technician · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</div></div>
  ${orderBadge(v)}${orderMenu(v)}
  ${reportActions(v)?`<div class="sv-phone-head"><h2>Service report</h2>${reportActions(v)}</div>`:''}
  <div class="ph-actions">${tools}
@@ -190,7 +190,7 @@ function phService(db,v,c,tools,billing,history){
  <a href="${reportLink(v)}">${icon('file-text')}Service Quote</a>
  ${v.invoicePdf?`<a href="${invoiceLink(v)}">${icon('file-invoice')}Invoice</a>`:'<span>Invoice<br>Not issued</span>'}
  <button type="button" data-pest-report="${esc(v.id)}">${icon('clipboard-check')}${v.pestIssuedAt?'Final report':'Create report'}</button></div>`:''}</div>
- <small>${esc(v.code)} · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</small>
+
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
  ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
  ${c.email?`<a href="mailto:${esc(c.email)}">${icon('mail')} ${esc(c.email)}</a>`:''}
@@ -201,8 +201,8 @@ function phService(db,v,c,tools,billing,history){
  ${signed&&v.legacyCombined?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
  </section>`:''}
  ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
- <div class="photos">${photoCards(v.photoSet)}</div>
- ${outcomes[v.stage]?'':pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;
+ ${v.startedAt||v.legacyCombined||outcomes[v.stage]||v.invoiceNo?`<div class="photos">${photoCards(v.photoSet)}</div>
+ ${outcomes[v.stage]?'':pestButton(v)}<div class="visit-billing">${billing}</div>` : ''}${history}</article>`;
 }
 function phCalendar(controls,days,db,state,appointments){
  return `<section class="ph-month"><div class="ph-calendar-bar">${controls}</div><div class="grid7">${tr('M T W T F S S','一 二 三 四 五 六 日').split(' ').map(d=>`<b>${d}</b>`).join('')}${days}</div>${legend()}</section>
@@ -363,7 +363,7 @@ async function viewFieldPDF(path,doc,v){
  const reader=document.createElement('dialog'),stop=new AbortController();
  reader.className='field-reader';
  reader.setAttribute('aria-label',documentLabel(v,doc));
- reader.innerHTML=`<header><button aria-label="Back">${icon('arrow-left')}</button><a aria-label="Download" hidden>${icon('download')}</a></header><section tabindex="0"><p role="status">Opening PDF…</p></section>`;
+ reader.innerHTML=`<header><button aria-label="Back">${icon('arrow-left')}</button><a aria-label="Download" hidden>${icon('download')}</a></header><section tabindex="0"><div class="reader-wait" role="status"><div class="launch-mark"></div><progress aria-label="Loading"></progress>Opening PDF…</div></section>`;
  document.body.append(reader);
  const pane=reader.querySelector('section'),download=reader.querySelector('a');
  let task,url,zoom=1,initial,scale;
@@ -404,3 +404,58 @@ async function viewFieldPDF(path,doc,v){
   if(reader.open)pane.textContent=url?'Preview unavailable. Download the PDF to open it.':'Could not open PDF. Go back and try again.';
  }
 }
+
+function fieldClock(input){
+ input.type='text';input.readOnly=true;input.dataset.provider='wheel';
+ input.placeholder='HH:mm';input.setAttribute('aria-haspopup','dialog');
+ const panel=document.createElement('dialog');
+ panel.className='time-wheel';panel.setAttribute('aria-label','Time in Adelaide');
+ panel.innerHTML='<header><button type="button">Cancel</button>Adelaide<button type="button">Done</button></header><section></section>';
+ input.after(panel);
+ const cols=[24,12].map((n,i)=>{
+  const col=document.createElement('div');
+  col.tabIndex=0;col.setAttribute('role','spinbutton');col.setAttribute('aria-label',i?'Minutes':'Hours');
+  const step=i?5:1;col.setAttribute('aria-valuemin','0');col.setAttribute('aria-valuemax',(n-1)*step);
+  for(let k=0;k<n;k++){
+   const item=document.createElement('div');item.textContent=String(k*step).padStart(2,'0');
+   item.onclick=()=>col.scrollTop=k*44;col.append(item);
+  }
+  col.onkeydown=e=>{
+   if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();col.scrollTop+=e.key==='ArrowUp'?-44:44}
+  };
+  col.read=()=>col.children[Math.min(n-1,Math.max(0,Math.round(col.scrollTop/44)))].textContent;
+  col.onscroll=()=>col.setAttribute('aria-valuenow',Number(col.read()));
+  panel.querySelector('section').append(col);return col;
+ });
+ function open(){
+  panel.showModal();
+  const parts=(input.value||'09:00').split(':');
+  cols.forEach((c,i)=>{c.scrollTop=Math.round(Number(parts[i])/(i?5:1))*44;c.onscroll()});
+ }
+ input.onclick=open;input.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();open()}};
+ const [cancel,done]=panel.querySelectorAll('button');
+ cancel.onclick=()=>panel.close();
+ done.onclick=()=>{
+  input.value=cols.map(c=>c.read()).join(':');panel.close();
+  for(const type of ['input','change'])input.dispatchEvent(new Event(type,{bubbles:true}));
+ };
+ return {destroy(){panel.remove();input.onclick=input.onkeydown=null}};
+}
+
+// Keep the page anchored while iOS resizes the visual viewport for the keyboard.
+document.addEventListener('shown.bs.modal',e=>{
+ if(!staffPhone())return;
+ const box=e.target,y=scrollY,body=document.body,old=body.style.cssText,vv=window.visualViewport;
+ Object.assign(body.style,{position:'fixed',top:-y+'px',width:'100%',overflow:'hidden'});
+ function fit(){
+  box.style.setProperty('--keyboard-height',(vv?.height||innerHeight)+'px');
+  box.style.setProperty('--keyboard-top',(vv?.offsetTop||0)+'px');
+  if(box.contains(document.activeElement)&&document.activeElement.matches('input,textarea'))document.activeElement.scrollIntoView({block:'nearest'});
+ }
+ fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
+ box.addEventListener('hidden.bs.modal',()=>{
+  vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);
+  body.style.cssText=old;body.style.removeProperty('overflow');body.style.removeProperty('padding-right');
+  scrollTo(0,y);
+ },{once:true});
+});

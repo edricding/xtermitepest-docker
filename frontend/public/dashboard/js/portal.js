@@ -983,8 +983,8 @@ function companySettings(db){
  <input class="form-control" id="payment-days" name="terms" type="number" required min="0" step="1" max="365" value="${db.invoiceTerms??7}"></div>
  <div class="col-sm-6"><label class="form-label" for="quote-days">${tr('Quote validity (days)','报价有效天数')}</label>
  <input class="form-control" id="quote-days" name="quoteDays" type="number" required min="1" max="365" value="${company.quoteDays??14}"></div>
- <div class="col-12"><label class="form-label" for="gst-note">${tr('GST statement on quotes','报价单 GST 声明')}</label>
- <input class="form-control" id="gst-note" name="gstNote" maxlength="120" value="${esc(company.gstNote||'')}" placeholder="${tr('Leave blank to omit','留空则不显示')}"></div>
+ <div class="col-12"><label class="form-label" for="gst-note">${tr('GST statement on quotes and invoices','报价及发票 GST 声明')}</label>
+ <input class="form-control" id="gst-note" name="gstNote" maxlength="120" value="${esc(company.gstNote||'')}" placeholder="${tr('No GST has been charged.','留空沿用发票的未收 GST 声明')}"></div>
  <div class="col-12 text-danger" role="alert"></div><div class="col-12"><button class="btn btn-secondary">${icon('check')} ${save}</button></div></form>`);
 }
 const bankFields={bankName:tr('Account name','银行账户名'),bsb:'BSB',bankNumber:tr('Account number','银行账号')};
@@ -1112,7 +1112,7 @@ function invoiceSheet(v){
  </div>
  <div class="bill-totals">${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','−'+money(discount)):''}
  ${line('Total',money(v.cents))}${line('Amount paid',money(v.paidCents))}
- ${line('Amount due',balance)}<p>No GST has been charged.</p></div></section>
+ ${line('Amount due',balance)}<p>${esc(issuer.gstNote||'No GST has been charged.')}</p></div></section>
  <footer><div class="bill-note"><div><b>Thank you for your business.</b>
  ${!transfer||cancelled||paid?'':`<div>Please use <b>${esc(v.invoiceNo)}</b> as your bank transfer reference.</div>`}
  </div>${documentQR(cancelled?null:v.invoiceQr,v.capturing)}</div>
@@ -1271,7 +1271,7 @@ function table(db){
  page==='customers'?[person(v)+(v.archived?` <span class="badge bg-light text-dark">${tr('Archived','已归档')}</span>`:''),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong> ${orderBadge(v)}`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
  const viewLabel=tasks?tr('View details','查看详情'):tr('View service','查看服务详情');
- return `<tr data-stage="${page==='customers'?(v.archived?'archived':'active'):stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?orderMenu(v)+documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
+ return `<tr data-stage="${page==='customers'?(v.archived?'archived':'active'):stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v)+orderMenu(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${page==='customers'?`<div style="width:15rem;max-width:100%">${statusFilter()}</div>`:''}
@@ -2714,6 +2714,10 @@ function attachPickers(dialog,form,booking){
  for(const input of form.querySelectorAll('input[type=date],input[type=time],input[type=datetime-local]')){
    const type=input.getAttribute('type'),time=type!=='date',onlyTime=type==='time';
    input.dataset.provider=onlyTime?'timepickr':'flatpickr';
+   if(onlyTime&&staffPhone()){
+     instances.push(fieldClock(input));
+     continue;
+   }
    input.type='text';
    input.placeholder=onlyTime?tr('HH:mm','时:分'):tr('Select date','选择日期');
    const fp=flatpickr(input,{
@@ -2723,6 +2727,12 @@ function attachPickers(dialog,form,booking){
      dateFormat:onlyTime?'H:i':time?'Y-m-d\\TH:i':'Y-m-d',
      altFormat:onlyTime?'H:i':(staffPhone()?tr('d/m/Y','Y/m/d'):tr('d M, Y','Y年m月d日'))+(time?' H:i':''),
      onReady:(_,__,instance)=>{
+       if(onlyTime)instance.calendarContainer.querySelectorAll('.flatpickr-time .numInputWrapper').forEach(w=>{
+         const up=w.querySelector('.arrowUp'),down=w.querySelector('.arrowDown');
+         up.className='arrowDown';down.className='arrowUp';
+         up.style.transform=down.style.transform='rotate(180deg)';
+         up.style.top='0';down.style.top='50%';
+       });
        instance.altInput.setAttribute('aria-label',input.parentElement.querySelector('label').textContent.trim());
      },
      onChange:(_,day)=>{

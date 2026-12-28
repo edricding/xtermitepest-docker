@@ -2128,7 +2128,7 @@ def sign_by_link(action):
             public={k:r[k] for k in ('code','day','time','customer','place','technician','pest','diagnosis','work','payment','quote')}
             if r.get('quoteNo'):
                 public.update({k:r[k] for k in ('quoteNo','validUntil','quoteDate','customerEmail')})
-                public.update(abn=r['company'].get('abn',''),gstNote=r['company'].get('gstNote',''))
+                public.update(abn=r['company'].get('abn',''),gstNote=r.get('gstNote') or r['company'].get('gstNote',''))
             public.update(discount=r.get('discount','0.00'),discountReason=r.get('discountReason',''))
             public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]
             public.update(photos=len(keys),pricingNotice=[remote_sign.pricing_notice(r,z) for z in (False,True)],terms=[remote_sign.consent(r,z) for z in (False,True)],

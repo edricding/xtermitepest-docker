@@ -195,6 +195,7 @@ if os.environ['XT_ENV']=='ci':
                 check(issue(),409)
                 bill.update(cfg['bank'])
                 assert draft.json['inspectionReport']['company']==cfg['company']
+                assert draft.json['inspectionReport']['gstNote']==(cfg['company'].get('gstNote') or 'No GST has been charged.')
                 bill['issuer']={**cfg['company'],'name':'Changed'}
                 check(issue(),409)
                 bill['issuer']=cfg['company']

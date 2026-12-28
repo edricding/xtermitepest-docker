@@ -23,7 +23,8 @@ def quote_meta(cur,service,r):
     if not 0<=(end-day).days<=365: abort(400)
     cur.execute('SELECT email FROM customers WHERE id=%s',(service['customer'],))
     return dict(customerEmail=cur.fetchone()[0] or '',quoteDate=day.isoformat(),
-                validUntil=end.isoformat(),company=cfg['company'])
+                validUntil=end.isoformat(),company=cfg['company'],
+                gstNote=cfg['company'].get('gstNote') or 'No GST has been charged.')
 
 def number(cur,prefix):
     key=prefix+'-'+today().strftime('%Y%m%d')

@@ -170,6 +170,7 @@ def invoice_data(service,d):
     report=service['inspectionReport']
     if not isinstance(d,dict) or not isinstance(d.get('issuer'),dict): abort(400)
     issuer={k:text(d['issuer'].get(k)) for k in ('name','phone','email','abn')}
+    if d['issuer'].get('gstNote'): issuer['gstNote']=text(d['issuer']['gstNote'],120)
     b={k:text(d.get(k),2000) for k in ('billTo','jobLocation','issuedOn','payBy','invoiceNo')}
     b.update(id=service['id'],customer=service['customer'],code=service['code'],invoiceId=uuid.uuid4().hex,
              staff=service['staff'],technician=report['technician'],invoicePayment=report['payment'],

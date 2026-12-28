@@ -49,7 +49,22 @@ document.documentElement.lang = t("en", "zh-CN");
 $("h1").textContent = t("General Pest Report", "一般除虫报告");
 $("#close").ariaLabel = t("Close", "关闭");
 root.querySelector("img").alt = t("Loading", "加载中");
-const loader = root.innerHTML;
+const phoneReport=window.parent!==window && parent.document.documentElement.hasAttribute('data-field');
+const loader = phoneReport?'':root.innerHTML;
+let indicator;
+if(phoneReport){
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/field/launch.css?v=cycle190';document.head.append(css);
+ indicator=document.createElement('div');indicator.setAttribute('role','status');
+ indicator.style.cssText='position:fixed;inset:60px 0 0;z-index:120;background:#fff;display:grid;place-content:center;justify-items:center;gap:12px';
+ indicator.innerHTML='<div class="launch-mark" style="width:84px;height:84px;position:static;transform:none"></div><progress aria-label="Working" style="width:116px;height:5px;accent-color:#f49b26"></progress><b></b>';
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)indicator.querySelector('progress').remove();
+ document.body.append(indicator);
+}
+function reportProgress(label){
+ if(!indicator)return;
+ indicator.style.display=label?'grid':'none';
+ indicator.querySelector('b').textContent=label?label+'…':'';
+}
 const adminFetch = (url, options = {}) =>
   parent.fetch(url, { cache: "no-store", ...options });
 function tell(message, action, label) {
@@ -155,6 +170,7 @@ function loading() {
 }
 async function start() {
   loading();
+  reportProgress('Loading');
   root.innerHTML = loader;
   try {
     const res = await adminFetch(endpoint);
@@ -170,7 +186,7 @@ async function start() {
   } catch (e) {
     statusText.textContent = "";
     root.innerHTML = `<section class="center"><p>${html(e.message)}</p>${button("retry", t("Retry", "重试"))}</section>`;
-  }
+  } finally {reportProgress()}
 }
 function chooseReport(upload = false) {
   state();
@@ -545,17 +561,19 @@ function bindPen(c) {
     }
   };
 }
-async function run(task) {
+async function run(task,label="Saving") {
   if (pending) return;
   pending = true;
   root.inert = foot.inert = true;
   $("#close").disabled = true;
   loading();
   try {
+    reportProgress(label);
     await task();
   } catch (e) {
     tell(e.message);
   } finally {
+    reportProgress();
     pending = false;
     root.inert = foot.inert = false;
     $("#close").disabled = false;
@@ -764,6 +782,7 @@ function delivery(mode) {
     e.preventDefault();
     const recipient = form.elements.recipient?.value.trim();
     run(async () => {
+      reportProgress(mode==="email"?"Sending":"Preparing link");
       const result = $("#result");
       result.textContent = "";
       try {
@@ -837,9 +856,10 @@ document.addEventListener("click", (e) => {
     case "voidReport": return confirmVoid();
     case "pickFile": return chooseReport(true);
     case "choose": return chooseReport();
-    case "wizard": return run(beginWizard);
+    case "wizard": return run(beginWizard,"Loading");
     case "archiveFile":
       return run(async () => {
+      reportProgress("Uploading PDF");
         await save($("#finalFile").files[0], true);
         job.issued = true;
         parent.postMessage("issued-pest", location.origin);
@@ -862,7 +882,7 @@ document.addEventListener("click", (e) => {
       return render();
     case "preview":
     case "pdf":
-      return run(() => showPDF(action === "pdf"));
+      return run(() => showPDF(action === "pdf"),action==="pdf"?"Opening PDF":"Generating PDF");
     case "share":
     case "email":
       return delivery(
@@ -873,6 +893,7 @@ document.addEventListener("click", (e) => {
       return;
     case "photos":
       return run(async () => {
+      reportProgress("Preparing photos");
         await importPhotos();
         change();
         render(true);
@@ -915,6 +936,7 @@ document.addEventListener("click", (e) => {
       );
     case "issue":
       return run(async () => {
+      reportProgress("Generating PDF");
         validate();
         const pdf = await buildReport(job, r, false);
         await save();

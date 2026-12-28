@@ -52,7 +52,7 @@ function inspectionView(v){
  ${Number(r.discount)>0?`<div class="d-flex justify-content-between py-2"><span>${tr('Subtotal','小计')}</span><span>${money(itemSubtotal(r.items))}</span></div>
  <div class="d-flex justify-content-between gap-2 pb-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(r.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(r.discount*100))}</strong></div>`:''}
  <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong></div></section>
- ${r.quoteNo&&r.company.gstNote?`<p>${esc(r.company.gstNote)}</p>`:''}
+ ${r.quoteNo&&(r.gstNote||r.company.gstNote)?`<p>${esc(r.gstNote||r.company.gstNote)}</p>`:''}
  <section><h2>${tr('Customer approval','客户确认')}</h2>
  ${a?`<p>${esc(a.consent)}</p>`:r.expired?'':orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
  <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
