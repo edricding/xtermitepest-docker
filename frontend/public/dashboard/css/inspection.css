@@ -128,3 +128,5 @@ body.staff-phone .quote-modal textarea{font-size:16px}
 .sv-more .dropdown-item[data-quote-history]{color:#233951}
 .sv-more .dropdown-item:is(:hover,:focus){background:#fff1ed}
 .sv-more .dropdown-item i{font-size:18px}
+
+.inspection-paper .quote-gst{margin:10px 0 0 auto;max-width:min(100%,32ch);text-align:right;overflow-wrap:anywhere;color:#51647a}

@@ -106,14 +106,15 @@ def paper(r,keys=(),approval=None):
             draw.line((72,y+5,1168,y+5),'#dbe3ea',2)
             y+=26
         discount=Decimal(r['discount'])
-        room(200)
+        # Keep the total and its tax disclosure together across page breaks.
+        gst_lines=list(wrap(r.get('gstNote') or company.get('gstNote',''),470,23))
+        lines=list(wrap('Discount: '+r['discountReason'],580,22)) if discount else []
+        room(40+34*len(lines)+86+34*len(gst_lines))
         text(72,y,'Payment: cash' if r['payment']=='cash' else 'Payment: bank transfer',23,True)
         text(724,y,'Subtotal',23,color=MUTE)
         text(1148,y,f'${gross:,.2f}',24,right=True)
         y+=40
         if discount:
-            lines=list(wrap('Discount: '+r['discountReason'],580,22))
-            room(130+34*len(lines))
             text(724,y,'Discount',23,color=MUTE)
             text(1148,y,f'-${discount:,.2f}',24,right=True)
             for line in lines:
@@ -122,9 +123,10 @@ def paper(r,keys=(),approval=None):
         draw.rectangle((698,y,1168,y+66),'#fff2db')
         text(722,y+20,'Total AUD',25,True)
         text(1148,y+17,f"${Decimal(r['quote']):,.2f}",31,True,right=True,width=242)
-        y+=82
-        room(100)
-        paragraph(r.get('gstNote') or company.get('gstNote',''),INK,23)
+        y+=86
+        for line in gst_lines:
+            text(1168,y,line.rstrip(),23,color=MUTE,right=True,width=470)
+            y+=34
         section('About this quote')
         paragraph(r['notice'],MUTE,23)
         if approval:
