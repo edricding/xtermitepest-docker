@@ -164,14 +164,69 @@ function pestButton(v){
  const locked=!outcomes[v.stage]&&!v.pestIssuedAt;
  return `<button type="button" ${locked?'disabled':''} class="btn btn-light d-inline-flex gap-2 align-items-center my-2" style="min-height:44px" data-pest-report="${esc(v.id)}">${icon('file-text')} ${tr('General pest report','一般除虫报告')} ${icon('chevron-right')}</button>`;
 }
+// Keep the existing history entry. A cancelled swipe must not add a route.
+function guardFieldReport(frame){
+ const origin=location.href, y=scrollY, x=scrollX, nav=window.navigation;
+ const index=nav?.currentEntry?.index;
+ const stop=new AbortController(), options={capture:true,signal:stop.signal};
+ const page=document.documentElement, before=page.style.overscrollBehaviorX;
+ const restoration=history.scrollRestoration;
+ history.scrollRestoration='manual';
+ page.style.overscrollBehaviorX='none';
+ const edge=e=>{
+  if(e.touches.length!==1||!e.cancelable)return;
+  const px=e.touches[0].clientX;
+  if((px<=16||px>=innerWidth-16)&&!e.target.closest('input,textarea,select,button,a,canvas'))
+   e.preventDefault();
+ };
+ const touch={...options,passive:false};
+ window.addEventListener('touchstart',edge,touch);
+ frame.addEventListener('load',()=>{
+  const doc=frame.contentDocument;
+  if(!doc)return;
+  doc.documentElement.style.overscrollBehaviorX='none';
+  doc.body.style.overscrollBehaviorX='none';
+  doc.addEventListener('touchstart',edge,touch);
+ },options);
+ let returning=false,finish;
+ nav?.addEventListener('navigate',e=>{
+  if(e.navigationType==='traverse'&&e.cancelable&&e.destination.url!==origin)e.preventDefault();
+ },options);
+ // Older WebKit cannot cancel a committed same-document traversal.
+ window.addEventListener('popstate',e=>{
+  e.stopImmediatePropagation();
+  if(location.href===origin){returning=false;return}
+  if(returning)return;
+  returning=true;
+  const delta=index>=0?index-nav.currentEntry.index:1;
+  if(delta)history.go(delta);
+ },options);
+ window.addEventListener('hashchange',e=>{
+  e.stopImmediatePropagation();
+  if(location.href===origin)finish?.();
+ },options);
+ return done=>{
+  finish=()=>{
+   stop.abort();
+   history.scrollRestoration=restoration;
+   page.style.overscrollBehaviorX=before;
+   done();
+   scrollTo({top:y,left:x,behavior:'instant'});
+  };
+  if(!returning)finish();
+  else setTimeout(()=>{if(!stop.signal.aborted)finish()},800);
+ };
+}
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-pest-report]');
- if(!button||button.disabled)return;
+ if(!button||button.disabled||document.querySelector('dialog[data-final-editor]'))return;
  const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
  dialog.style.cssText='padding:0;border:none;width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:auto;overflow:hidden;box-sizing:border-box;outline:none';
  frame.title=dialog.ariaLabel=tr('General pest report','一般除虫报告');
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
- frame.src='/dashboard/pest/index.html?v=wizard4&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ dialog.dataset.finalEditor='';
+ const field=staffPhone(),release=field?guardFieldReport(frame):done=>done();
+ frame.src='/dashboard/pest/index.html?v=wizard5&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
  if(location.pathname.startsWith('/dashboard/')&&typeof window.fieldManagement==='undefined'&&!new URLSearchParams(location.search).has('field')&&innerWidth>=960){
   dialog.className='pest-editor';
   dialog.style.removeProperty('height');dialog.style.removeProperty('width');
@@ -183,16 +238,16 @@ document.addEventListener('click',event=>{
  dialog.append(frame);document.body.append(dialog);
  const onMessage=e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
-  if(e.data==='issued-pest'){
+  if(e.data==='issued-pest'||e.data==='voided-pest'){
    const row=serviceList.find(v=>v.id===button.dataset.pestReport);
-   if(row)row.pestIssuedAt=new Date().toISOString();
-   if(location.hash.startsWith('#visits/documents/'))render();
+   if(row)row.pestIssuedAt=e.data==='issued-pest'?new Date().toISOString():null;
+   if(/^#visits\/(documents|detail)\//.test(location.hash))render();
    return;
   }
   if(e.data==='close-pest')return dialog.close();
  };
  window.addEventListener('message',onMessage);
- dialog.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('close')?.click()};
- dialog.onclose=()=>{window.removeEventListener('message',onMessage);dialog.remove();page.style.overflow=overflow;button.focus({preventScroll:true})};
+ dialog.oncancel=e=>{e.preventDefault();if(!field)frame.contentDocument?.getElementById('close')?.click()};
+ dialog.onclose=()=>release(()=>{window.removeEventListener('message',onMessage);dialog.remove();page.style.overflow=overflow;button.focus({preventScroll:true})});
  dialog.showModal();
 });

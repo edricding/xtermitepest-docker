@@ -200,3 +200,5 @@ iPhone 真机复查报告键盘、相册、触控签名、Documents 多页预览
 iPhone 真机复核预约切换 Follow-up / Return visit 后的前序搜索和日期标记。
 
 待确认用户原始 PDF 拒绝原因，补测 iPhone 真机文件选择。
+
+iPhone 真机复测最终报告弹窗边缘滑动、跨页面返回及历史原件下载。WebKit 应用内返回已测，跨文档返回可能离开应用。

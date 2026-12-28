@@ -900,14 +900,30 @@ def pest_report(service_id):
         cur.execute('SELECT name FROM users WHERE id=%s',(v['staff'],))
         tech=cur.fetchone()[0]
         company=site_config.read(cur)['company']
-        if request.method=='GET' and 'pdf' not in request.args:
+        if request.method=='GET' and 'voided' in request.args:
+            cur.execute("""SELECT d.object_key,d.checksum,h.edition FROM documents d
+                JOIN pest_voids h ON h.document_id=d.id AND h.service_id=d.service_id
+                WHERE d.service_id=%s AND d.id=%s AND d.kind='pest' AND d.status='void'""",
+                (uid,request.args['voided']))
+            old=cur.fetchone()
+        elif request.method=='GET' and 'pdf' not in request.args:
+            cur.execute("""SELECT document_id,edition,operator_name,reason,voided_at FROM pest_voids
+                           WHERE service_id=%s ORDER BY edition DESC""",(uid,))
+            history=[dict(id=d,edition=n,operator=o,reason=r,at=a.isoformat()+'Z')
+                     for d,n,o,r,a in cur.fetchall()]
             cur.execute('''SELECT i.number,l.description FROM invoices i JOIN invoice_items l ON l.parent_id=i.id
                            WHERE i.service_id=%s AND i.status!='cancelled' ORDER BY i.issued_at DESC,l.line_no''',(uid,))
             lines=cur.fetchall()
     if request.method=='GET':
         issued=bool(prev and prev[3]=='issued')
         data=None
-        if prev:
+        if 'voided' in request.args:
+            if not old: abort(404)
+            raw=archive.get(old[0])
+            if hashlib.sha256(raw).digest()!=old[1]: abort(503)
+            headers['Content-Disposition']=f'attachment; filename="VOID-General-Pest-Report_{v["code"]}_v{old[2]}.pdf"'
+            return Response(raw,mimetype='application/pdf',headers=headers)
+        if prev and prev[3]!='void':
             raw=archive.get(prev[2])
             if hashlib.sha256(raw).digest()!=prev[4]: abort(503)
             if issued:
@@ -916,7 +932,7 @@ def pest_report(service_id):
                     return Response(raw,mimetype='application/pdf',headers=headers)
             else: data=json.loads(raw)
         if 'pdf' in request.args: abort(404)
-        return dict(revision=v['revision'],version=prev[0] if prev else '',issued=issued,
+        return dict(revision=v['revision'],version=prev[0] if prev else '',issued=issued,history=history,
                     code=v['code'],day=v['day'],time=v['time'],result=v['result'],stage=v['stage'],
                     client=dict(name=name,phone=phone,email=email or '',address=v['place']),
                     tech=tech,company=company,report=data,
@@ -925,6 +941,29 @@ def pest_report(service_id):
                                 items=[item['description'] for item in v['quoteItems']],
                                 followUp=v['plan'],photos=v['photoUrls'])),200,headers
     form=request.form
+    if form.get('action')=='void':
+        reason=form.get('reason','').strip()
+        if not reason or len(reason)>500 or form.get('confirmed')!='yes': abort(400)
+        with db() as conn,conn.cursor() as cur:
+            conn.begin()
+            actor,_=identity(cur)
+            check_write(cur,uid,form)
+            current=pest_latest(cur,uid)
+            if not current or current[3]!='issued' or current[0]!=form.get('version'): abort(409)
+            cur.execute("SELECT name FROM users WHERE id=%s",(actor,))
+            operator=cur.fetchone()[0]
+            cur.execute("SELECT COUNT(*) FROM pest_voids WHERE service_id=%s",(uid,))
+            edition=cur.fetchone()[0]+1
+            cur.execute("""UPDATE documents SET status='void', token_hash=NULL
+                WHERE id=%s AND service_id=%s AND kind='pest' AND status='issued'""",(current[0],uid))
+            if cur.rowcount!=1: abort(409)
+            cur.execute("""INSERT INTO pest_voids(document_id,service_id,edition,voided_by,operator_name,reason,voided_at)
+                VALUES(%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP(6))""",(current[0],uid,edition,actor,operator,reason))
+            ref=f"GP-{v['code']} v{edition}"
+            audit.record(cur,actor,'services','pest_void','service',uid,v['code'],
+                         'Voided final report '+ref,'作废最终报告 '+ref)
+            conn.commit()
+        return dict(voided=True),200,headers
     upload=form.get('action')=='upload'
     issue=upload or form.get('action')=='issue'
     if form.get('action') not in ('draft','issue','upload'): abort(400)

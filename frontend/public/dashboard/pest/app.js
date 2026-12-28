@@ -97,7 +97,7 @@ function initial() {
       .map((x) => x[0]);
   return {
     id,
-    reportNo: "GP-" + job.code,
+    reportNo: reportRef(),
     date: job.day,
     time: job.time,
     client: job.client,
@@ -186,7 +186,7 @@ function chooseReport(upload = false) {
     <div class="actions">${button("choose",t("Back","返回"))}<button class="primary" data-action="archiveFile" disabled>${glyph("save")}${t("Upload & lock","上传并锁定")}</button></div>` :
     option("pickFile","share",t("Upload final report","上传最终报告"),t("Use a completed PDF from your device.","从设备选择已完成的 PDF 文件。"))+
     option("wizard","file",job.report?t("Continue draft","继续填写草稿"):t("Create final report","进入最终报告流程"),t("Review service details, add photos and sign.","核对服务信息，补充照片并签名。"))}
-  </article></main>`;
+  ${upload ? "" : voidHistory()}</article></main>`;
   rails();
   if (upload) {
     const input = $("#finalFile");
@@ -470,7 +470,7 @@ function render(keep = false) {
 function state() {
   statusText.textContent = dirty
     ? t("Unsaved", "未保存")
-    : job.version
+    : job.report || (job.version && job.version !== job.history?.[0]?.id)
       ? t("Draft saved", "已保存")
       : t("New report", "新报告");
 }
@@ -682,15 +682,54 @@ async function showPDF(original) {
     throw e;
   }
 }
+function reportRef(n = job.history.length + 1) {
+  return "GP-" + job.code + (n > 1 ? "-V" + n : "");
+}
+function voidHistory() {
+  if (!job.history.length) return "";
+  return `<details class="voidHistory"><summary>${t("Voided reports","已作废报告")} (${job.history.length})</summary>
+    ${job.history.map(h => `<section><small>${t("Voided","已作废")} · ${html(reportRef(h.edition))}</small>
+    <p>${html(h.reason)}</p><small>${html(h.operator)} · ${html(new Date(h.at).toLocaleString(zh?"zh-CN":"en-AU",{timeZone:"Australia/Adelaide"}))} Adelaide</small>
+    <a download href="${endpoint}?voided=${encodeURIComponent(h.id)}">${t("Download voided PDF","下载已作废原件")}</a></section>`).join("")}</details>`;
+}
+function confirmVoid() {
+  modal.innerHTML = `<form><h3 id="voidTitle">${t("Void report?","确认作废报告？")}</h3>
+    <strong>${html(reportRef())}</strong>
+    <p>${t("The original PDF stays in Voided reports. Shared links will stop working. You can then upload or create a replacement.","原件将保存在已作废报告中，旧分享链接会失效。之后可以重新上传或生成报告。")}</p>
+    <label>${t("Reason","作废原因")}<textarea required maxlength="500" rows="3" autofocus></textarea></label>
+    <label class="confirmVoid"><input type="checkbox" required>${t("I confirm this report should be voided.","我确认作废这份报告。")}</label>
+    <div class="actions">${button("dismiss",t("Cancel","取消"))}<button class="voidConfirm" disabled>${t("Void report","确认作废")}</button></div></form>`;
+  const form = modal.querySelector("form"), reason = form.querySelector("textarea");
+  form.setAttribute("aria-labelledby","voidTitle");
+  form.oninput = () => form.querySelector(".voidConfirm").disabled =
+    !reason.value.trim() || !form.querySelector("input").checked;
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (pending || !reason.value.trim() || !form.checkValidity()) return;
+    modal.close();
+    run(async () => {
+      const body = new FormData();
+      for (const [k,v] of Object.entries({action:"void",version:job.version,revision:job.revision,reason:reason.value.trim(),confirmed:"yes"})) body.set(k,v);
+      const res = await adminFetch(endpoint,{method:"POST",body});
+      if (!res.ok) throw Error(t("Could not confirm the change. Reopen the report to check its status.","未能确认作废结果，请重新打开报告核对状态。"));
+      parent.postMessage("voided-pest", location.origin);
+      step = 0;
+      dirty = false;
+      await start();
+    });
+  };
+  modal.showModal();
+}
 function archived() {
   foot.hidden = true;
   statusText.textContent = t("Issued", "已出具");
   root.innerHTML = `<main class="issued"><article class="receipt">
-<div class="reportId"><span>${glyph("file")}</span><div><small>PDF · ${t("Final copy", "归档原件")}</small><h2>GP-${html(job.code)}</h2></div></div>
+<div class="reportId"><span>${glyph("file")}</span><div><small>PDF · ${t("Final copy", "归档原件")}</small><h2>${html(reportRef())}</h2></div></div>
 <div class="facts">${details(t("Customer", "客户"), job.client.name)}${details(t("Service date", "服务日期"), job.day.split("-").reverse().join("/"))}${details(t("Service location", "服务地址"), job.client.address)}${details(t("Technician", "技师"), job.tech)}</div>
 <div class="tools">${button("pdf", t("Print / Save PDF", "打印 / 保存 PDF"), "primary")}${button("share", t("Share", "分享"))}${button("email", t("Email", "邮件"))}</div>
 <section id="delivery" hidden></section><div id="result" role="status"></div>
-</article></main>`;
+<div class="voidRow"><button data-action="voidReport" class="voidLink">${t("Void report","作废报告")}</button></div>
+${voidHistory()}</article></main>`;
   rails();
 }
 function delivery(mode) {
@@ -714,7 +753,7 @@ function delivery(mode) {
      ? `<label>${t("Recipient email", "收件人邮箱")}<input name="recipient" type="email" required maxlength="254" autocomplete="email" value="${html(job.client.email)}"></label>
  <div class="previewMail"><small>${t("Subject", "主题")}</small><strong>X Termite | General pest report</strong>
  <p>Hello,<br><br>Your general pest report is attached as a PDF.<br><br>${html(job.company.name)}</p>
- <div>${glyph("file")} GP-${html(job.code)} · PDF</div></div>`
+ <div>${glyph("file")} ${html(reportRef())} · PDF</div></div>`
      : `<p>${t("Anyone with this link can open the PDF. Share it only with the intended recipient.", "任何持有链接的人都能打开 PDF，请只发给指定收件人。")}</p>`
  }
  <div class="sendRow">${button("cancelDelivery", t("Cancel", "取消"))}<button class="primary" type="submit">${glyph(mode)}${mail ? t("Send email", "发送邮件") : t("Copy link", "复制链接")}</button></div></form>`;
@@ -793,6 +832,7 @@ document.addEventListener("click", (e) => {
   const [action, n] = el.dataset.action.split(":");
   if (modal.open) modal.close();
   switch (action) {
+    case "voidReport": return confirmVoid();
     case "pickFile": return chooseReport(true);
     case "choose": return chooseReport();
     case "wizard": return run(beginWizard);

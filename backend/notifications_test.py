@@ -188,6 +188,22 @@ def check_pest_report(manager, assigned, other, service):
     assert ok(manager.get(path+'?pdf=1'),200).data==out.getvalue()
     ok(other.get(path+'?pdf=1'),403)
     ok(submit('draft',version,draft),409)
+    void = dict(action='void', version=issued, revision=meta['revision'], confirmed='yes', reason='Correction')
+    ok(other.post(path,data=void),403)
+    ok(assigned.post(path,data=dict(void,reason='  ')),400)
+    ok(assigned.post(path,data=dict(void,confirmed='no')),400)
+    ok(assigned.post(path,data=void),200)
+    ok(manager.post(path,data=void),409)
+    ok(app.test_client().get(link),404)
+    ok(manager.post(endpoint,json={'action':'share'}),404)
+    old = path+'?voided='+issued
+    ok(other.get(old),403)
+    assert ok(manager.get(old),200).data == out.getvalue()
+    assert ok(assigned.get(path),200).json['history'][0]['reason']=='Correction'
+    new = ok(submit('draft',issued,draft),200).json['version']
+    assert ok(submit('issue',new,out.getvalue()),200).json['version'] != issued
+    ok(manager.post(path,data=void),409)
+    assert ok(manager.get(old),200).data == out.getvalue()
     print('Pest report access, draft, conflict, PDF and lock PASS')
 
 

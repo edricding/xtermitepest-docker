@@ -184,3 +184,5 @@ GET /api/services/{id}/quote-voids returns history for the admin or assigned tec
 POST /api/services/{id}/pest-report accepts multipart action=upload, revision, version (empty without a draft) and one pdf file after Final review. Admin or assigned technician only. The server checks PDF structure, safety, 100 pages and 20 MiB. An issued report or stale version returns 409. GET with ?pdf=1 returns the original file.
 
 Final report uploads accept static page destinations for existing pages. HTTP 400 pdfError values include file, empty, invalid, encrypted, pages and restricted. Size violations return 413. Issued reports remain immutable.
+
+POST pest-report with action=void, revision, version, confirmed=yes and reason (1–500 characters). Requires the assigned technician or an administrator and the current issued version. Conflict returns 409. GET returns history newest first. Use ?voided=<document id> for the authenticated original. Keep the latest version for replacement writes even after voiding.

@@ -733,3 +733,15 @@ footer .primary {
 .methods .actions {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 .methods button {min-height:44px}
 @media(max-width:540px){.methods .method {padding:12px;gap:9px}.receipt.methods {margin:0 auto}}
+.voidRow,.voidHistory {margin-top:18px;border-top:1px solid #dbe2eb;padding-top:12px}
+.voidRow {display:flex;justify-content:flex-end}
+button.voidLink {background:white;color:#a12c25;border:1px solid #eac4bf;box-shadow:none}
+button.voidConfirm {background:#a12c25;color:white}
+dialog .confirmVoid {display:flex;align-items:center;gap:10px;min-height:44px}
+.confirmVoid input {width:20px;height:20px;margin:0}
+dialog textarea {font-size:16px}
+.voidHistory summary,.voidHistory a {cursor:pointer;line-height:1.5;padding:12px 0;font-weight:600}
+.voidHistory section {padding:14px 16px 2px;background:#f5f7fa;margin-top:8px;border-radius:6px}
+.voidHistory section small:first-child {color:#982c25;font-weight:700}
+.voidHistory a {display:block;color:#174979;text-decoration:underline}
+dialog form > p + label {display:block;margin-top:16px}
