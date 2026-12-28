@@ -36,3 +36,5 @@
 !remote_sign_test.py
 
 !report_updates.py
+!service_paper.py
+!site_visit.py
