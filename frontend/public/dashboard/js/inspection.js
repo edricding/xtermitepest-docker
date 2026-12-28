@@ -27,7 +27,7 @@ function inspectionView(v){
  <div class="${a&&staffPhone()?'ph-signed-actions':'d-flex align-items-center flex-wrap gap-3'}">${approvalStatus(v)}
  ${a?staffPhone()&&v.pdfUrl?phDocument(v,'inspection'):`<button type="button" class="btn btn-secondary d-inline-flex align-items-center gap-2" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>${desktopPdfDelivery(v,'inspection')}`:''}</div></div>
  ${quoteControls(v)}
- ${a?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
+ ${a||orderLocked(v)?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
  <strong>${tr('Remote signature','远程签署')}</strong>
  <small class="d-block mt-2">${tr('Each action replaces the previous link. Anyone with the new link can sign for 7 days and view the PDF after signing.','每次操作都会替换旧链接。持有新链接的人可在 7 天内签署，签后可查看 PDF。')}</small>
  <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
@@ -49,12 +49,12 @@ function inspectionView(v){
  <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items))}</strong></div></section>
  <section><h2>${tr('Customer approval','客户确认')}</h2>
- ${a?`<p>${esc(a.consent)}</p>`:`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
+ ${a?`<p>${esc(a.consent)}</p>`:orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
  <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${tr('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></div>`}
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:
- `<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('Sign Service Quote','电子签名')}</button>`}</section>
+ orderLocked(v)?'':`<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('Sign Service Quote','电子签名')}</button>`}</section>
  </article></div>`;
 }
 function signReport(visit){
@@ -136,7 +136,7 @@ function signReport(visit){
 }
 
 function quoteControls(v){
- const active=v.inspectionReport&&['unsigned','inspected'].includes(v.stage);
+ const active=!orderLocked(v)&&v.inspectionReport&&['unsigned','inspected'].includes(v.stage);
  if(!active&&!v.voidCount)return '';
  return `<div class="quote-tools d-print-none">
  ${v.voidCount?`<button type="button" class="btn btn-outline-primary" data-quote-history="${esc(v.id)}">${icon('history')} ${tr('Voided quotes','作废记录')} (${v.voidCount})</button>`:''}

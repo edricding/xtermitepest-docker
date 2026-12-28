@@ -145,7 +145,7 @@ def identity(cur,allow_password_change=False):
                 or (rule=='/api/services' and request.method=='POST' and payload().get('action','booking')=='booking')
                 or rule in ('/api/services/<uuid:service_id>/pest-report','/api/services/<uuid:service_id>/files/<file_id>/deliver')
                 or rule.startswith('/api/customers/')
-                or rule=='/api/services/<uuid:service_id>/quote-voids'
+                or rule in ('/api/services/<uuid:service_id>/quote-voids','/api/services/<uuid:service_id>/manage')
                 or (request.method=='GET' and rule.startswith('/api/services'))):
                 return row[0], 'admin'
             if request.method=='GET' and '/files/' in rule and rule.startswith('/api/services/'):
@@ -582,7 +582,8 @@ def availability():
     end = (today.replace(day=1)+timedelta(days=62)).replace(day=1)
     with db() as conn, conn.cursor() as cur:
         cur.execute("""SELECT DISTINCT DATE(appointment),HOUR(appointment)<12 FROM services
-                       WHERE appointment >= %s AND appointment < %s""",(today,end))
+                       WHERE appointment >= %s AND appointment < %s
+                       AND NOT EXISTS(SELECT 1 FROM service_actions sa WHERE sa.service_id=services.id AND sa.operation='cancel')""",(today,end))
         days = {}
         for day, morning in cur.fetchall():
             days.setdefault(day.isoformat(),dict(am=True,pm=True))['am' if morning else 'pm'] = False
@@ -590,14 +591,16 @@ def availability():
 
 SERVICE_SELECT = """SELECT s.id,s.code,s.customer_id,s.technician_id,s.parent_id,s.appointment,
     s.location,s.pest,s.notes,s.stage,f.result,f.next_steps,
-    (SELECT COUNT(*) FROM quote_voids q WHERE q.service_id=s.id) FROM services s
+    (SELECT COUNT(*) FROM quote_voids q WHERE q.service_id=s.id),sa.management,sa.id FROM services s
+    LEFT JOIN service_actions sa ON sa.id=(SELECT MAX(sa2.id) FROM service_actions sa2 WHERE sa2.service_id=s.id)
     LEFT JOIN final_reviews f ON s.id=f.service_id"""
 
 def service_row(row):
-    uid,code,customer,staff,parent,at,place,pest,issue,stage,result,plan,voids = row
+    uid,code,customer,staff,parent,at,place,pest,issue,stage,result,plan,voids,management,event = row
+    if not event: row=row[:-2]
     return dict(id=uid,code=code,customer=customer,staff=staff,parentVisitId=parent or '',
                 day=at.strftime('%Y-%m-%d'),time=at.strftime('%H:%M'),place=place,pest=pest,
-                issue=issue or '',stage=stage,voidCount=voids,result=result or '',plan=plan or '',
+                issue=issue or '',stage=stage,management=management or '',voidCount=voids,result=result or '',plan=plan or '',
                 revision=hashlib.sha256(repr(row if voids else row[:-1]).encode()).hexdigest())
 
 def service_audit_fields(cur,service):
@@ -655,6 +658,61 @@ def services():
                 if item['id'] in scheduled: item['scheduledElsewhere']=True
         return result
 
+def locked_service(v):
+    return v['management'] in ('held','cancelled')
+
+
+@app.post('/api/services/<uuid:service_id>/manage')
+def manage_service(service_id):
+    data=payload()
+    uid=str(service_id)
+    op=data.get('operation')
+    reason=data.get('reason','').strip()
+    if op not in ('reschedule','hold','resume','cancel') or not reason or len(reason)>500 or data.get('confirmed')!='yes':
+        abort(400)
+    with db() as conn,conn.cursor() as cur:
+        conn.begin()
+        actor,role=identity(cur)
+        if role!='admin': abort(403)
+        cur.execute(SERVICE_SELECT+' WHERE s.id=%s FOR UPDATE',(uid,))
+        row=cur.fetchone()
+        if not row: abort(404)
+        v=with_media(cur,service_row(row))
+        if data.get('revision')!=v['revision'] or v['stage'] not in ('booked','unsigned','inspected'): abort(409)
+        if v['management']=='cancelled' or (v['management']=='held')!=(op=='resume'): abort(409)
+        cur.execute('SELECT 1 FROM invoices WHERE service_id=%s UNION ALL SELECT 1 FROM final_reviews WHERE service_id=%s',(uid,uid))
+        if cur.fetchone(): abort(409)
+        before=after=row[5]
+        state={'hold':'held','cancel':'cancelled','reschedule':'rescheduled','resume':''}[op]
+        if op=='resume':
+            cur.execute("SELECT 1 FROM service_actions WHERE service_id=%s AND operation='reschedule'",(uid,))
+            if cur.fetchone(): state='rescheduled'
+        if op=='reschedule':
+            if v['stage']!='booked': abort(409)
+            stamp=data.get('day','')+' '+data.get('time','')
+            try: after=datetime.strptime(stamp,'%Y-%m-%d %H:%M')
+            except ValueError: abort(400)
+            zone=ZoneInfo('Australia/Adelaide')
+            local=after.replace(tzinfo=zone)
+            if (after.strftime('%Y-%m-%d %H:%M')!=stamp or after==before or local<=datetime.now(zone)
+                    or local.utcoffset()!=local.replace(fold=1).utcoffset()): abort(400)
+            if v['parentVisitId']:
+                cur.execute('SELECT appointment FROM services WHERE id=%s',(v['parentVisitId'],))
+                if cur.fetchone()[0]>=after: abort(409)
+            cur.execute('UPDATE services SET appointment=%s WHERE id=%s',(after,uid))
+        cur.execute("""INSERT INTO service_actions(service_id,operation,management,before_at,after_at,actor_id,reason,created_at)
+                       VALUES(%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP(6))""",(uid,op,state,before,after,actor,reason))
+        if op=='cancel':
+            notifications.resolve_subject(cur,'service.assigned',uid)
+            notifications.resolve_subject(cur,'inspection.signed',uid)
+        en,cn={'hold':('Put on hold','锁定'),'resume':('Resumed','解冻'),'cancel':('Cancelled','取消'),
+               'reschedule':('Rescheduled','改期')}[op]
+        audit.record(cur,actor,'services','service_'+op,'service',uid,v['code'],en+' '+v['code'],cn+' '+v['code'],
+                     before=dict(day=v['day'],time=v['time']),after=dict(day=after.strftime('%Y-%m-%d'),time=after.strftime('%H:%M')),reason=reason)
+        conn.commit()
+    return '',204
+
+
 @app.post('/api/services')
 @app.put('/api/services/<uuid:service_id>')
 def save_service(service_id=None):
@@ -674,6 +732,7 @@ def save_service(service_id=None):
             if not row: abort(404)
             if role!='admin' and row[3]!=actor: abort(403)
             current = with_media(cur,service_row(row))
+            if locked_service(current): abort(409)
             previous_service = service_audit_fields(cur,current)
             if data.get('revision') != current['revision']: abort(409)
             cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
@@ -686,6 +745,7 @@ def save_service(service_id=None):
             except ValueError:
                 abort(400)
             if at.year < 1000 or at.strftime('%H:%M') != data['time']: abort(400)
+            if current and at!=row[5]: abort(409)
             customer,staff = data['customer'],data['staff']
             if current and role!='admin' and staff!=actor: abort(403)
             cur.execute('SELECT id FROM customers WHERE id=%s',(customer,))
@@ -871,7 +931,7 @@ def check_write(cur,uid,data):
     if not row: abort(404)
     service=with_media(cur,service_row(row))
     if role!='admin' and actor!=service['staff']: abort(403)
-    if data.get('revision')!=service['revision']: abort(409)
+    if locked_service(service) or data.get('revision')!=service['revision']: abort(409)
     return service
 
 def pest_latest(cur,uid):
@@ -2014,6 +2074,9 @@ def sign_by_link(action):
             pdf=archive.get(key)
             if hashlib.sha256(pdf).digest()!=checksum: abort(503)
             return Response(pdf,mimetype='application/pdf',headers=headers)
+        cur.execute('SELECT management FROM service_actions WHERE service_id=%s ORDER BY id DESC LIMIT 1'+lock,(uid,))
+        management=cur.fetchone()
+        if management and management[0] in ('held','cancelled'): abort(409)
         if not valid or state[0]!='unsigned' or key: abort(410)
         r=json.loads(snapshot)
         cur.execute("SELECT object_key FROM photos WHERE service_id=%s AND phase='before' ORDER BY object_key",(uid,))

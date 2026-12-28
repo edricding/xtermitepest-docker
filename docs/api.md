@@ -186,3 +186,5 @@ POST /api/services/{id}/pest-report accepts multipart action=upload, revision, v
 Final report uploads accept static page destinations for existing pages. HTTP 400 pdfError values include file, empty, invalid, encrypted, pages and restricted. Size violations return 413. Issued reports remain immutable.
 
 POST pest-report with action=void, revision, version, confirmed=yes and reason (1–500 characters). Requires the assigned technician or an administrator and the current issued version. Conflict returns 409. GET returns history newest first. Use ?voided=<document id> for the authenticated original. Keep the latest version for replacement writes even after voiding.
+
+POST /api/services/{id}/manage requires administrator access, revision, operation (reschedule, hold, resume, cancel), confirmed=yes and a reason (1–500 characters). Reschedule requires a future Adelaide day and time before quoting. HTTP 204 on success, 409 for stale or locked transitions. Reload services after success. Management state is independent of stage.

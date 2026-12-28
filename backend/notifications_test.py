@@ -207,6 +207,30 @@ def check_pest_report(manager, assigned, other, service):
     print('Pest report access, draft, conflict, PDF and lock PASS')
 
 
+def check_management(manager,staff,customer,technician,day):
+    v=create_booking(manager,customer,technician,day)
+    url='/api/services/'+v['id']
+    def change(client,row,op,status,**extra):
+        body=dict(operation=op,revision=row['revision'],confirmed='yes',reason='Schedule test')
+        ok(client.post(url+'/manage',json={**body,**extra}),status)
+        return get_service(manager,v['id'])
+    change(staff,v,'hold',403)
+    change(manager,v,'cancel',400,reason='  ')
+    change(manager,v,'cancel',400,confirmed='no')
+    moved=change(manager,v,'reschedule',204,day=str(day),time='14:30')
+    assert moved['time']=='14:30' and moved['code']==v['code']
+    held=change(manager,moved,'hold',204)
+    change(manager,moved,'cancel',409)
+    change(manager,held,'reschedule',409,day=str(day),time='12:30')
+    ok(staff.post(url+'/archive/inspection',data=dict(revision=held['revision'])),409)
+    ok(manager.put(url,json=dict(action='booking',revision=held['revision'])),409)
+    resumed=change(manager,held,'resume',204)
+    assert resumed['management']=='rescheduled' and resumed['stage']==v['stage']
+    cancelled=change(manager,resumed,'cancel',204)
+    assert cancelled['management']=='cancelled'
+    change(manager,cancelled,'resume',409)
+
+
 def main():
     # Unauthenticated access must fail before any notification data is queried.
     anonymous = app.test_client()
@@ -834,6 +858,7 @@ def main():
     assert staff_ledger['movements'] == []
     assert all(set(row) == {'id', 'name', 'brand', 'type', 'unit', 'qty', 'price'}
                for row in staff_ledger['inventory'])
+    check_management(manager,a,customer_id,a_id,future)
     print(f'PASS notification integration tests ({run}): assignment, signed, follow-up, overdue, '
           'low stock, read state, filters, permissions, idempotency and rollback')
 

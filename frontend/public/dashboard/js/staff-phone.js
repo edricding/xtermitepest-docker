@@ -87,7 +87,7 @@ function phHome(db){
  </section>
  <div class="ph-counts">${[['tasks',labels.tasks,tasks.length],['visits/pending',tr('Follow-ups','待跟进'),follow.length],['invoices',tr('Unpaid','待收款'),bills.length]].map(([id,label,n])=>`<a href="#${id}"><b>${n}</b>${label}</a>`).join('')}</div>
  ${phHeading(tr('Next seven days','未来七天'),'calendar')}
- <div class="ph-week">${Array.from({length:7},(_,i)=>dayButton(plus(day,i),store.read(db.visits),true)).join('')}</div>${legend()}
+ <div class="ph-week">${Array.from({length:7},(_,i)=>dayButton(plus(day,i),store.read(db.visits.filter(v=>v.management!=='cancelled')),true)).join('')}</div>${legend()}
  ${phHeading(labels.tasks,'tasks')}${tasks.slice(0,3).map(v=>phRow(db,v,'tasks')).join('')||phEmpty(tr('No tasks assigned','暂无指派任务'))}
  ${phHeading(tr('Follow-ups','待跟进'),'visits/pending')}${follow.slice(0,3).map(v=>phRow(db,v,'visits')).join('')||empty()}
  ${phHeading(tr('Recent services','近期服务'),'visits')}${recent(db).slice(0,3).map(v=>phRow(db,v,'visits')).join('')||empty()}
@@ -113,8 +113,8 @@ function fieldRecordRows(db,list,bill,limit,profileMode=false){
   </a></article>`;
   const date=v.day!==lastDay?`<h2 class="fv-date">${fmt(v.day,{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</h2>`:'';
   lastDay=v.day;
-  return `${date}<article class="fv-card"><a href="#visits/detail/${encodeURIComponent(v.id)}">
-   <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${badge}</div>
+  return `${date}<article class="fv-card">${orderMenu(v)}<a href="#visits/detail/${encodeURIComponent(v.id)}">
+   <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${badge}</div>${orderBadge(v)}
    <div class="fv-line"><strong>${name}</strong>${icon('chevron-right')}</div>
    ${profileMode?'':`<div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>`}
    <div class="fv-info">${icon('map-pin')}${esc(v.place)}</div>
@@ -148,12 +148,12 @@ function phList(db){
   const list=source.filter(v=>{
    const date=bill?v.issuedOn:v.day;
    return (!f.from||date>=f.from)&&(!f.to||date<=f.to)&&(!f.states.length||f.states.includes(bill?invoiceStatus(v):stageOf(v)))&&
-    [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,fieldPest(v.pest),v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,v.cents/100].join(' ').toLowerCase().includes(term);
+    [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,fieldPest(v.pest),v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,orderLabels()[v.management],v.cents/100].join(' ').toLowerCase().includes(term);
   });
   $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(list.length===1?' result':' results',' 条');
   $('#ph-results').innerHTML=((useCards?fieldRecordRows(db,list,bill,f.limit):list.slice(0,f.limit).map(v=>phRow(db,v,page)).join(''))||phEmpty(tr('No matching records','暂无匹配记录')))+
     (list.length>f.limit?`<button class="btn btn-light w-100">${tr('Show more','加载更多')}</button>`:'');
-  const more=$('#ph-results button');
+  const more=$('#ph-results > button');
   if(more)more.onclick=()=>{f.limit+=20;draw()};
  }
  $('.ph-search input').oninput=e=>{f.q=e.target.value;f.limit=20;draw()};
@@ -183,6 +183,7 @@ function phService(db,v,c,tools,billing,history){
  <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${stages[stageOf(v)]}</span></div>
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}</div>
+ ${orderBadge(v)}${orderMenu(v)}
  <div class="ph-actions">${tools}
  ${outcomes[v.stage]?`<div class="job-files">
  <a href="${reportLink(v)}">${icon('file-text')}Service Quote</a>

@@ -123,7 +123,7 @@ function setServices(rows){
   for(const row of rows)if(row.assignedContact)contacts.set(row.customer,row.assignedContact);
   customerList=[...new Set(rows.map(v=>v.customer))].map(id=>contacts.get(id)).filter(Boolean);
  }
- store.services=rows.filter(v=>v.staff===directory.me);
+ store.services=rows.filter(v=>v.management!=="cancelled"&&v.staff===directory.me);
  document.getElementById('booking-conflict')?.dispatchEvent(new Event('schedulechange'));
 }
 async function loadServices(){
@@ -359,6 +359,7 @@ const create=(kind,id='')=>`<button class="btn btn-outline-primary" data-kind="$
 const tableLink='link-reset fs-20 py-1 px-0 justify-content-start';
 const tableButton=tableLink+' bg-transparent border-0';
 function rowAction(kind,id,adding=false,inTable=false){
+ if(kind==='visits'&&!adding&&orderLocked(serviceList.find(x=>x.id===id)||{}))return '';
  const label=adding?add[kind]:edit;
  return `<button type="button" class="${inTable?tableButton:`btn btn-soft-${adding?'success':'warning'} btn-icon btn-sm rounded-circle`}" data-kind="${kind}" data-${adding?'customer':'id'}="${esc(id)}" title="${label}" aria-label="${label}">${icon(adding?'plus':'pencil')}</button>`;
 }
@@ -385,7 +386,7 @@ function homeMenu(path,title){
   <div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" href="#${path}">${tr('View all','查看全部')}</a></div>
  </div>`;
 }
-const currentTasks=db=>recent(db).filter(v=>v.staff&&!outcomes[v.stage]).reverse();
+const currentTasks=db=>recent(db).filter(v=>!orderLocked(v)&&v.staff&&!outcomes[v.stage]).reverse();
 function dashboard(db,state){
  const todo=pending(db),week=Array.from({length:7},(_,i)=>plus(today(),i));
  const stats=[['customers',labels.customers,db.customers.length,'users'],['visits',labels.visits,db.visits.length,'clipboard-list'],['visits/pending',tr('Follow-ups','待跟进'),todo.length,'clock'],['calendar',tr('Open slots · 7 days','近七天可约时段'),week.flatMap(d=>Object.values(store.get(d,state))).filter(Boolean).length,'calendar-event']];
@@ -780,7 +781,7 @@ function orderDetails(db,v,c){
  const tech=db.accounts.find(a=>a.id===v.staff);
  const signed=approved(v),report=v.inspectionReport,reviewed=!!outcomes[v.stage]||(!v.stage&&v.done==='yes');
  const history=visitHistory(db,v);
- const button=(stage,label,symbol,primary=false,disabled=false)=>`<button type="button" class="btn ${primary?'btn-secondary':'btn-outline-primary'}" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${disabled?'disabled':''}>${icon(symbol)} ${label}</button>`;
+ const button=(stage,label,symbol,primary=false,disabled=false)=>orderLocked(v)?"":`<button type="button" class="btn ${primary?'btn-secondary':'btn-outline-primary'}" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${disabled?'disabled':''}>${icon(symbol)} ${label}</button>`;
  const viewReport=report?`<a class="btn ${signed?'btn-outline-primary':'btn-secondary'}" href="${reportLink(v)}">${icon(signed?'file-text':'writing-sign')} ${tr('View Service Quote','查看服务报价单')}</a>`:'';
  const inspect=report?'':button('inspection',inspection,'clipboard-check',true);
  const review=button('summary',summary,'checklist',signed&&!reviewed,!signed);
@@ -806,12 +807,12 @@ function orderDetails(db,v,c){
  <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
  ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
  if(staffPhone()){
-  const tools=!report?inspect:!signed?viewReport+inspect:review;
+  const tools=orderLocked(v)?viewReport:!report?inspect:!signed?viewReport+inspect:review;
   return phService(db,v,c,tools,billing,history);
  }
  return `<div class="order-detail">
  <section class="card visit-overview">
- <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v))}</div>
+ <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v))}${orderBadge(v)}${orderMenu(v)}</div>
  <div class="tools">${history?`<button class="btn btn-outline-primary" type="button" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}
  ${isAdmin()?button('booking',edit,'pencil'):''}${!report?inspect:!signed?viewReport:!reviewed?review:''}</div></div>
  <div class="card-body">
@@ -1157,7 +1158,7 @@ function serviceCard(db,v){
  <div class="tools"><h3>${esc(fmt(v.day))} · ${esc(v.time||tr('Time not recorded','时间未记录'))}</h3>
  ${statusDot(stageOf(v))}
  <a class="history-code" href="#visits/detail/${encodeURIComponent(v.id)}">${esc(v.code)} ${icon('arrow-up-right')}</a></div>
- <div class="row-actions text-muted">${rowAction('visits',v.id)}</div></header>
+ <div class="row-actions text-muted">${orderBadge(v)}${orderMenu(v)}${rowAction('visits',v.id)}</div></header>
  <div class="card-body">
  <dl class="facts">
  ${detail(pestLabel,v.pest||v.issue,'bug')}
@@ -1261,9 +1262,9 @@ function table(db){
  if(billing)return invoiceRow(db,v,cols.invoices);
  const cells=page==='accounts'?[person(v),esc(employeeCode(v)),esc(v.email),roleBadge(v.role),isAdmin()&&v.role==='staff'?boolSwitch('account',v.id,tr('Account status','账号状态')+' · '+v.name,v.active==='yes'):activeLabels[v.active]]:
  page==='customers'?[person(v)+(v.archived?` <span class="badge bg-light text-dark">${tr('Archived','已归档')}</span>`:''),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
- [`<strong>${esc(v.code)}</strong>`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
+ [`<strong>${esc(v.code)}</strong> ${orderBadge(v)}`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
  const viewLabel=tasks?tr('View details','查看详情'):tr('View service','查看服务详情');
- return `<tr data-stage="${page==='customers'?(v.archived?'archived':'active'):stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
+ return `<tr data-stage="${page==='customers'?(v.archived?'archived':'active'):stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?orderMenu(v)+documentsAction(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${page==='customers'?`<div style="width:15rem;max-width:100%">${statusFilter()}</div>`:''}
@@ -1462,6 +1463,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
  if(!isAdmin()&&(kind==='customers'||kind==='visits'&&stage==='booking'))return;
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=prefill||db[kind].find(v=>v.id===id)||{};
+ if(kind==='visits'&&orderLocked(data))return notify(orderLabels()[data.management]);
  const canReceive=isAdmin()&&['cash','transfer'].includes(data.inspectionReport?.payment||billMethod(data));
  if(stage==='invoice'){
   const hash=location.hash;
@@ -1682,7 +1684,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   f.staff.closest('.col-sm-6').after(warning);
   function checkSchedule(){
    const slot=store.period(f.time.value);
-   const booked=new Set(serviceList.filter(v=>v.id!==id&&v.staff&&v.day===f.day.value&&
+   const booked=new Set(serviceList.filter(v=>v.management!=="cancelled"&&v.id!==id&&v.staff&&v.day===f.day.value&&
      slot!=='unknown'&&store.period(v.time)===slot).map(v=>v.staff));
    for(const option of f.staff.options){
     if(booked.has(option.value))option.dataset.booked='yes';
@@ -1932,6 +1934,13 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
  modal.show();
  enhanceSelects(editor);
  releasePickers=attachPickers(editor,form,kind==='visits'&&stage==='booking'?data:null);
+ if(kind==='visits'&&stage==='booking'&&id){
+  for(const input of [form.elements.day,form.elements.time]){
+   input._flatpickr?.set('clickOpens',false);
+   (input._flatpickr?.altInput||input).disabled=true;
+  }
+  form.elements.day.parentElement.insertAdjacentHTML('beforeend','<small>'+tr('Use … → Reschedule to change the appointment.','请在订单的 … 菜单中选择改期。')+'</small>');
+ }
  }else form.elements.name.focus();
  if(kind==='customers'){
   duplicateUI=customerDuplicateUI.mount({
@@ -1960,7 +1969,7 @@ function daySchedule(db,state,appointments){
   const items=rows.map(v=>{
    const tech=db.accounts.find(a=>a.id===v.staff);
    return `<a class="entry" href="#calendar/${selected}/${v.id}">
-   <div><b>${esc(v.time)} ${esc(owner(db,v))}</b><small>${esc(v.code)}</small>
+   <div><b>${esc(v.time)} ${esc(owner(db,v))}</b>${orderBadge(v)}<small>${esc(v.code)}</small>
    <small>${icon('user')} ${esc(tech?.name||tr('Unassigned','未指派'))}</small></div>${icon('chevron-right')}</a>`;
   }).join('');
   return `<section class="schedule-group"><div class="pair"><strong>${label}</strong>
@@ -1979,7 +1988,7 @@ function calendarBounds(db){
 const todayButton=()=>`<button class="btn btn-outline-primary" data-day="${today()}">${tr('Today','今天')}</button>`;
 function calendar(db){
  const staff=isAdmin()?calendarStaff:directory.me;
- const appointments=isAdmin()&&!staff?db.visits:db.visits.filter(v=>v.staff===staff);
+ const appointments=db.visits.filter(v=>v.management!=='cancelled'&&((isAdmin()&&!staff)||v.staff===staff));
  const state=store.read(appointments);
  const {min,max}=calendarBounds(db);
  if(selected<min||selected.slice(0,7)>max.slice(0,7)){
@@ -2795,3 +2804,71 @@ async function renderEnquiries(selected){
  draw();
  if(selected)list.querySelector('.table-warning')?.scrollIntoView({block:'center'});
 }
+const orderLocked=v=>['held','cancelled'].includes(v.management);
+const orderLabels=()=>({held:tr('On hold','已锁定'),cancelled:tr('Cancelled','已取消'),rescheduled:tr('Rescheduled','已改期')});
+function orderBadge(v){
+ return v.management?`<span class="order-flag" data-state="${v.management}">${orderLabels()[v.management]}</span>`:'';
+}
+function orderMenu(v){
+ if(!isAdmin()||outcomes[v.stage]||v.invoiceNo||v.management==='cancelled')return '';
+ return `<button type="button" class="order-more" data-order-menu="${esc(v.id)}" aria-label="${tr('Manage service','管理订单')} ${esc(v.code)}" aria-haspopup="dialog">${icon('dots')}</button>`;
+}
+document.addEventListener('click',event=>{
+ const trigger=event.target.closest('[data-order-menu]');
+ if(!trigger||document.querySelector('.order-manager'))return;
+ const v=serviceList.find(row=>row.id===trigger.dataset.orderMenu);
+ if(!v||!orderMenu(v))return;
+ const dialog=document.createElement('dialog');
+ dialog.className='order-manager';
+ dialog.setAttribute('aria-labelledby','order-dialog-title');
+ document.body.append(dialog);
+ const actions={
+  reschedule:['calendar-time',tr('Reschedule','改期'),tr('Choose a new appointment in Adelaide time.','请按阿德莱德时间选择新预约。')],
+  hold:['player-pause',tr('Hold','锁定订单'),tr('Work and signing pause. The appointment stays reserved.','暂停操作和签署，保留预约时段。')],
+  resume:['player-play',tr('Resume','解冻订单'),tr('Restore access and continue where you left off.','解除锁定，继续原有流程。')],
+  cancel:['circle-x',tr('Cancel service','取消订单'),tr('This cannot be undone. Records and files will be kept.','取消后无法恢复，记录和原件将保留。')]
+ };
+ const head=title=>`<header><div><small>${esc(v.code)}</small><h2 id="order-dialog-title">${title}</h2></div><button type="button" data-dismiss aria-label="${tr('Close','关闭')}">${icon('x')}</button></header>
+ <div class="order-when">${icon('calendar-event')} ${fmt(v.day)} · ${esc(v.time)} · Adelaide</div>`;
+ let cleanup,busy=false;
+ const available=v.management==='held'?['resume']:[...(v.stage==='booked'?['reschedule']:[]),'hold','cancel'];
+ dialog.innerHTML=head(esc(owner(read(),v)))+available.map(key=>{
+  const [glyph,label,hint]=actions[key];
+  return `<button type="button" class="order-choice" data-op="${key}">${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('chevron-right')}</button>`;
+ }).join('');
+ dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ dialog.onclose=()=>{cleanup?.();dialog.remove();trigger.focus({preventScroll:true})};
+ dialog.showModal();
+ dialog.onclick=e=>{
+  if(busy)return;
+  if(e.target.closest('[data-dismiss]'))return dialog.close();
+  const op=e.target.closest('[data-op]')?.dataset.op;
+  if(!available.includes(op))return;
+  const [,label,hint]=actions[op],move=op==='reschedule';
+  dialog.innerHTML=head(label)+`<form><div class="modal-body"><p>${hint}</p>
+   ${move?`<div class="order-dates"><div><label for="move-day">${tr('New date','新日期')}</label><input class="form-control" id="move-day" name="day" type="date" value="${esc(v.day)}"></div>
+   <div><label for="move-time">${tr('New time','新时间')}</label><input class="form-control" id="move-time" name="time" type="time" value="${esc(v.time)}"></div></div><small role="status"></small>`:''}
+   <label for="order-reason">${tr('Reason','操作原因')} *</label><textarea class="form-control" id="order-reason" name="reason" rows="3" maxlength="500" required></textarea>
+   <div role="alert"></div></div><footer><button type="button" data-dismiss>${tr('Go back','返回')}</button><button type="submit" data-op-confirm="${op}" disabled>${label}</button></footer></form>`;
+  const form=dialog.querySelector('form'),f=form.elements,submit=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]');
+  if(move)cleanup=attachPickers(dialog,form,null);
+  const validate=()=>{
+   submit.disabled=busy||!f.reason.value.trim()||(move&&(!f.day.value||!f.time.value||(v.day===f.day.value&&v.time===f.time.value)));
+   if(move)form.querySelector('[role=status]').textContent=serviceList.some(x=>x.id!==v.id&&x.management!=='cancelled'&&x.staff===v.staff&&x.day===f.day.value&&store.period(x.time)===store.period(f.time.value))?tr('This technician already has a booking during this period.','该技术员在此时段已有安排。'):'';
+  };
+  form.oninput=form.onchange=validate;
+  if(!move)f.reason.focus();else dialog.querySelector('[data-dismiss]').focus();
+  form.onsubmit=async e=>{
+   e.preventDefault();validate();if(submit.disabled)return;
+   busy=true;submit.disabled=true;error.textContent='';
+   try{
+    const res=await fetch('/api/services/'+encodeURIComponent(v.id)+'/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(form)),operation:op,confirmed:'yes',revision:v.revision})});
+    if(res.status===400){error.textContent=!move?tr("Check the reason.","请检查操作原因。"):tr('Check the reason and choose a valid future time in Adelaide.','请核对原因及阿德莱德未来的有效时间。');return}
+    if(res.status!==204&&res.status!==409)throw Error();
+    await loadServices();dialog.close();render();
+    notify(res.ok?tr('Service updated','订单已更新'):tr('Order changed or unavailable. Check the latest details.','订单已更新或当前不可操作，请核对。'));
+   }catch{error.textContent=tr('Update not confirmed. Refresh before trying again.','无法确认操作结果，请先刷新核对。')}
+   finally{busy=false;validate()}
+  };
+ };
+});
