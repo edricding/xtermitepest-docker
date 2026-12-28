@@ -12,7 +12,7 @@ function makeReport(db,v){
   revision:crypto.randomUUID(),created:new Date().toISOString(),
   company:db.company||originalIssuer,customer:db.customers.find(c=>c.id===v.customer)?.name,
   technician:db.accounts.find(a=>a.id===v.staff)?.name,code:v.code,day:v.day,time:v.time,
-  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,quoteMode:v.quoteMode,items:v.quoteItems,
+  place:v.place,pest:v.pest||v.issue,diagnosis:v.diagnosis,work:v.work,payment:v.payment,validUntil:v.validUntil,quoteMode:v.quoteMode,items:v.quoteItems,
   discount:Number(v.quoteDiscount||0).toFixed(2),discountReason:v.discountReason||''
  };
 }
@@ -28,9 +28,10 @@ function inspectionView(v){
  <div class="${a&&staffPhone()?'ph-signed-actions':'d-flex align-items-center flex-wrap gap-3'}">${approvalStatus(v)}
  ${a?staffPhone()&&v.pdfUrl?phDocument(v,'inspection'):`<button type="button" class="btn btn-secondary d-inline-flex align-items-center gap-2" id="print-inspection">${icon('printer')} ${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>${desktopPdfDelivery(v,'inspection')}`:''}</div></div>
  ${quoteControls(v)}
- ${a||orderLocked(v)?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
+ ${r.expired?`<p class="alert alert-warning">${tr('Quote expired. Void and reissue to collect a signature.','报价已过期，请作废后重新报价。')}</p>`:''}
+ ${a||orderLocked(v)||r.expired?'':`<aside class="d-print-none border rounded bg-white p-3 mb-3">
  <strong>${tr('Remote signature','远程签署')}</strong>
- <small class="d-block mt-2">${tr('Each action replaces the previous link. Anyone with the new link can sign for 7 days and view the PDF after signing.','每次操作都会替换旧链接。持有新链接的人可在 7 天内签署，签后可查看 PDF。')}</small>
+ <small class="d-block mt-2">${tr('Each action replaces the previous link. Anyone with the new link can sign for up to 7 days or until the quote expires, whichever comes first, and view the PDF after signing.','每次操作都会替换旧链接。签署期限最长 7 天，且不超过报价有效期，签后可查看 PDF。')}</small>
  <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
  <button class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center gap-2 flex-grow-1 flex-sm-grow-0 px-2 px-sm-3" data-invite="copy">${icon('link')} ${tr('Copy link','复制链接')}</button>
  <button class="btn btn-secondary d-inline-flex align-items-center justify-content-center gap-2 flex-grow-1 flex-sm-grow-0 px-2 px-sm-3" data-invite="email">${icon('mail')} ${tr('Email link','邮件发送')}</button></div>
@@ -39,25 +40,26 @@ function inspectionView(v){
  <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">
  <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div>${documentQR(v.inspectionQr,v.capturing)}</header>
  <div class="report-heading"><div><h1>${inspectionTitle()}</h1>
- <strong>${esc(r.code)}</strong>
+ <strong>${esc(r.quoteNo||r.code)}</strong>
  <time datetime="${esc(r.created)}">${stamp(r.created)}</time></div>
  <div class="report-value"><small>${tr('Quoted total · AUD','报价合计 · 澳元')}</small><b>${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</b></div></div>
  <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}${info(pestLabel,r.pest)}${info(tr('Payment method','付款方式'),methods[r.payment])}</section>
- <section class="findings"><h2>${tr('Pest issues','虫害问题')}</h2><p>${esc(r.diagnosis)}</p>
+ ${r.quoteNo?`<section class="inspection-meta">${info(tr('Service ID','服务编号'),r.code)}${info(tr('Customer email','客户邮箱'),r.customerEmail)}${info(tr('Valid until','有效期至'),fmt(r.validUntil))}${info('ABN',r.company.abn)}</section>`:`<section class="findings"><h2>${tr('Pest issues','虫害问题')}</h2><p>${esc(r.diagnosis)}</p>
  <h2>${tr('Proposed treatment','建议处理方案')}</h2><p>${esc(r.work)}</p>
- <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>
+ <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>`}
  <section><h2>${tr('Quote','报价')}</h2>
  <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
  ${Number(r.discount)>0?`<div class="d-flex justify-content-between py-2"><span>${tr('Subtotal','小计')}</span><span>${money(itemSubtotal(r.items))}</span></div>
  <div class="d-flex justify-content-between gap-2 pb-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(r.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(r.discount*100))}</strong></div>`:''}
  <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong></div></section>
+ ${r.quoteNo&&r.company.gstNote?`<p>${esc(r.company.gstNote)}</p>`:''}
  <section><h2>${tr('Customer approval','客户确认')}</h2>
- ${a?`<p>${esc(a.consent)}</p>`:orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
+ ${a?`<p>${esc(a.consent)}</p>`:r.expired?'':orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
  <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${tr('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></div>`}
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:
- orderLocked(v)?'':`<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('Sign Service Quote','电子签名')}</button>`}</section>
+ orderLocked(v)||r.expired?'':`<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('Sign Service Quote','电子签名')}</button>`}</section>
  </article></div>`;
 }
 function signReport(visit){
@@ -119,14 +121,14 @@ function signReport(visit){
   setButtonBusy(button,true);
   const finish=portalBusy.begin(form,tr('Archiving signed quote','正在归档签署服务报价单'),0);
   try{
-   const page=await openServicePdf({...visit,inspectionReport:{...r,approval}},'inspection',true);
-   if(!page)throw Error(tr('Capture interrupted. Please retry.','报告生成中断，请重试。'));
+   const page=r.quoteNo?null:await openServicePdf({...visit,inspectionReport:{...r,approval}},'inspection',true);
+   if(!page&&!r.quoteNo)throw Error(tr('Capture interrupted. Please retry.','报告生成中断，请重试。'));
    const body=new FormData();
    body.set('pricingAccepted','yes');body.set('lang',zh?'zh':'en');
    body.set('name',name);body.set('consent',approval.consent);
    body.set('signature',await (await fetch(approval.image)).blob(),'signature.png');
-   body.set('qrBox',JSON.stringify(page.qrBox));
-   body.set('page',page.blob,'report.jpg');
+   if(page)body.set('qrBox',JSON.stringify(page.qrBox));
+   if(page)body.set('page',page.blob,'report.jpg');
    await saveArchive('approve',visit,body);
   }catch(err){
    setButtonBusy(button,false);

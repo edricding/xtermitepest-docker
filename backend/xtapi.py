@@ -643,7 +643,7 @@ def services():
         scope,args=('',()) if role=='admin' else (' WHERE s.technician_id=%s',(actor,))
         cur.execute(SERVICE_SELECT+scope+' ORDER BY s.appointment DESC,s.code DESC',args)
         rows = cur.fetchall()
-        result=[with_media(cur,service_row(row)) if row[9]!='booked' else service_row(row) for row in rows]
+        result=[with_media(cur,service_row(row)) for row in rows]
         if role!='admin':
             cur.execute('''SELECT DISTINCT c.id,c.name,c.phone,c.email,c.address,c.avatar
                 FROM customers c JOIN services s ON s.customer_id=c.id WHERE s.technician_id=%s''',(actor,))
@@ -688,7 +688,7 @@ def manage_service(service_id):
             cur.execute("SELECT 1 FROM service_actions WHERE service_id=%s AND operation='reschedule'",(uid,))
             if cur.fetchone(): state='rescheduled'
         if op=='reschedule':
-            if v['stage']!='booked': abort(409)
+            if v['stage']!='booked' or v.get('surveyPdf'): abort(409)
             stamp=data.get('day','')+' '+data.get('time','')
             try: after=datetime.strptime(stamp,'%Y-%m-%d %H:%M')
             except ValueError: abort(400)
@@ -738,7 +738,7 @@ def save_service(service_id=None):
             cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
             child = cur.fetchone()
         if action == 'booking':
-            if current and current['stage']!='booked': abort(409)
+            if current and (current['stage']!='booked' or current.get('surveyPdf')): abort(409)
             if any(not data.get(k) for k in ('customer','staff','day','time','place','pest')): abort(400)
             try:
                 at = datetime.strptime(data['day']+' '+data['time'],'%Y-%m-%d %H:%M')
@@ -792,7 +792,7 @@ def save_service(service_id=None):
                 if parent: notifications.sync_service_followup(cur,parent)
         else: abort(400)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
-        saved = service_row(cur.fetchone())
+        saved = with_media(cur,service_row(cur.fetchone()))
         new_service = service_audit_fields(cur,saved)
         if not current:
             action='follow_up_created' if saved['parentVisitId'] else 'created'
@@ -829,6 +829,7 @@ def save_service(service_id=None):
 
 import json
 import archive
+import site_visit
 
 @app.errorhandler(archive.ArchiveUnavailable)
 def unavailable_archive(error):
@@ -839,15 +840,22 @@ from flask import Response
 
 def with_media(cur, service):
     uid=service['id']
+    site_visit.attach(cur,service)
     cur.execute("""SELECT i.snapshot,a.signer,a.consent,a.signed_at,d.id,m.version,d.token_hash IS NOT NULL,
         (SELECT MAX(g.created_at) FROM documents g WHERE g.service_id=m.service_id AND g.kind='pest' AND g.status='issued')
         FROM service_media m JOIN inspections i ON i.id=m.inspection_id
         LEFT JOIN approvals a ON a.inspection_id=i.id LEFT JOIN documents d ON d.id=m.document_id
         WHERE m.service_id=%s""",(uid,))
     row=cur.fetchone()
-    if not row: return service
+    if not row:
+        if service.get('survey'):
+            cur.execute("SELECT id FROM photos WHERE service_id=%s AND phase='before' ORDER BY object_key",(uid,))
+            service.update(photoSet=uid,photoUrls={'before':[f'/api/services/{uid}/files/'+x[0] for x in cur.fetchall()],'after':[]})
+        return service
     snapshot,name,consent,at,doc,version,has_qr,pest_at=row
     r=json.loads(snapshot)
+    service['legacyCombined']='quoteNo' not in r
+    if not doc: r['expired']=site_visit.expired(r)
     url=f'/api/services/{uid}/files/'
     if not doc:
         r['pricingNotice']=[remote_sign.pricing_notice(r,z) for z in (False,True)]
@@ -861,7 +869,7 @@ def with_media(cur, service):
     groups={'before':[],'after':[]}
     for photo,phase in cur.fetchall(): groups[phase].append(url+photo)
     service.update(inspectionReport=r,photoSet=uid,photoUrls=groups,quoteItems=r['items'],
-        diagnosis=r['diagnosis'],work=r['work'],payment=r['payment'],quote=r['quote'],
+        diagnosis=service.get('diagnosis',r['diagnosis']),work=service.get('work',r['work']),payment=r['payment'],quote=r['quote'],
         revision=hashlib.sha256((service['revision']+version).encode()).hexdigest())
     return service
 
@@ -875,7 +883,7 @@ def service_file(service_id,file_id):
                 ON m.inspection_id=a.inspection_id WHERE m.service_id=%s""",(uid,))
         else:
             cur.execute("""SELECT object_key FROM photos WHERE service_id=%s AND id=%s AND phase IN ('before','after')
-                UNION ALL SELECT object_key FROM documents WHERE service_id=%s AND id=%s AND kind IN ('inspection','invoice')""",
+                UNION ALL SELECT object_key FROM documents WHERE service_id=%s AND id=%s AND kind IN ('inspection','invoice','survey')""",
                 (uid,file_id,uid,file_id))
         row=cur.fetchone()
         if not row: abort(404)
@@ -902,7 +910,8 @@ def report_snapshot(cur,service,data):
         if not isinstance(r,dict) or not isinstance(r['items'],list) or not r['items']: abort(400)
         if r.get('quoteMode') not in ('onsite','remote'): abort(400)
         if r['payment'] not in ('transfer','cash'): abort(400)
-        fields=[r['diagnosis'],r['work'],*(r['company'][k] for k in ('name','phone','email'))]
+        r.update(diagnosis='',work='')
+        fields=[*(r['company'][k] for k in ('name','phone','email'))]
         if not all(isinstance(x,str) and x.strip() for x in fields): abort(400)
         cents=0
         for item in r['items']:
@@ -923,7 +932,7 @@ def report_snapshot(cur,service,data):
     customer,tech=cur.fetchone()
     report={k:service[k] for k in ('code','day','time','place','pest')}
     report.update({k:r[k] for k in ('diagnosis','work','payment','items','company','quoteMode')})
-    report['company']=site_config.read(cur)['company']
+    report.update(site_visit.quote_meta(cur,service,r))
     report.update(discount=f'{discount/100:.2f}',discountReason=reason,
                   customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
                   revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
@@ -1003,6 +1012,7 @@ def pest_report(service_id):
                     tech=tech,company=company,report=data,
                     source=dict(invoice=lines[0][0] if lines else '',invoiceItems=[line[1] for line in lines],
                                 pest=v['pest'],inspection=v['diagnosis'],proposal=v['work'],
+                                survey={k:v.get('survey',{}).get(k,'') for k in ('findings','areas','activity','safety','conditions')},
                                 items=[item['description'] for item in v['quoteItems']],
                                 followUp=v['plan'],photos=v['photoUrls'])),200,headers
     form=request.form
@@ -1120,6 +1130,7 @@ def quote_voids(service_id):
             cur.execute("SELECT object_key FROM photos WHERE service_id=%s AND phase='before' ORDER BY object_key",(uid,))
             keys=[x[0] for x in cur.fetchall()]
     if unsigned:
+        if report.get('quoteNo'): keys=[]
         key,checksum=remote_sign.build(report,keys,None,None,None)
     with db() as conn,conn.cursor() as cur:
         conn.begin()
@@ -1141,7 +1152,9 @@ def quote_voids(service_id):
                        VALUES(%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP(6))""",(rid,uid,doc,actor,operator,reason))
         cur.execute('DELETE FROM service_media WHERE service_id=%s AND inspection_id=%s',(uid,rid))
         if not cur.rowcount: abort(409)
-        cur.execute("UPDATE photos SET phase='old-before' WHERE service_id=%s AND phase='before'",(uid,))
+        if v.get('legacyCombined'):
+            cur.execute("UPDATE photos SET phase='old-before' WHERE service_id=%s AND phase='before'",(uid,))
+        cur.execute("UPDATE site_visits SET started_at=NULL,started_by=NULL WHERE service_id=%s",(uid,))
         cur.execute("UPDATE services SET stage='booked' WHERE id=%s",(uid,))
         notifications.resolve_subject(cur,'inspection.signed',uid)
         audit.record(cur,actor,'services','quote_voided','service',uid,v['code'],
@@ -1158,13 +1171,22 @@ def save_archive(service_id,action):
     with db() as conn,conn.cursor() as cur:
         identity(cur)
         data=request.form
+        if action in ('survey','survey-draft','survey-void','start'): conn.begin()
         service=check_write(cur,uid,data)
+        if action in ('survey','survey-draft','survey-void','start'):
+            actor,_=identity(cur)
+            site_visit.apply(cur,service,actor,action,data)
+            cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
+            saved=with_media(cur,service_row(cur.fetchone()))
+            conn.commit()
+            return saved
         if action=='inspection':
             if service['stage']!='booked': abort(409)
             report,cents=report_snapshot(cur,service,data)
             stage='unsigned'
         elif action=='approve':
             if service['stage']!='unsigned' or not service.get('inspectionReport'): abort(409)
+            if site_visit.expired(service['inspectionReport']): abort(410)
             name=data.get('name','').strip()
             if data.get('pricingAccepted')!='yes': abort(400)
             consent=remote_sign.signed_terms(service['inspectionReport'],data.get('lang')=='zh')
@@ -1172,16 +1194,22 @@ def save_archive(service_id,action):
             stage='inspected'
         elif action=='summary':
             stage=data.get('stage')
-            if not service.get('pdfUrl'): abort(409)
+            if not service.get('pdfUrl') or not (service.get('legacyCombined') or
+                    (service.get('startedAt') and service.get('surveyPdf'))): abort(409)
             cur.execute('SELECT id FROM services WHERE parent_id=%s',(uid,))
             if cur.fetchone(): abort(409)
             if stage not in ('closed','followup','revisit') or not data.get('result','').strip(): abort(400)
         else: abort(404)
     # Do not hold MySQL locks or a connection during object uploads.
     if action=='approve':
-        doc,signature,pdf,checksum,token_hash=archive.signed(service,request.files,data.get('qrBox'))
+        if service['inspectionReport'].get('quoteNo'):
+            doc=uuid.uuid4().hex
+            signature,pdf,checksum,token_hash=remote_sign.build(service['inspectionReport'],[],name,consent,datetime.utcnow())
+        else:
+            doc,signature,pdf,checksum,token_hash=archive.signed(service,request.files,data.get('qrBox'))
     else:
         phase='before' if action=='inspection' else 'after'
+        if action=='inspection' and request.files.getlist('photos'): abort(400)
         photos=archive.photos(service,phase,request.files.getlist('photos'))
     with db() as conn,conn.cursor() as cur:
         conn.begin()
@@ -1194,6 +1222,7 @@ def save_archive(service_id,action):
         if action=='inspection':
             cur.execute('SELECT COALESCE(MAX(revision),0)+1 FROM inspections WHERE service_id=%s',(uid,))
             number=cur.fetchone()[0]
+            report['quoteNo']=site_visit.number(cur,'Q')
             cur.execute("""INSERT INTO inspections(id,service_id,revision,findings,proposal,quote_cents,payment_method,snapshot)
                            VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",(report['revision'],uid,number,report['diagnosis'],
                            report['work'],cents,report['payment'],json.dumps(report)))
@@ -1201,6 +1230,7 @@ def save_archive(service_id,action):
             cur.execute("""INSERT INTO service_media(service_id,inspection_id,version) VALUES(%s,%s,%s)
                 ON DUPLICATE KEY UPDATE inspection_id=VALUES(inspection_id),version=VALUES(version)""",(uid,report['revision'],version))
         elif action=='approve':
+            if site_visit.expired(service['inspectionReport']): abort(410)
             cur.execute("""INSERT INTO approvals(inspection_id,signer,consent,signature_object,signed_at)
                 VALUES(%s,%s,%s,%s,UTC_TIMESTAMP())""",(service['inspectionReport']['revision'],name,consent,signature))
             cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
@@ -1214,7 +1244,7 @@ def save_archive(service_id,action):
                 VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE result=VALUES(result),
                 outcome=VALUES(outcome),next_steps=VALUES(next_steps)""",(uid,data['result'],stage,data.get('plan','')))
             cur.execute('UPDATE service_media SET version=%s WHERE service_id=%s',(version,uid))
-        if action!='approve':
+        if action=='summary':
             cur.execute("UPDATE photos SET phase=CONCAT('old-',phase) WHERE service_id=%s AND phase=%s",(uid,phase))
             cur.executemany('INSERT INTO photos(id,service_id,phase,object_key) VALUES(%s,%s,%s,%s)',photos)
         cur.execute('UPDATE services SET stage=%s WHERE id=%s',(stage,uid))
@@ -1370,7 +1400,7 @@ def document_qr(service_id,file_id):
 def active_document(cur, file_id, service_id):
     cur.execute("""SELECT object_key,checksum,kind,token_hash,(SELECT code FROM services WHERE id=documents.service_id) FROM documents
         WHERE id=%s AND service_id=%s AND token_hash IS NOT NULL AND
-        ((kind='inspection' AND status='signed') OR (kind IN ('invoice','pest') AND status='issued'))""",
+        ((kind='inspection' AND status='signed') OR (kind IN ('invoice','pest','survey') AND status='issued'))""",
         (file_id,service_id))
     row=cur.fetchone()
     if not row: abort(404)
@@ -1383,7 +1413,7 @@ def pdf_signer(secret):
 
 
 def document_filename(kind,code):
-    prefix={'pest':'General-Pest-Report','inspection':'Service-Quote','invoice':'Invoice'}[kind]
+    prefix={'survey':'Pest-Inspection-Report','pest':'General-Pest-Report','inspection':'Service-Quote','invoice':'Invoice'}[kind]
     return prefix+'_'+re.sub('[^A-Za-z0-9_-]','_',code)+'.pdf'
 
 
@@ -1398,7 +1428,7 @@ def deliver_document(service_id,file_id):
     data=request.get_json()
     if not isinstance(data,dict): abort(400)
     uid,doc=str(service_id),file_id
-    if not re.fullmatch('[a-f0-9]{32}',doc): abort(404)
+    if not re.fullmatch('(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})',doc): abort(404)
     with db() as conn,conn.cursor() as cur:
         check_file_access(cur,uid)
         # Provision a private signing key on demand, including reports archived before sharing.
@@ -1419,7 +1449,7 @@ def deliver_document(service_id,file_id):
     from email.headerregistry import Address
     config=mailer.configuration(site)
     prefs=mailer.preferences(site)
-    title={'invoice':'Invoice','pest':'General pest report','inspection':'Signed Service Quote'}[row[2]]
+    title={'survey':'Pest inspection report','invoice':'Invoice','pest':'General pest report','inspection':'Signed Service Quote'}[row[2]]
     msg=EmailMessage()
     msg['From']=Address(prefs['name'],addr_spec=config['sender'])
     if prefs['reply']: msg['Reply-To']=Address(addr_spec=prefs['reply'])
@@ -1435,7 +1465,7 @@ def deliver_document(service_id,file_id):
 def view_document(service_id,file_id,token):
     from itsdangerous import BadData
     uid,doc=str(service_id),file_id
-    if not re.fullmatch('[a-f0-9]{32}',doc): abort(404)
+    if not re.fullmatch('(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})',doc): abort(404)
     with db() as conn,conn.cursor() as cur:
         row=active_document(cur,doc,uid)
     try:
@@ -2027,6 +2057,7 @@ def invite_inspection(service_id):
         service=check_write(cur,uid,data)
         if service['stage']!='unsigned': abort(409)
         report=service['inspectionReport']
+        if site_visit.expired(report): abort(410)
         cur.execute('SELECT email FROM customers WHERE id=%s',(service['customer'],))
         address=cur.fetchone()[0] or ''
         contact_hash=digest(address)
@@ -2037,10 +2068,15 @@ def invite_inspection(service_id):
             if len(address)>254 or not re.fullmatch(r'[-A-Za-z0-9_+]+(?:[.][-A-Za-z0-9_+]+)*@(?:[A-Za-z0-9-]+[.])+[A-Za-z]{2,}',address):
                 return {'error':'invalid_email'},400
         site=site_config.read(cur)
+        cutoff=datetime.utcnow()+timedelta(days=7)
+        if report.get('validUntil'):
+            from datetime import timezone
+            until=datetime.fromisoformat(report['validUntil'])+timedelta(days=1)
+            cutoff=min(cutoff,until.replace(tzinfo=site_visit.ZONE).astimezone(timezone.utc).replace(tzinfo=None))
         cur.execute("""INSERT INTO inspection_links(inspection_id,token_hash,expires_at,recipient,contact_hash)
-            VALUES(%s,%s,UTC_TIMESTAMP()+INTERVAL 7 DAY,%s,%s)
+            VALUES(%s,%s,%s,%s,%s)
             ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),expires_at=VALUES(expires_at),
-            recipient=VALUES(recipient),contact_hash=VALUES(contact_hash)""",(report['revision'],digest(token),address,contact_hash))
+            recipient=VALUES(recipient),contact_hash=VALUES(contact_hash)""",(report['revision'],digest(token),cutoff,address,contact_hash))
         audit.record(cur,actor,'services','inspection_invited','service',uid,service['code'],
                      'Created remote signing link','生成远程签署链接')
         conn.commit()
@@ -2084,10 +2120,15 @@ def sign_by_link(action):
         if management and management[0] in ('held','cancelled'): abort(409)
         if not valid or state[0]!='unsigned' or key: abort(410)
         r=json.loads(snapshot)
+        if site_visit.expired(r): abort(410)
         cur.execute("SELECT object_key FROM photos WHERE service_id=%s AND phase='before' ORDER BY object_key",(uid,))
         keys=[row[0] for row in cur.fetchall()]
+        if r.get('quoteNo'): keys=[]
         if action=='view':
             public={k:r[k] for k in ('code','day','time','customer','place','technician','pest','diagnosis','work','payment','quote')}
+            if r.get('quoteNo'):
+                public.update({k:r[k] for k in ('quoteNo','validUntil','quoteDate','customerEmail')})
+                public.update(abn=r['company'].get('abn',''),gstNote=r['company'].get('gstNote',''))
             public.update(discount=r.get('discount','0.00'),discountReason=r.get('discountReason',''))
             public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]
             public.update(photos=len(keys),pricingNotice=[remote_sign.pricing_notice(r,z) for z in (False,True)],terms=[remote_sign.consent(r,z) for z in (False,True)],
@@ -2110,7 +2151,7 @@ def sign_by_link(action):
         current=cur.fetchone()[0] or ''
         if digest(current)!=(contact_hash or digest(address)): address=''
         sig,pdf,checksum,qr=remote_sign.build(r,keys,name,terms,at)
-        doc=str(uuid.uuid4())
+        doc=uuid.uuid4().hex
         cur.execute("""INSERT INTO approvals(inspection_id,signer,consent,signature_object,signed_at)
                        VALUES(%s,%s,%s,%s,%s)""",(r['revision'],name,terms,sig,at))
         cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status,token_hash)

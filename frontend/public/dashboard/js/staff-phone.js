@@ -180,7 +180,7 @@ function phList(db){
 function phService(db,v,c,tools,billing,history){
  const signed=approved(v),r=v.inspectionReport;
  return `<article class="order-detail ph-service">
- <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${stages[stageOf(v)]}</span></div>
+ <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${visitStageLabels(v)[stageOf(v)]}</span></div>
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}</div>
  ${orderBadge(v)}${orderMenu(v)}
@@ -195,11 +195,11 @@ function phService(db,v,c,tools,billing,history){
  ${c.email?`<a href="mailto:${esc(c.email)}">${icon('mail')} ${esc(c.email)}</a>`:''}
  <p>${esc(v.issue||'—')}</p>
  ${history?`<button class="btn btn-light" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}</section>
- ${r?`<section class="ph-sheet"><div class="ph-line"><h2>${inspection}</h2>${approvalStatus(v)}</div>
- <b>${tr('Pest issues','虫害问题')}</b><p>${esc(r.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(r.work)}</p>
- ${signed?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
+ ${v.legacyCombined||v.surveyPdf?`<section class="ph-sheet"><div class="ph-line"><h2>${v.legacyCombined?inspection:surveyTitle()}</h2>${v.legacyCombined?approvalStatus(v):''}</div>
+ <b>${tr('Pest issues','虫害问题')}</b><p>${esc(v.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(v.work)}</p>
+ ${signed&&v.legacyCombined?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
  </section>`:''}
- ${quoteControls(v)}
+ ${v.legacyCombined?quoteControls(v):''}
  ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
  <div class="photos">${photoCards(v.photoSet)}</div>
  ${outcomes[v.stage]?'':pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;
@@ -220,7 +220,7 @@ function phDocument(v,type){
 async function phDeliver(btn){
  const {service,doc,file}=btn.closest('[data-doc][data-service][data-file]').dataset;
  const db=read(),v=doc==='invoice'?invoices(db).find(x=>x.id===service&&x.invoicePdf===file):db.visits.find(x=>x.id===service);
- const path=doc==='pest'&&v?.pestIssuedAt?pestPreview(v):doc==='invoice'?v?.invoicePdf:v?.pdfUrl;
+ const path=doc==='survey'?v?.surveyPdf:doc==='pest'&&v?.pestIssuedAt?pestPreview(v):doc==='invoice'?v?.invoicePdf:v?.pdfUrl;
  if(!path||path!==file)return notify(tr('PDF unavailable','PDF 暂不可用'));
  const action=btn.dataset.delivery;
  async function deliver(recipient){
@@ -270,7 +270,7 @@ async function phDeliver(btn){
 }
 
 function documentLabel(v,doc){
- return doc==='pest'?tr('General Pest Report','一般除虫报告')+' · GP-'+v.code:doc==='invoice'?tr('Invoice','发票')+' · '+v.invoiceNo:inspectionTitle()+' · '+v.code;
+ return doc==='survey'?surveyTitle()+' · '+v.survey.number:doc==='pest'?tr('General Pest Report','一般除虫报告')+' · GP-'+v.code:doc==='invoice'?tr('Invoice','发票')+' · '+v.invoiceNo:inspectionTitle()+' · '+v.code;
 }
 function phShare(visit,customer,deliver,doc){
  editor.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -307,7 +307,7 @@ function fieldDocuments(db,visit){
  const files=[];
  function add(row,type,ref,date,state,status,file,href){
   const bill=type==='invoice';
-  const title=bill?'Invoice':type==='pest'?'General Pest Report':inspectionTitle();
+  const title=type==='survey'?'Pest Inspection Report':bill?'Invoice':type==='pest'?'General Pest Report':inspectionTitle();
   const canPreview=file&&state!=='cancelled';
   const pdf='#visits/pdf/'+id+'/'+type+(bill?'/'+encodeURIComponent(ref):'');
   files.push(`<article class="fd-file">
@@ -318,11 +318,13 @@ function fieldDocuments(db,visit){
    <div class="fd-actions ph-doc-actions" data-doc="${type}" data-service="${esc(visit.id)}" data-file="${esc(file||'')}">
     ${canPreview?`<button type="button" data-delivery="view">${icon('file-type-pdf')} View PDF</button>`:`<a href="${pdf}" target="_blank" rel="noopener">${icon('file-type-pdf')} View PDF</a>`}
     ${canPreview?pdfDeliveryButtons(true):''}
-    ${type==='pest'?'':`<a class="fd-details" href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>`}
+     ${['survey','pest'].includes(type)?'':`<a class="fd-details" href="${href}">${icon('chevron-right')} ${bill?'Invoice details':'View report'}</a>`}
    </div></article>`);
  }
  const r=visit.inspectionReport;
- if(r)add(visit,'inspection',r.code,new Date(r.created).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),approved(visit)?'closed':'open',approved(visit)?'Signed':'Awaiting signature',visit.pdfUrl,reportLink(visit));
+ if(r)add(visit,'inspection',r.quoteNo||r.code,new Date(r.created).toLocaleDateString('en-AU',{timeZone:'Australia/Adelaide',dateStyle:'medium'}),approved(visit)?'closed':'open',approved(visit)?'Signed':'Awaiting signature',visit.pdfUrl,reportLink(visit));
+ if(visit.surveyPdf)add(visit,'survey',visit.survey.number,fmt(visit.survey.date),'closed','Completed',visit.surveyPdf,'');
+ if(visit.surveyHistory?.length)files.push(surveyHistory(visit));
  for(const b of invoices(db).filter(x=>x.id===visit.id)){
   const state=invoiceStatus(b);
   add(b,'invoice',b.invoiceNo,fmt(b.issuedOn),state,billingStates[state],b.invoicePdf,invoiceLink(b));
@@ -380,7 +382,7 @@ async function viewFieldPDF(path,doc,v){
   const blob=await res.blob();
   if(!reader.open)return;
   download.href=url=URL.createObjectURL(blob);
-  download.download=({inspection:'Service-Quote',invoice:'Invoice',pest:'General-Pest-Report'})[doc]+'_'+v.code+'.pdf';
+  download.download=({survey:'Pest-Inspection-Report',inspection:'Service-Quote',invoice:'Invoice',pest:'General-Pest-Report'})[doc]+'_'+v.code+'.pdf';
   download.hidden=false;
   const lib=await import('./vendor/pdfjs/pdf.min.js');
   lib.GlobalWorkerOptions.workerSrc=new URL('js/vendor/pdfjs/pdf.worker.min.js',document.baseURI).href;

@@ -39,14 +39,15 @@ function render(){
  <div class="muted">${esc(r.code)} · ${new Date(r.day+'T12:00').toLocaleDateString(zh?'zh-CN':'en-AU',{year:'numeric',month:'short',day:'numeric'})} · ${esc(r.time)}</div>
  <section class="summary"><small>${t('Customer','客户')}</small><strong>${esc(r.customer)}</strong><p>${esc(r.place)}</p>
  <div class="row"><div><small>${t('Technician','技术员')}</small>${esc(r.technician)}</div><div><small>${t('Pest type','虫害类型')}</small><b>${esc(r.pest)}</b></div></div></section>
+ ${r.quoteNo?`<section><h2>${esc(r.quoteNo)}</h2><p>${t('Quote date','报价日期')} · ${esc(r.quoteDate)}<br>${t('Valid until','有效期至')} · ${esc(r.validUntil)}<br>${esc(r.customerEmail||'')}</p></section>`:`
  ${section(t('Pest issues','虫害问题'),r.diagnosis)}
- ${section(t('Proposed treatment','处理方案'),r.work)}
+ ${section(t('Proposed treatment','处理方案'),r.work)}`}
  ${r.photos?`<section><h2>${t('Before treatment','处理前照片')}</h2><div class="photos">${photos.map(src=>`<img alt="${t('Before treatment','处理前照片')}" src="${src}">`).join('')}</div></section>`:''}
  <section><h2>${t('Quote','报价')}</h2>${r.items.map(i=>`<div class="row"><span>${esc(i.description)}<small>${esc(i.qty)} × $${Number(i.unit).toFixed(2)}</small></span><span>$${(i.qty*i.unit).toFixed(2)}</span></div>`).join('')}
  ${Number(r.discount)>0?`<div class="row"><span>${t('Subtotal','小计')}</span><span>$${((Math.round(r.quote*100)+Math.round(r.discount*100))/100).toFixed(2)}</span></div>
  <div class="row"><span style="overflow-wrap:anywhere">${t('Discount','折扣')}<small>${esc(r.discountReason)}</small></span><strong style="white-space:nowrap">−$${esc(r.discount)}</strong></div>`:''}
  <div class="row"><span>${t('Payment method','付款方式')}</span><span>${r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账')}</span></div></section>
- <section class="muted">${esc(r.company.name)}<br>${esc(r.company.phone)} · ${esc(r.company.email)}</section>
+ <section class="muted">${r.gstNote?esc(r.gstNote)+'<br>':''}${esc(r.company.name)}${r.abn?' · ABN '+esc(r.abn):''}<br>${esc(r.company.phone)} · ${esc(r.company.email)}</section>
  <section class="quote-notice"><p>${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="agree"><input id="price-ack" type="checkbox">${t('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></section>
  <footer><div><span><small>${t('TOTAL · AUD','总计 · 澳元')}</small><strong>$${esc(r.quote)}</strong></span>

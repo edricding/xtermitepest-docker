@@ -12,6 +12,12 @@ import archive, audit, mailer, notifications, site_config
 
 def pricing_notice(r, zh):
     mode = r.get('quoteMode')
+    if r.get('quoteNo'):
+        if zh:
+            origin='远程报价未经现场勘测，方案与费用可能按现场情况调整。' if mode=='remote' else '现场报价。'
+            return origin+'报价依据已提供的信息及报价时已知的现场情况，仅供参考。最终价格以实际施工与验收为准。额外工作或费用将在施工前与您确认。'
+        origin='Remote quote. No site inspection at quotation. Treatment and cost may change after inspection. ' if mode=='remote' else 'On-site quote. '
+        return origin+'This estimate reflects the information provided and conditions known at quotation. Final pricing depends on the work and final review. We will confirm extra work and charges with you before proceeding.'
     if zh:
         title = {'onsite':'现场勘探报价','remote':'远程报价'}.get(mode,'报价说明')
         extra = '远程报价以现场实际情况为准，费用可能调整。' if mode == 'remote' else ''
@@ -60,76 +66,81 @@ def build(report, keys, signer, terms, signed_at):
         png=io.BytesIO()
         mark.save(png,'PNG')
         tile,qr_hash=archive.make_qr()
-    pages=[]
-    ink='#19283b'
-    font='/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
-    body=ImageFont.truetype(font,26)
-    bold=ImageFont.truetype('DejaVuSans-Bold.ttf',26)
-    def page():
-        img=Image.new('RGB',(1240,1754),'white')
-        pages.append(img)
-        d=ImageDraw.Draw(img)
-        d.rectangle((70,62,82,100),fill='#efa137')
-        d.text((100,64),'SERVICE QUOTE   /   VOID - UNSIGNED' if unsigned else 'SERVICE QUOTE',font=bold,fill=ink)
-        d.text((1160,64),report['code'],anchor='rt',font=body,fill=ink)
-        d.text((70,1670),'X TERMITE   /   '+str(len(pages)),font=bold,fill=ink)
-        return d,140
-    draw,y=page()
-    def room(h):
-        nonlocal draw,y
-        if y+h>1620: draw,y=page()
-    def line(value,heading=False):
-        nonlocal y
-        face=bold if heading else body
-        if heading: y+=14
-        for part in str(value).splitlines():
-            while part:
-                n=min(len(part),90)
-                while n>1 and face.getlength(part[:n])>1090: n-=1
-                if n<len(part) and part[n-1].isascii() and part[n].isascii() and part[n-1].isalnum() and part[n].isalnum():
-                    n=part.rfind(" ",0,n)+1 or n
-                room(86 if heading else 42)
-                draw.text((70,y),part[:n],font=face,fill=ink if heading else '#344258')
-                y+=41
-                part=part[n:]
-    c=report['company']
-    line(c['name']+'   |   '+c['phone']+'   |   '+c['email'])
-    for title,key in [('Customer','customer'),('Service address','place'),('Technician','technician'),
-                      ('Pest type','pest'),('Pest issues','diagnosis'),('Proposed treatment','work')]:
-        line(title,True)
-        line(report[key])
-        if key=='place': line(report['day']+'   '+report['time']+'   Adelaide')
-    line('Quote / AUD',True)
-    for item in report['items']:
-        line(f"{item['description']}    {item['qty']} x ${item['unit']}")
-    if float(report.get('discount',0)):
-        from decimal import Decimal
-        line(f"Subtotal AUD ${Decimal(report['quote'])+Decimal(report['discount']):.2f}")
-        line('Discount -AUD $'+report['discount']+'   '+report['discountReason'])
-    line('Total AUD $'+report['quote']+'   /   '+('Cash' if report['payment']=='cash' else 'Bank transfer'),True)
-    for key in keys:
-        with Image.open(io.BytesIO(archive.get(key))) as pic:
-            pic.thumbnail((1030,480))
-            photo=ImageOps.exif_transpose(pic)
-            photo.thumbnail((1030,480))
-            room(photo.height+80)
-            line('Before treatment',True)
-            pages[-1].paste(photo,(70,y))
-            y+=photo.height+16
-    if not unsigned:
-        room(620)
-        line('Electronic approval',True)
-        line(terms)
-        line(signer)
-        line(signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'))
-        room(210)
-        mark=mark.crop(bounds)
-        mark.thumbnail((610,180))
-        pages[-1].paste(mark,(70,y))
-        pages[-1].paste(tile.resize((200,200),Image.Resampling.NEAREST),(960,y))
-    buf=io.BytesIO()
-    pages[0].save(buf,'PDF',resolution=150,quality=92,save_all=True,append_images=pages[1:])
-    pdf=buf.getvalue()
+    if report.get('quoteNo'):
+        from service_paper import paper
+        approval=None if unsigned else (signer,signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'),mark.crop(bounds),tile,consent(report, '我已' in (terms or '')))
+        pdf=paper(dict(report,notice=pricing_notice(report,'我已' in (terms or ''))),approval=approval)
+    else:
+        pages=[]
+        ink='#19283b'
+        font='/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
+        body=ImageFont.truetype(font,26)
+        bold=ImageFont.truetype('DejaVuSans-Bold.ttf',26)
+        def page():
+            img=Image.new('RGB',(1240,1754),'white')
+            pages.append(img)
+            d=ImageDraw.Draw(img)
+            d.rectangle((70,62,82,100),fill='#efa137')
+            d.text((100,64),'SERVICE QUOTE   /   VOID - UNSIGNED' if unsigned else 'SERVICE QUOTE',font=bold,fill=ink)
+            d.text((1160,64),report['code'],anchor='rt',font=body,fill=ink)
+            d.text((70,1670),'X TERMITE   /   '+str(len(pages)),font=bold,fill=ink)
+            return d,140
+        draw,y=page()
+        def room(h):
+            nonlocal draw,y
+            if y+h>1620: draw,y=page()
+        def line(value,heading=False):
+            nonlocal y
+            face=bold if heading else body
+            if heading: y+=14
+            for part in str(value).splitlines():
+                while part:
+                    n=min(len(part),90)
+                    while n>1 and face.getlength(part[:n])>1090: n-=1
+                    if n<len(part) and part[n-1].isascii() and part[n].isascii() and part[n-1].isalnum() and part[n].isalnum():
+                        n=part.rfind(" ",0,n)+1 or n
+                    room(86 if heading else 42)
+                    draw.text((70,y),part[:n],font=face,fill=ink if heading else '#344258')
+                    y+=41
+                    part=part[n:]
+        c=report['company']
+        line(c['name']+'   |   '+c['phone']+'   |   '+c['email'])
+        for title,key in [('Customer','customer'),('Service address','place'),('Technician','technician'),
+                          ('Pest type','pest'),('Pest issues','diagnosis'),('Proposed treatment','work')]:
+            line(title,True)
+            line(report[key])
+            if key=='place': line(report['day']+'   '+report['time']+'   Adelaide')
+        line('Quote / AUD',True)
+        for item in report['items']:
+            line(f"{item['description']}    {item['qty']} x ${item['unit']}")
+        if float(report.get('discount',0)):
+            from decimal import Decimal
+            line(f"Subtotal AUD ${Decimal(report['quote'])+Decimal(report['discount']):.2f}")
+            line('Discount -AUD $'+report['discount']+'   '+report['discountReason'])
+        line('Total AUD $'+report['quote']+'   /   '+('Cash' if report['payment']=='cash' else 'Bank transfer'),True)
+        for key in keys:
+            with Image.open(io.BytesIO(archive.get(key))) as pic:
+                pic.thumbnail((1030,480))
+                photo=ImageOps.exif_transpose(pic)
+                photo.thumbnail((1030,480))
+                room(photo.height+80)
+                line('Before treatment',True)
+                pages[-1].paste(photo,(70,y))
+                y+=photo.height+16
+        if not unsigned:
+            room(620)
+            line('Electronic approval',True)
+            line(terms)
+            line(signer)
+            line(signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'))
+            room(210)
+            mark=mark.crop(bounds)
+            mark.thumbnail((610,180))
+            pages[-1].paste(mark,(70,y))
+            pages[-1].paste(tile.resize((200,200),Image.Resampling.NEAREST),(960,y))
+        buf=io.BytesIO()
+        pages[0].save(buf,'PDF',resolution=150,quality=92,save_all=True,append_images=pages[1:])
+        pdf=buf.getvalue()
     base=archive.prefix(report)+'/initial-inspection/'+archive.batch_id()
     if unsigned:
         return archive.put(base+"/void-unsigned.pdf",pdf,"application/pdf"),hashlib.sha256(pdf).digest()

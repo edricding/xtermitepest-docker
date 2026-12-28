@@ -29,6 +29,11 @@ def write(cur,section,data):
         if len(company['email'])>200 or not re.fullmatch(r"[-A-Za-z0-9._+]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",company['email']): abort(400)
         terms=data.get('terms','')
         if not re.fullmatch('[0-9]{1,3}',terms) or int(terms)>365: abort(400)
+        days=data.get('quoteDays',str(cfg['company'].get('quoteDays',14)))
+        if not re.fullmatch('[0-9]{1,3}',days) or not 1<=int(days)<=365: abort(400)
+        company['quoteDays']=int(days)
+        company['gstNote']=data.get('gstNote',cfg['company'].get('gstNote','')).strip()
+        if len(company['gstNote'])>120: abort(400)
         cfg.update(company=company,invoiceTerms=int(terms))
     elif section=='email':
         name=data.get('name','').strip()

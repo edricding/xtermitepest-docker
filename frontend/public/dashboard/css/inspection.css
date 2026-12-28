@@ -84,3 +84,43 @@ body:has(.report-shell) .page-content{margin:0;padding:0;width:100%}
 .quote-list .quote-who span{color:#664115;background:#fff2de;border-radius:6px;padding:3px 8px;font-size:13px}
 body.staff-phone .quote-tools .btn,body.staff-phone .quote-modal .modal-footer .btn{flex:1;padding-inline:8px;gap:6px}
 body.staff-phone .quote-modal textarea{font-size:16px}
+
+/* Parallel field work */
+.sv-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.sv-task{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid #ccd5df;border-radius:6px;background:white;color:#16283b}
+.sv-task b,.sv-task small,.sv-history small,.sv-context small{display:block}
+.sv-task small,.sv-history small,.sv-context small{color:#55687d;margin-top:4px}
+.sv-task .sv-complete{color:#087453}
+.sv-panel :is(button,a:not(.sv-history a)){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#16283b;border:1px solid #303a48;background:#fffbf4;border-radius:5px;padding:8px 13px;box-shadow:2px 2px #303a48}
+.sv-panel :is(button,a):hover{background:#fff0d4}
+.sv-panel>.sv-time,.sv-panel>button,.sv-history{grid-column:1/-1}
+.sv-panel .sv-time{display:flex;align-items:center;color:#506077;gap:9px;font-size:14px}
+.sv-panel button[data-visit-action="start"]{background:#ffb03c}
+.sv-panel button[data-visit-action="survey-void"]{justify-self:end;color:#a5282c;background:white;border-color:#dec0c0;box-shadow:none}
+.sv-form .modal-body{display:grid;gap:18px;overscroll-behavior:contain;scrollbar-color:#f4a331 #26384a;scrollbar-width:thin}
+.sv-form label,.sv-form legend,.sv-form summary,.sv-history summary{font-size:15px;font-weight:600;color:#182e46;display:block}
+.sv-form summary,.sv-history summary{display:list-item;cursor:pointer;padding:12px 0}
+.sv-form details label{margin-top:12px}
+.sv-context{padding:14px 16px;border-left:4px solid #f5a52c;background:#fff6e6;overflow-wrap:anywhere}
+.sv-areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.sv-areas label{display:flex;align-items:center;gap:9px;border:1px solid #c9d4df;border-radius:7px;min-height:44px;cursor:pointer;padding:8px 10px;font-weight:500;margin:0}
+.sv-areas label:has(:checked){background:#fff4df;border-color:#ef9c23}
+.sv-form input[type=checkbox]{width:18px;height:18px;accent-color:#b96000}
+.sv-form :is(textarea,select){margin-top:7px;font-weight:400}
+.sv-form .modal-footer .btn{min-height:44px}
+.sv-history>div{padding:12px 0;border-top:1px solid #dce2e8;overflow-wrap:anywhere}
+.staff-phone .sv-panel{grid-template-columns:1fr;gap:10px;margin:0}
+.staff-phone .sv-task{border-radius:16px;padding:14px;border-color:#dce3ec}
+.staff-phone .sv-panel :is(button,a:not(.sv-history a)){border:0;border-radius:11px;background:#eaf0f6;box-shadow:none;padding-inline:12px}
+.staff-phone .sv-panel button[data-visit-action="start"]{background:#ffb13f}
+.staff-phone .sv-panel button[data-visit-action="survey-void"]{background:transparent;color:#ac3333}
+.staff-phone .sv-form .modal-footer{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.staff-phone .sv-form .modal-footer .btn{margin:0;border-radius:10px;box-shadow:none}
+.staff-phone .sv-form :is(textarea,select,input.form-control){font-size:16px;border-radius:10px}
+.sv-form:has([name=confirmed]) .modal-footer .btn-secondary{color:white;background:#ae3030}
+
+.sv-options{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.sv-options:empty{display:none}
+.sv-options .quote-tools{margin:0;padding:0}
+.sv-panel .sv-options button:is([data-quote-void],[data-visit-action]){box-shadow:none;color:#a52d31;background:transparent;border:0;padding:6px 9px;font-size:14px}
+.sv-panel.sv-panel button[data-visit-action="start"]{background:#ffb03c!important;color:#14283e!important}

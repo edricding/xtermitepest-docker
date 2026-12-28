@@ -109,6 +109,8 @@ function initial() {
     photos: [],
     images: {},
     inspection: src.inspection,
+    observations: [src.survey?.areas, src.survey?.activity, src.survey?.findings, src.survey?.conditions].filter(Boolean).join(" · "),
+    precautions: src.survey?.safety || "",
     findings: job.result,
     followUp: src.followUp,
     custName: job.client.name,

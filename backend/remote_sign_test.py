@@ -15,7 +15,15 @@ def main():
         items=[dict(description='Termite monitoring',qty='2',unit='125.00')])
     for bad in (dict(discount='-1'),dict(discount='250.01'),dict(discount='0.001'),dict(discountReason=' ')):
         ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(dict(report,**bad)))),400)
-    draft=ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(report),photos=picture())),200).json
+    survey=dict(diagnosis='Termites',work='Monitor',areas='Fence',activity='Low')
+    def field(action,v,**values):
+        return manager.post(url+'/archive/'+action,data=dict(revision=v['revision'],**values))
+    ok(field('start',s),409)
+    ok(field('survey',s,**survey,photos=picture()),200)
+    s=get_service(manager,s['id'])
+    original=ok(manager.get(s['surveyPdf']),200).data
+    ok(field('start',s),409)
+    draft=ok(manager.post(url+'/archive/inspection',data=dict(revision=s['revision'],report=json.dumps(report))),200).json
     client=app.test_client()
     def invite(email=False):
         return ok(manager.post(url+'/invite',json=dict(revision=draft['revision'],email=email)),200).json['url'].split('#')[1]
@@ -40,7 +48,7 @@ def main():
         ok(call('sign',token,name='Taylor West',agree='yes'),400)
         assert data['discount']=='12.35' and data['discountReason']=='Referral' and '237.65' in data['terms'][0]
         assert data['quote']=='237.65' and 'email' not in data and 'revision' not in data
-        ok(call('photo',token,index='0'),200)
+        ok(call('photo',token,index='0'),404)
         ok(call('photo',token,index='1'),404)
         ok(call('pdf',token),404)
         ok(call('sign',token,name='Taylor'),400)
@@ -78,7 +86,7 @@ def main():
         current=get_service(manager,s['id'])
         assert current['stage']=='booked' and 'pdfUrl' not in current
         return ok(manager.post(url+'/archive/inspection',data=dict(revision=current['revision'],
-                  report=json.dumps(report),photos=picture())),200).json
+                  report=json.dumps(report))),200).json
     draft=reissue()
     assert 'approval' not in draft['inspectionReport']
     ok(manager.post(url+'/archive/inspection',data=dict(revision=draft['revision'],report=json.dumps(report))),409)
@@ -105,6 +113,17 @@ def main():
                  invoiceNo='INV-'+today.strftime('%Y%m%d')+'-0001')
     bill=billing.invoice_data(signed,invoice)
     assert bill['cents']==23765 and bill['reason']=='Referral' and 'quoteChangeReason' not in bill
+    assert ok(manager.get(signed['surveyPdf']),200).data==original
+    started=ok(field('start',signed),200).json
+    ok(field('start',signed),409)
+    ok(field('survey-void',started,reason=' ',confirmed='yes'),400)
+    void=ok(field('survey-void',started,reason='New findings',confirmed='yes'),200).json
+    assert not void.get('startedAt') and void['pdfUrl']==signed['pdfUrl']
+    assert ok(manager.get(void['surveyHistory'][0]['pdf']),200).data==original
+    ok(field('start',void),409)
+    draft=ok(field('survey-draft',void,diagnosis='Test'),200).json
+    issued=ok(field('survey',draft,**survey),200).json
+    signed=ok(field('start',issued),200).json
     reviewed=ok(manager.post(url+'/archive/summary',data=dict(revision=signed['revision'],stage='closed',result='Done')),200).json
     ok(manager.post(void_url,json=dict(command,revision=reviewed['revision'])),409)
     print('Remote signature, void, archive, reissue and review lock OK')

@@ -107,7 +107,7 @@ if os.environ['XT_ENV']=='ci':
         from PIL import Image
         def picture(fmt='PNG'):
             file=io.BytesIO()
-            Image.new('RGB',(200,500),'white').save(file,fmt)
+            Image.new('RGB',(200,500),'navy').save(file,fmt)
             file.seek(0)
             return file,'sample.'+fmt
         check(staff.put(url,json=dict(action='approve',revision=row['revision'])),400)
@@ -117,7 +117,9 @@ if os.environ['XT_ENV']=='ci':
             report=dict(quoteMode='onsite',diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
                         items=[dict(description='Treatment',qty='2',unit='1.20'),dict(description='Labour',qty='1',unit='0.15')],payment='cash' if row['id']==visit['id'] else 'transfer')
             with_photos=row['id']==visit['id']
-            draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report),**(dict(photos=picture()) if with_photos else {})))
+            survey=staff.post(url+'/archive/survey',data=dict(revision=row['revision'],diagnosis='Test',work='Test',areas='Kitchen',activity='Low',**(dict(photos=picture()) if with_photos else {})))
+            check(survey,200)
+            draft=staff.post(url+'/archive/inspection',data=dict(revision=survey.json['revision'],report=json.dumps(report)))
             check(draft,200)
             assert draft.json['quote']=='2.55'
             sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',pricingAccepted='yes',consent='Test')
@@ -159,6 +161,9 @@ if os.environ['XT_ENV']=='ci':
             assert len(approved.json['photoUrls']['before']) == int(with_photos)
             if with_photos: check(staff.get(approved.json['photoUrls']['before'][0]),200)
             check(staff.post(url+'/invoice',data=dict(revision=approved.json['revision'])),409)
+            check(staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done')),409)
+            approved=staff.post(url+'/archive/start',data=dict(revision=approved.json['revision']))
+            check(approved,200)
             approved=staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done'))
             check(approved,200)
             check(staff.post(url+'/quote-voids',json=dict(revision=approved.json['revision'],reason='Late',confirmed='yes')),409)

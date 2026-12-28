@@ -36,7 +36,7 @@ function serviceDocuments(db,v){
  const headers=[tr('Document','文档'),tr('Reference','编号'),tr('Issue date','出具日期'),tr('Status','状态'),tr('Actions','操作')];
  const rows=[];
  function row(type,name,ref,date,statusCell,file){
-  const link=type==='pest'?'/api/services/'+encodeURIComponent(v.id)+'/pest-report?pdf=1':`#visits/pdf/${encodeURIComponent(v.id)}/${type}`+(type==='invoice'?'/'+encodeURIComponent(ref):'');
+  const link=type==='survey'?file:type==='pest'?'/api/services/'+encodeURIComponent(v.id)+'/pest-report?pdf=1':`#visits/pdf/${encodeURIComponent(v.id)}/${type}`+(type==='invoice'?'/'+encodeURIComponent(ref):'');
   const label=tr('View PDF','查看 PDF')+' · '+name;
   rows.push(`<tr><td data-label="${headers[0]}"><strong>${icon('file-type-pdf')} ${name}</strong></td>
    <td data-label="${headers[1]}">${esc(ref)}</td><td data-label="${headers[2]}">${date}</td>${statusCell}
@@ -45,7 +45,8 @@ function serviceDocuments(db,v){
    ${file?pdfDeliveryButtons():''}</div></td></tr>`);
  }
  const report=v.inspectionReport;
- if(report)row('inspection',inspectionTitle(),report.code,new Date(report.created).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${approvalStatus(v)}</td>`,v.pdfUrl);
+ if(report)row('inspection',inspectionTitle(),report.quoteNo||report.code,new Date(report.created).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),`<td data-label="${headers[3]}">${approvalStatus(v)}</td>`,v.pdfUrl);
+ if(v.surveyPdf)row('survey',tr('Pest Inspection Report','现场勘测报告'),v.survey.number,fmt(v.survey.date),tableStatus('closed',{closed:tr('Completed','已完成')}),v.surveyPdf);
  for(const bill of invoices(db).filter(b=>b.id===v.id))row('invoice',tr('Invoice','发票'),bill.invoiceNo,fmt(bill.issuedOn),tableStatus(invoiceStatus(bill),billingStates),invoiceStatus(bill)==='cancelled'?'':bill.invoicePdf);
  if(v.pestIssuedAt)row('pest',tr('General Pest Report','一般除虫报告'),'GP-'+v.code,new Date(v.pestIssuedAt).toLocaleDateString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium'}),tableStatus('closed',{closed:tr('Issued','已出具')}),pestPreview(v));
  return `<div class="card records"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
@@ -53,7 +54,7 @@ function serviceDocuments(db,v){
  <a class="ms-auto" href="#visits/detail/${encodeURIComponent(v.id)}">${tr('Service details','服务详情')} ${icon('arrow-up-right')}</a></div>
  <div class="card-body">${v.pestIssuedAt?'':pestButton(v)}<div class="table-responsive"><table class="table table-nowrap table-hover mb-0">
  <thead class="bg-light-subtle"><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
- ${rows.length?'':`<p class="text-center text-muted mt-4">${tr('No documents have been issued for this service.','这次服务尚未出具文档。')}</p>`}</div></div>`;
+ ${surveyHistory(v)}${rows.length?'':`<p class="text-center text-muted mt-4">${tr('No documents have been issued for this service.','这次服务尚未出具文档。')}</p>`}</div></div>`;
 }
 
 // Signed reports open the immutable archive. Capture a long sheet once at signing.

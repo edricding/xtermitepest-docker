@@ -50,7 +50,7 @@ def who(client):
 
 def picture(fmt='PNG'):
     file = io.BytesIO()
-    Image.new('RGB', (200, 500), 'white').save(file, fmt)
+    Image.new('RGB', (200, 500), 'navy').save(file, fmt)
     file.seek(0)
     return file, 'sample.' + fmt.lower()
 
@@ -112,7 +112,7 @@ def create_signed(manager, tech_client, customer, staff, day, time='09:00',
                   items=items or [dict(description='Notification test treatment', qty='1', unit='50.00')])
     draft = ok(tech_client.post(
         f"/api/services/{service['id']}/archive/inspection",
-        data=dict(revision=service['revision'], report=json.dumps(report), photos=picture())), 200).json
+        data=dict(revision=service['revision'], report=json.dumps(report))), 200).json
     signed = ok(tech_client.post(
         f"/api/services/{service['id']}/archive/approve",
         data=dict(qrBox='[20,10,160]', revision=draft['revision'], name='Test Signer',
@@ -145,6 +145,12 @@ def issue_invoice(manager, signed, items=None, issued_on=None, pay_by=None,
 
 def set_summary(client, service, stage, result, plan=''):
     current = get_service(client, service['id'])
+    base='/api/services/'+service['id']+'/archive/'
+    if not current.get('surveyPdf'):
+        current=ok(client.post(base+'survey',data=dict(revision=current['revision'],diagnosis='Test inspection',
+                   work='Test treatment',areas='Kitchen',activity='Low',photos=picture())),200).json
+    if not current.get('startedAt'):
+        current=ok(client.post(base+'start',data=dict(revision=current['revision'])),200).json
     response = client.post(
         f"/api/services/{service['id']}/archive/summary",
         data=dict(revision=current['revision'], stage=stage, result=result, plan=plan, photos=picture()))
@@ -358,10 +364,10 @@ def main():
                   company=dict(name='Ignored', phone='1', email='a@example.invalid'),
                   items=[dict(description='Notification test treatment', qty='1', unit='50.00')])
     draft = ok(a.post(f'/api/services/{s1_id}/archive/inspection',
-                      data=dict(revision=service_a['revision'], report=json.dumps(report), photos=picture())), 200).json
+                      data=dict(revision=service_a['revision'], report=json.dumps(report))), 200).json
     sign = dict(qrBox='[20,10,160]', revision=draft['revision'], name='Test Signer',
                 pricingAccepted='yes',consent='I agree to the test terms')
-    with patch('archive.signed', side_effect=OSError('simulated PDF archive failure')):
+    with patch('remote_sign.build', side_effect=OSError('simulated PDF archive failure')):
         with patch.dict(app.config, TESTING=True):
             try:
                 a.post(f'/api/services/{s1_id}/archive/approve',
@@ -404,7 +410,7 @@ def main():
     before_admin2 = summary(second_admin)['unread']
     s1_summary = set_summary(a, signed_a, 'followup', 'Treatment complete; monitor',
                              'Apply bait in two weeks')
-    check_pest_report(manager,a,b,signed_a)
+    check_pest_report(manager,a,b,get_service(manager,signed_a["id"]))
     assert next(v for v in ok(mobile.get('/api/services'),200).json if v['id']==signed_a['id'])['pestIssuedAt']
     assert ok(mobile.get(mobile_path+'?pdf=1'),200).data.startswith(b'%PDF')
     ok(b.get(mobile_path+'?pdf=1',headers={'X-Field-Workspace':'manage'}),403)
@@ -471,7 +477,7 @@ def main():
                   company=dict(name='Ignored', phone='1', email='a@example.invalid'),
                   items=[dict(description='Child treatment', qty='1', unit='60.00')])
     child_draft = ok(a.post(f'/api/services/{child["id"]}/archive/inspection',
-                            data=dict(revision=child['revision'], report=json.dumps(report), photos=picture())), 200).json
+                            data=dict(revision=child['revision'], report=json.dumps(report))), 200).json
     child_signed = ok(a.post(f'/api/services/{child["id"]}/archive/approve', data=dict(
         qrBox='[20,10,160]', revision=child_draft['revision'], name='Child Signer',
         pricingAccepted='yes',consent='I agree', signature=picture(), page=picture('JPEG'))), 200).json
