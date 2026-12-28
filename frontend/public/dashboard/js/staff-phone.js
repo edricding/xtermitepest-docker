@@ -184,6 +184,7 @@ function phService(db,v,c,tools,billing,history){
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}</div>
  ${orderBadge(v)}${orderMenu(v)}
+ ${reportActions(v)?`<div class="sv-phone-head"><h2>Service report</h2>${reportActions(v)}</div>`:''}
  <div class="ph-actions">${tools}
  ${outcomes[v.stage]?`<div class="job-files">
  <a href="${reportLink(v)}">${icon('file-text')}Service Quote</a>
@@ -199,7 +200,6 @@ function phService(db,v,c,tools,billing,history){
  <b>${tr('Pest issues','虫害问题')}</b><p>${esc(v.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(v.work)}</p>
  ${signed&&v.legacyCombined?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
  </section>`:''}
- ${v.legacyCombined?quoteControls(v):''}
  ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2><p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
  <div class="photos">${photoCards(v.photoSet)}</div>
  ${outcomes[v.stage]?'':pestButton(v)}<div class="visit-billing">${billing}</div>${history}</article>`;

@@ -96,7 +96,6 @@ body.staff-phone .quote-modal textarea{font-size:16px}
 .sv-panel>.sv-time,.sv-panel>button,.sv-history{grid-column:1/-1}
 .sv-panel .sv-time{display:flex;align-items:center;color:#506077;gap:9px;font-size:14px}
 .sv-panel button[data-visit-action="start"]{background:#ffb03c}
-.sv-panel button[data-visit-action="survey-void"]{justify-self:end;color:#a5282c;background:white;border-color:#dec0c0;box-shadow:none}
 .sv-form .modal-body{display:grid;gap:18px;overscroll-behavior:contain;scrollbar-color:#f4a331 #26384a;scrollbar-width:thin}
 .sv-form label,.sv-form legend,.sv-form summary,.sv-history summary{font-size:15px;font-weight:600;color:#182e46;display:block}
 .sv-form summary,.sv-history summary{display:list-item;cursor:pointer;padding:12px 0}
@@ -113,14 +112,19 @@ body.staff-phone .quote-modal textarea{font-size:16px}
 .staff-phone .sv-task{border-radius:16px;padding:14px;border-color:#dce3ec}
 .staff-phone .sv-panel :is(button,a:not(.sv-history a)){border:0;border-radius:11px;background:#eaf0f6;box-shadow:none;padding-inline:12px}
 .staff-phone .sv-panel button[data-visit-action="start"]{background:#ffb13f}
-.staff-phone .sv-panel button[data-visit-action="survey-void"]{background:transparent;color:#ac3333}
 .staff-phone .sv-form .modal-footer{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 .staff-phone .sv-form .modal-footer .btn{margin:0;border-radius:10px;box-shadow:none}
 .staff-phone .sv-form :is(textarea,select,input.form-control){font-size:16px;border-radius:10px}
 .sv-form:has([name=confirmed]) .modal-footer .btn-secondary{color:white;background:#ae3030}
 
-.sv-options{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
-.sv-options:empty{display:none}
-.sv-options .quote-tools{margin:0;padding:0}
-.sv-panel .sv-options button:is([data-quote-void],[data-visit-action]){box-shadow:none;color:#a52d31;background:transparent;border:0;padding:6px 9px;font-size:14px}
 .sv-panel.sv-panel button[data-visit-action="start"]{background:#ffb03c!important;color:#14283e!important}
+
+.sv-phone-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:-8px}
+.sv-phone-head h2{margin:0;font-size:17px;font-weight:700}
+.sv-more .sv-trigger{display:grid;place-items:center;width:44px;height:44px;background:#edf3f8;color:#172c42;border:0;border-radius:12px;font-size:21px}
+.sv-more .sv-trigger:is(:hover,[aria-expanded=true]){background:#dae6f1}
+.sv-more .dropdown-menu{padding:6px;min-width:208px;border:1px solid #d5dfe9;border-radius:14px;box-shadow:0 8px 26px #11273c24}
+.sv-more .dropdown-item{display:flex;gap:10px;align-items:center;border:0;border-radius:9px;color:#ac2832;background:white;min-height:46px;font-size:15px;padding:10px 12px}
+.sv-more .dropdown-item[data-quote-history]{color:#233951}
+.sv-more .dropdown-item:is(:hover,:focus){background:#fff1ed}
+.sv-more .dropdown-item i{font-size:18px}

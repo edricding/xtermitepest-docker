@@ -140,12 +140,12 @@ function signReport(visit){
  modal=new bootstrap.Modal(editor);modal.show();
 }
 
-function quoteControls(v){
+function quoteControls(v,menu=false){
  const active=!orderLocked(v)&&v.inspectionReport&&['unsigned','inspected'].includes(v.stage);
  if(!active&&!v.voidCount)return '';
- return `<div class="quote-tools d-print-none">
- ${v.voidCount?`<button type="button" class="btn btn-outline-primary" data-quote-history="${esc(v.id)}">${icon('history')} ${tr('Voided quotes','作废记录')} (${v.voidCount})</button>`:''}
- ${active?`<button type="button" class="btn btn-outline-danger" data-quote-void="${esc(v.id)}" data-quote-version="${esc(v.revision)}">${icon('circle-x')} ${tr('Void quote','作废报价单')}</button>`:''}</div>`;
+ return `<div class="${menu?'sv-quote-items':'quote-tools d-print-none'}">
+ ${v.voidCount?`<button type="button" class="${menu?'dropdown-item':'btn btn-outline-primary'}" data-quote-history="${esc(v.id)}">${icon('history')} ${tr('Voided quotes','作废记录')} (${v.voidCount})</button>`:''}
+ ${active?`<button type="button" class="${menu?'dropdown-item':'btn btn-outline-danger'}" data-quote-void="${esc(v.id)}" data-quote-version="${esc(v.revision)}">${icon('circle-x')} ${tr('Void quote','作废报价单')}</button>`:''}</div>`;
 }
 document.addEventListener('click',async event=>{
  const btn=event.target.closest('[data-quote-void],[data-quote-history]');

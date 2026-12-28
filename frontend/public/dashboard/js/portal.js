@@ -825,12 +825,11 @@ function orderDetails(db,v,c){
  <div class="visit-layout">
  <div class="visit-side"><div class="visit-client">${customer}</div><div class="visit-billing">${billing}</div></div>
  <section class="card visit-report">
- <div class="card-header border-bottom"><h2 class="card-title">${tr('Service report','服务报告')}</h2>${report?approvalStatus(v):''}</div>
+ <div class="card-header border-bottom"><h2 class="card-title">${tr('Service report','服务报告')}</h2><div class="d-flex align-items-center gap-2">${report?approvalStatus(v):''}${reportActions(v)}</div></div>
  <div class="card-body">
  ${v.pest&&v.issue?`<dl class="visit-notes">${detail(tr('Booking notes','预约备注'),v.issue,'notes')}</dl>`:''}
  ${fieldSteps(v)}
  <div class="tools justify-content-between"><h3>${v.legacyCombined?inspection:surveyTitle()}</h3><div class="tools">${v.legacyCombined&&signed?viewReport:''}</div></div>
- ${v.legacyCombined?quoteControls(v):''}
  <dl class="visit-fields">${detail(tr('Pest issues','虫害问题'),v.diagnosis)}${detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>
  ${v.legacyCombined&&!signed?`<p class="text-muted mb-0 mt-2 fs-13">${tr('Get the Service Quote signed before treatment. Complete Final review before invoicing.','客户签署服务报价单后方可施工，完成验收后才可开票。')}</p>`:''}
  <div class="visit-divider">

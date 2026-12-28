@@ -13,6 +13,16 @@ function surveyHistory(v){
  ${[...v.surveyHistory].reverse().map(h=>`<div><a href="${esc(h.pdf)}" target="_blank" rel="noopener">${icon('file-type-pdf')} ${esc(h.number)} · ${tr('Voided','已作废')}</a>
  <small>${esc(h.by)} · ${esc(new Date(h.at).toLocaleString(lang,{timeZone:'Australia/Adelaide'}))}</small>${esc(h.reason)}</div>`).join('')}</details>`;
 }
+function reportActions(v){
+ const quote=quoteControls(v,true);
+ const survey=v.surveyPdf&&!outcomes[v.stage]&&!orderLocked(v);
+ if(!quote&&!survey)return '';
+ return `<div class="dropdown sv-more d-print-none">
+ <button type="button" class="sv-trigger" data-bs-toggle="dropdown" aria-expanded="false" aria-label="${tr('Report actions','报告操作')}">${icon('dots')}</button>
+ <div class="dropdown-menu dropdown-menu-end">${quote}
+ ${survey?`<button type="button" class="dropdown-item" data-visit-action="survey-void" data-service="${esc(v.id)}" data-version="${esc(v.revision)}">${icon('circle-x')}${tr('Void inspection','作废勘测')}</button>`:''}
+ </div></div>`;
+}
 function fieldSteps(v){
  if(v.legacyCombined)return '';
  const r=v.inspectionReport,s=v.survey,locked=orderLocked(v),done=!!outcomes[v.stage];
@@ -24,7 +34,6 @@ function fieldSteps(v){
  return `<section class="sv-panel">
  ${task(inspection,approved(v)?tr('Signed','已签署'):r?.expired?tr('Expired','已过期'):r?tr('Awaiting signature','待签署'):tr('Not started','未开始'),approved(v),quote)}
  ${task(surveyTitle(),v.surveyPdf?tr('Completed','已完成'):s?tr('Draft','草稿'):tr('Not started','未开始'),v.surveyPdf,view)}
- <div class="sv-options">${quoteControls(v)}${v.surveyPdf&&!done?action('survey-void',tr('Void inspection','作废勘测'),'circle-x'):''}</div>
  ${surveyHistory(v)}
  ${v.startedAt?`<small class="sv-time">${icon('clock')} ${tr('Treatment started','开始施工')} · ${new Date(v.startedAt).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'})} (Adelaide)</small>`:done||locked?'':ready?action('start',tr('Start treatment','开始施工'),'player-play'):`<small class="sv-time">${icon('lock')}${tr('Treatment requires a signed quote and a completed inspection.','签署报价并完成勘测后即可开始施工。')}</small>`}
  </section>`;
