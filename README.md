@@ -16,9 +16,11 @@ X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual 
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
-## XTERMITE for iPhone · v1.10.0
+## XTERMITE for iPhone · v1.11.0
 
-[v1.10.0 release notes](docs/releases/v1.10.0.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
+[v1.11.0 release notes](docs/releases/v1.11.0.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
+
+Open **Service records → …** as an administrator to reschedule, hold, resume or cancel an eligible booking. In **Final report**, use **Void report** to retain the original and issue a replacement. Old links stop working.
 
 After Final review, use the document shortcuts to open the Service Quote, invoice or final report. In Documents, tap View PDF to read, zoom or download the original. New final reports place photos in a separate appendix.
 

@@ -95,9 +95,11 @@ if os.environ['XT_ENV']=='ci':
     check(staff.put(path,json={**change,'staff':'admin'}),403)
     assert other.get('/api/services').json==[]
     assert 'busy' not in other.get('/api/ledger').json
-    moved = booking_admin.put(path,json=change)
-    check(moved,200)
-    assert moved.get_json()['code']==visit['code'] and slots()==dict(am=True,pm=False)
+    check(booking_admin.put(path,json=change),409)
+    check(booking_admin.post(path+'/manage',json=dict(operation='reschedule',revision=visit['revision'],
+          day=day,time='12:00',reason='Customer requested noon',confirmed='yes')),204)
+    moved = next(v for v in booking_admin.get('/api/services').json if v['id']==visit['id'])
+    assert moved['code']==visit['code'] and moved['management']=='rescheduled' and slots()==dict(am=True,pm=False)
     check(booking_admin.put(path,json=change),409)
     def review(row):
         url = '/api/services/'+row['id']
@@ -328,7 +330,7 @@ if os.environ['XT_ENV']=='ci':
             check(summary,200)
             assert len(summary.json['photoUrls']['after']) == int(with_photos)
             if with_photos: check(staff.get(summary.json['photoUrls']['after'][0]),200)
-    review(moved.get_json())
+    review(moved)
     check(other.post('/api/services',json={**booking,'parentVisitId':visit['id'],'time':'13:00'}),403)
     follow = {**booking,'parentVisitId':visit['id']}
     check(booking_admin.post('/api/services',json=follow),409)
