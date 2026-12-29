@@ -183,7 +183,8 @@ function phService(db,v,c,button,history){
  const row=(symbol,label,note,amount)=>`${icon(symbol)}<span>${label}<small>${esc(note)}</small></span>${amount?`<strong>${amount}</strong>`:''}${icon('chevron-right')}`;
  const quote=r?`<a class="job-row" href="${reportLink(v)}">${row('file-text','Service Quote',[status,methods[v.payment]].filter(Boolean).join(' · '),money(Math.round(Number(v.quote??r.quote)*100)))}</a>`:'';
  const invoice=v.invoiceNo?`<a class="job-row" href="${invoiceLink(v)}">${row('file-invoice','Invoice',billingStates[invoiceStatus(v)]+' · '+dueLabel+' '+fmt(v.payBy),money(v.cents))}</a>`:'';
- const final=done?`<button class="job-row" type="button" data-pest-report="${esc(v.id)}">${row('clipboard-check',v.pestIssuedAt?'Final pest report':'Create final report',v.pestIssuedAt?'Issued':'Upload or create a PDF')}</button>`:'';
+ const final=v.pestIssuedAt?`<button class="job-row" type="button" data-pest-report="${esc(v.id)}">${row('clipboard-check','Final pest report','Issued')}</button>`:'';
+ const createFinal=done&&!v.pestIssuedAt&&!orderLocked(v)?`<button type="button" class="btn btn-secondary" data-pest-report="${esc(v.id)}">${icon('clipboard-check')} Create final report</button>`:'';
  const next=!r?button('inspection','Create quote','plus',true):!signed||!canReview(v)?'':!done?button('summary',summary,'checklist',true):canInvoice(v)?button('invoice','Create invoice','file-invoice',true):'';
  return `<article class="order-detail ph-service">
  <div class="ph-hero"><div class="job-date">${icon('calendar-event')}${fmt(v.day)} · ${esc(v.time)}${orderMenu(v,true)}</div>
@@ -191,7 +192,7 @@ function phService(db,v,c,button,history){
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}<div class="visit-ref">Reference · ${esc(v.code)}<br>Technician · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</div></div>
  ${quote||invoice||final?`<section class="job-docs" aria-label="Service documents">${quote}${invoice}${final}</section>`:''}
- ${next?`<div class="ph-actions">${next}</div>`:''}
+ ${next||createFinal?`<div class="ph-actions">${next}${createFinal}</div>`:''}
  ${surveyHistory(v)}
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
  ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
