@@ -372,9 +372,15 @@ body.staff-phone .modal-backdrop.show{opacity:1;background:#16283b;inset:-100vh 
 
 html[data-field] body>.field-busy{gap:10px;background:#fffffff5;transition:none;font-size:14px;font-weight:600}
 html[data-field] body>.field-busy .launch-mark{position:static;transform:none;width:84px;height:84px}
-.field-busy progress{width:116px;height:5px;border:0;accent-color:#f49b26}
-.field-busy progress::-webkit-progress-bar{background:#dae3ee}
-@media(prefers-reduced-motion:reduce){.field-busy progress{display:none}}
+.field-busy .field-track{width:116px;height:5px;overflow:hidden;border-radius:5px;background:#dae3ee}
+@media(prefers-reduced-motion:no-preference){
+ .field-busy .field-track::before{content:"";display:block;width:40%;height:100%;border-radius:inherit;background:#f49b26}
+ body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner-border,button .spinner-border,.notification-loading)>.field-busy .field-track::before{
+  animation:field-travel .85s ease-in-out infinite alternate
+ }
+}
+@keyframes field-travel{from{transform:translateX(0)}to{transform:translateX(150%)}}
+@media(prefers-reduced-motion:reduce){.field-busy .field-track{display:none}}
 
 .reader-wait{display:grid;justify-items:center;align-content:center;gap:12px;height:100%;font-weight:600;color:#152a41;background:white}
 .reader-wait .launch-mark{position:static;transform:none;width:84px;height:84px}

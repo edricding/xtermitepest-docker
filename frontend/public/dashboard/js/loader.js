@@ -33,7 +33,7 @@ const portalBusy = (() => {
     const busy=document.querySelector('.field-busy');
     busy.removeAttribute('aria-hidden');
     busy.setAttribute('role','status');
-    busy.insertAdjacentHTML('beforeend','<progress aria-label="Working"></progress><span>Loading…</span>');
+    busy.insertAdjacentHTML('beforeend','<div class="field-track" role="progressbar" aria-label="Working"></div><span>Loading…</span>');
     const msg=busy.querySelector('span');
     new MutationObserver(()=>{
       const spinner=document.querySelector('button .spinner-border');
