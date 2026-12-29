@@ -117,9 +117,7 @@ if os.environ['XT_ENV']=='ci':
             report=dict(quoteMode='onsite',diagnosis='Test',work='Test',company=dict(name='Test',phone='1',email='a@example.invalid'),
                         items=[dict(description='Treatment',qty='2',unit='1.20'),dict(description='Labour',qty='1',unit='0.15')],payment='cash' if row['id']==visit['id'] else 'transfer')
             with_photos=row['id']==visit['id']
-            survey=staff.post(url+'/archive/survey',data=dict(revision=row['revision'],diagnosis='Test',work='Test',areas='Kitchen',activity='Low',**(dict(photos=picture()) if with_photos else {})))
-            check(survey,200)
-            draft=staff.post(url+'/archive/inspection',data=dict(revision=survey.json['revision'],report=json.dumps(report)))
+            draft=staff.post(url+'/archive/inspection',data=dict(revision=row['revision'],report=json.dumps(report)))
             check(draft,200)
             assert draft.json['quote']=='2.55'
             sign=dict(qrBox='[20,10,160]',revision=draft.json['revision'],name='Test',pricingAccepted='yes',consent='Test')
@@ -158,14 +156,16 @@ if os.environ['XT_ENV']=='ci':
             check(client.get('/api/pdf/'+secrets.token_urlsafe(24)),404)
             assert staff.get(approved.json['pdfUrl']).data.startswith(b'%PDF')
             check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
+            check(staff.post(url+'/invoice',data=dict(revision=approved.json['revision'])),409)
+            check(staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done')),400)
+            original=staff.get(approved.json['pdfUrl']).data
+            approved=staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done',
+                diagnosis='Ants',areas='Kitchen',replaceBefore='yes',**(dict(beforePhotos=picture()) if with_photos else {})))
+            check(approved,200)
+            assert not approved.json.get('surveyPdf') and approved.json['reviewDetails']['areas']=='Kitchen'
+            assert staff.get(approved.json['pdfUrl']).data==original
             assert len(approved.json['photoUrls']['before']) == int(with_photos)
             if with_photos: check(staff.get(approved.json['photoUrls']['before'][0]),200)
-            check(staff.post(url+'/invoice',data=dict(revision=approved.json['revision'])),409)
-            check(staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done')),409)
-            approved=staff.post(url+'/archive/start',data=dict(revision=approved.json['revision']))
-            check(approved,200)
-            approved=staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done'))
-            check(approved,200)
             check(staff.post(url+'/quote-voids',json=dict(revision=approved.json['revision'],reason='Late',confirmed='yes')),409)
             if row['id']==visit['id']:
                 admin=app.test_client()

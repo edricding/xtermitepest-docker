@@ -1189,15 +1189,8 @@ def save_archive(service_id,action):
     with db() as conn,conn.cursor() as cur:
         identity(cur)
         data=request.form
-        if action in ('survey','survey-draft','survey-void','start'): conn.begin()
         service=check_write(cur,uid,data)
-        if action in ('survey','survey-draft','survey-void','start'):
-            actor,_=identity(cur)
-            site_visit.apply(cur,service,actor,action,data)
-            cur.execute(SERVICE_SELECT+' WHERE s.id=%s',(uid,))
-            saved=with_media(cur,service_row(cur.fetchone()))
-            conn.commit()
-            return saved
+        if action in ('survey','survey-draft','survey-void','start'): abort(410)
         if action=='inspection':
             if service['stage']!='booked': abort(409)
             report,cents=report_snapshot(cur,service,data)
@@ -1212,8 +1205,11 @@ def save_archive(service_id,action):
             stage='inspected'
         elif action=='summary':
             stage=data.get('stage')
-            if not service.get('pdfUrl') or not (service.get('legacyCombined') or
-                    (service.get('startedAt') and service.get('surveyPdf'))): abort(409)
+            if not service.get('pdfUrl'): abort(409)
+            previous=service.get('survey',{})
+            review={k:billing.text(data.get(k,previous.get(k,'')),2000,k=='activity')
+                    for k in ('diagnosis','areas','activity')}
+            if review['activity'] not in ('','None observed','Low','Moderate','High','Severe'): abort(400)
             cur.execute('SELECT id FROM services WHERE active_slot=1 AND parent_id=%s',(uid,))
             if cur.fetchone(): abort(409)
             if stage not in ('closed','followup','revisit') or not data.get('result','').strip(): abort(400)
@@ -1229,6 +1225,9 @@ def save_archive(service_id,action):
         phase='before' if action=='inspection' else 'after'
         if action=='inspection' and request.files.getlist('photos'): abort(400)
         photos=archive.photos(service,phase,request.files.getlist('photos'))
+        replace_before=action=='summary' and data.get('replaceBefore')=='yes' and not service.get('surveyPdf') and not service.get('legacyCombined')
+        if replace_before:
+            photos.extend(archive.photos(service,'before',request.files.getlist('beforePhotos')))
     with db() as conn,conn.cursor() as cur:
         conn.begin()
         actor,role=identity(cur)
@@ -1258,6 +1257,10 @@ def save_archive(service_id,action):
         else:
             cur.execute('SELECT id FROM services WHERE active_slot=1 AND parent_id=%s FOR UPDATE',(uid,))
             if cur.fetchone(): abort(409)
+            if not service.get('pdfUrl'): abort(409)
+            site_visit.save_review(cur,uid,review)
+            if replace_before:
+                cur.execute("UPDATE photos SET phase='old-before' WHERE service_id=%s AND phase='before'",(uid,))
             cur.execute("""INSERT INTO final_reviews(service_id,result,outcome,next_steps)
                 VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE result=VALUES(result),
                 outcome=VALUES(outcome),next_steps=VALUES(next_steps)""",(uid,data['result'],stage,data.get('plan','')))

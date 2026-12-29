@@ -145,15 +145,10 @@ def issue_invoice(manager, signed, items=None, issued_on=None, pay_by=None,
 
 def set_summary(client, service, stage, result, plan=''):
     current = get_service(client, service['id'])
-    base='/api/services/'+service['id']+'/archive/'
-    if not current.get('surveyPdf'):
-        current=ok(client.post(base+'survey',data=dict(revision=current['revision'],diagnosis='Test inspection',
-                   work='Test treatment',areas='Kitchen',activity='Low',photos=picture())),200).json
-    if not current.get('startedAt'):
-        current=ok(client.post(base+'start',data=dict(revision=current['revision'])),200).json
     response = client.post(
         f"/api/services/{service['id']}/archive/summary",
-        data=dict(revision=current['revision'], stage=stage, result=result, plan=plan, photos=picture()))
+        data=dict(revision=current['revision'], stage=stage, result=result, plan=plan, diagnosis='Test inspection', areas='Kitchen',
+                  activity='Low', replaceBefore='yes', beforePhotos=picture(), photos=picture()))
     return ok(response, 200).json
 
 

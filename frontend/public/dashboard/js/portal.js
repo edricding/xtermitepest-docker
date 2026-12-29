@@ -692,7 +692,7 @@ function editPhotos(form,set){
  editor.addEventListener('hidden.bs.modal',()=>{zones.forEach(z=>z.destroy());clearImages(form)},{once:true});
  return async ()=>{
   if(pending)throw Error('Photos not ready');
-  return files[form.querySelector('.photo-drop').dataset.group];
+  return files;
  };
 }
 
@@ -797,8 +797,8 @@ function orderDetails(db,v,c){
  const viewReport=report?`<a class="btn ${signed?'btn-outline-primary':'btn-secondary'}" href="${reportLink(v)}">${icon(signed?'file-text':'writing-sign')} ${tr('View Service Quote','查看服务报价单')}</a>`:'';
  const inspect=report?'':button('inspection',inspection,'clipboard-check',true);
  const review=button('summary',summary,'checklist',canReview(v)&&!reviewed,!canReview(v));
- const steps=[tr('Booking','预约派单'),tr('Quote & inspection','报价与勘测'),tr('Treatment','施工'),summary];
- const done=reviewed?4:canReview(v)?3:signed&&v.surveyPdf?2:1;
+ const steps=[tr('Booking','预约派单'),inspection,summary,tr('Documents','文档')];
+ const done=reviewed?3:signed?2:1;
  const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 ${i===done?'fw-semibold':''}" ${i===done?'aria-current="step"':''}>
  <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${i<done?'bg-success-subtle text-success':i===done?'bg-warning-subtle text-warning':'bg-light text-muted'}">${icon(i<done?'check':'clock')}</span>${step}</li>`).join('');
  const contact=(title,symbol,text,href)=>`<div>${icon(symbol)}<span class="visually-hidden">${title}</span>${text&&href?`<a class="link-reset" href="${esc(href)}">${esc(text)}</a>`:esc(text||'—')}</div>`;
@@ -841,8 +841,8 @@ function orderDetails(db,v,c){
  <div class="card-body">
  ${v.pest&&v.issue?`<dl class="visit-notes">${detail(tr('Booking notes','预约备注'),v.issue,'notes')}</dl>`:''}
  ${fieldSteps(v)}
- <div class="tools justify-content-between"><h3>${v.legacyCombined?inspection:surveyTitle()}</h3><div class="tools">${v.legacyCombined&&signed?viewReport:''}</div></div>
- <dl class="visit-fields">${detail(tr('Pest issues','虫害问题'),v.diagnosis)}${detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>
+ ${v.legacyCombined||v.surveyPdf||v.reviewDetails?`<div class="tools justify-content-between"><h3>${v.reviewDetails?summary:v.legacyCombined?inspection:surveyTitle()}</h3><div class="tools">${v.legacyCombined&&signed?viewReport:''}</div></div>
+ <dl class="visit-fields">${detail(tr('Pest issues','虫害问题'),v.diagnosis)}${v.reviewDetails?detail(tr('Areas treated','处理区域'),v.reviewDetails.areas):detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>`:''}
  ${v.legacyCombined&&!signed?`<p class="text-muted mb-0 mt-2 fs-13">${tr('Get the Service Quote signed before treatment. Complete Final review before invoicing.','客户签署服务报价单后方可施工，完成验收后才可开票。')}</p>`:''}
  <div class="visit-divider">
  <div class="tools justify-content-between"><h3>${tr('Treatment and follow-up','处理与跟进')}</h3>${signed&&!reviewed?'':review}</div>
@@ -1537,9 +1537,13 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),cash:methods.cash,transfer:methods.transfer});
  }else if(stage==='summary'){
   if(!canReview(data))return;
-  body=field('result',tr('Treatment results','结果报告'),'area')+
+  const notes=data.survey||{};
+  body=field('diagnosis',tr('Pest issues','虫害问题'),'area',true,notes.diagnosis||'')+
+   field('areas',tr('Areas treated','处理区域'),'text',true,notes.areas||'')+
+   field('activity',tr('Pest activity (optional)','虫害程度（选填）'),{'':'—','None observed':tr('None observed','未发现'),Low:tr('Low','轻微'),Moderate:tr('Moderate','中等'),High:tr('High','严重'),Severe:tr('Severe','非常严重')},false,notes.activity||'')+
+   field('result',tr('Treatment results','结果报告'),'area')+
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
-   field('plan',tr('Next steps','后续安排'),'area',false)+photoFields('after');
+   field('plan',tr('Next steps','后续安排'),'area',false)+(data.surveyPdf||data.legacyCombined?'':photoFields('before'))+photoFields('after');
  }else if(kind==='customers'){
   body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+
    `<div class="col-12" id="customer-duplicate-check" aria-live="polite"></div>`+
@@ -1958,9 +1962,13 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
      if(stage==='booking')await persistService(stage,v,id?data:null);
      else{
       const body=new FormData();
-      for(const file of v.uploads||[])body.append('photos',file);
+      if(v.uploads&&!data.surveyPdf&&!data.legacyCombined){
+       body.set('replaceBefore','yes');
+       for(const file of v.uploads.before)body.append('beforePhotos',file);
+      }
+      for(const file of v.uploads?.after||[])body.append('photos',file);
       if(stage==='inspection')body.set('report',JSON.stringify(v.inspectionReport));
-      else for(const k of ['stage','result','plan'])body.set(k,v[k]||'');
+      else for(const k of ['stage','result','plan','diagnosis','areas','activity'])body.set(k,v[k]||'');
       await saveArchive(stage,data,body);
      }
     }catch(err){error(err.message);return}

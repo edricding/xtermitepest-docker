@@ -16,9 +16,9 @@ X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual 
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
-## XTERMITE for iPhone · v1.11.3
+## XTERMITE for iPhone · v2.0.0 (development)
 
-Complete **Service Quote** and **Pest Inspection** in either order. Once the customer signs the quote and the inspection PDF is issued, select **Start treatment**. The invoice inherits the discount and its reason. Previously signed combined reports keep their original workflow.
+Book the service and get the Service Quote signed. After treatment, open Final review. Enter pest issues, areas treated, results and outcome. Activity level and before/after photos are optional. After review, issue the invoice and final pest report. Earlier inspection PDFs remain in Documents.
 
 Cancelled follow-ups and return visits can be booked again. If an invoice number changes, review the new number and total before confirming. After an interrupted final report upload, the app checks for a saved copy before retrying.
 

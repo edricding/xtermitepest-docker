@@ -1,8 +1,8 @@
 # HTTP API
 
-### Service Quote / Pest Inspection
+### Service Quote / Final review
 
-POST /api/services/{id}/archive/{action} with multipart revision. survey-draft saves partial input. survey issues an unsigned inspection PDF (areas, activity, diagnosis, work and optional photos). survey-void requires reason and confirmation. start records treatment after a signed quote and issued inspection. Voiding either clears the start gate, retaining the other PDF. Quote validUntil uses Adelaide dates, inclusive. Historical combined snapshots without quoteNo retain the previous review path.
+POST /api/services/{id}/archive/summary requires a signed quote, revision, diagnosis, areas, result and stage. Optional activity, plan, photos (after), beforePhotos (replaceBefore=yes). Archived v1 inspection photos remain protected. survey, survey-draft, survey-void and start return 410. Existing PDFs remain readable. Quote validUntil is inclusive in Adelaide.
 
 
 ## 管理员操作手册（2026-12-19）
