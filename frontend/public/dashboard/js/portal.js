@@ -794,63 +794,46 @@ function orderDetails(db,v,c){
  const signed=approved(v),report=v.inspectionReport,reviewed=!!outcomes[v.stage]||(!v.stage&&v.done==='yes');
  const history=visitHistory(db,v);
  const button=(stage,label,symbol,primary=false,disabled=false)=>orderLocked(v)?"":`<button type="button" class="btn ${primary?'btn-secondary':'btn-outline-primary'}" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${disabled?'disabled':''}>${icon(symbol)} ${label}</button>`;
- const viewReport=report?`<a class="btn ${signed?'btn-outline-primary':'btn-secondary'}" href="${reportLink(v)}">${icon(signed?'file-text':'writing-sign')} ${tr('View Service Quote','查看服务报价单')}</a>`:'';
- const inspect=report?'':button('inspection',inspection,'clipboard-check',true);
- const review=button('summary',summary,'checklist',canReview(v)&&!reviewed,!canReview(v));
- const steps=[tr('Booking','预约派单'),inspection,summary,tr('Documents','文档')];
- const done=reviewed?3:signed?2:1;
- const timeline=steps.map((step,i)=>`<li class="d-flex align-items-center gap-2 ${i===done?'fw-semibold':''}" ${i===done?'aria-current="step"':''}>
- <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${i<done?'bg-success-subtle text-success':i===done?'bg-warning-subtle text-warning':'bg-light text-muted'}">${icon(i<done?'check':'clock')}</span>${step}</li>`).join('');
- const contact=(title,symbol,text,href)=>`<div>${icon(symbol)}<span class="visually-hidden">${title}</span>${text&&href?`<a class="link-reset" href="${esc(href)}">${esc(text)}</a>`:esc(text||'—')}</div>`;
- const customer=card(person(c),`<div class="visit-contact">
- ${contact(phone,'phone',c.phone,'tel:'+String(c.phone).replace(/[^+0-9]/g,''))}
- ${contact(email,'mail',c.email,'mailto:'+c.email)}
- ${contact(address,'map-pin',c.address)}
- </div>`,`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`);
- const invoice=v.invoiceNo?`<div class="visit-invoice">
- <div class="tools justify-content-between"><strong>${esc(v.invoiceNo)}</strong>${statusDot(invoiceStatus(v),billingStates)}</div>
- <div class="tools justify-content-between mt-2"><span>${dueLabel} · ${fmt(v.payBy)}</span><b>${money(v.cents)}</b></div>
- </div>`:'';
- const billing=card(tr('Quote and payment','报价与付款'),`<div class="tools justify-content-between">
- <strong class="fs-20">${v.quote!==undefined&&v.quote!==''?'AUD '+money(Math.round(Number(v.quote)*100)):'—'}</strong>
- <span>${esc(methods[v.payment]||tr('Payment method pending','待确认付款方式'))}</span></div>
- ${quoteSummary(v)}
- ${Number(report?.discount)>0?`<div class="d-flex justify-content-between gap-2 py-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(report.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(report.discount*100))}</strong></div>`:''}
- ${invoice}
- ${signed&&!reviewed&&!v.invoiceNo?`<small class="d-block text-muted mt-2">${tr('Complete Final review to create an invoice.','完成验收后才可开票。')}</small>`:''}
- <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
- ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
  if(staffPhone())return phService(db,v,c,button,history);
- return `<div class="order-detail">
- <section class="card visit-overview">
- <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v),visitStageLabels(v))}${orderBadge(v)}${orderMenu(v)}</div>
- <div class="tools">${history?`<button class="btn btn-outline-primary" type="button" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}
- ${isAdmin()&&!report&&!v.surveyPdf?button('booking',edit,'pencil'):''}${v.legacyCombined&&!signed?viewReport:canReview(v)&&!reviewed?review:''}</div></div>
- <div class="card-body">
- <dl class="visit-facts">${detail(dateLabel,fmt(v.day)+' · '+(v.time||tr('Time not recorded','时间未记录')),'calendar-event')}
- ${detail(tr('Service location','上门地址'),v.place,'map-pin')}${detail(technician,tech?.name,'user')}${detail(pestLabel,v.pest||v.issue,'bug')}</dl>
- <ol class="visit-steps list-unstyled mb-0" aria-label="${tr('Timeline','服务进度')}">${timeline}</ol>
- </div></section>
- <div class="visit-layout">
- <div class="visit-side"><div class="visit-client">${customer}</div><div class="visit-billing">${billing}</div></div>
- <section class="card visit-report">
- <div class="card-header border-bottom"><h2 class="card-title">${tr('Service report','服务报告')}</h2><div class="d-flex align-items-center gap-2">${report?approvalStatus(v):''}${reportActions(v)}</div></div>
- <div class="card-body">
- ${v.pest&&v.issue?`<dl class="visit-notes">${detail(tr('Booking notes','预约备注'),v.issue,'notes')}</dl>`:''}
- ${fieldSteps(v)}
- ${v.legacyCombined||v.surveyPdf||v.reviewDetails?`<div class="tools justify-content-between"><h3>${v.reviewDetails?summary:v.legacyCombined?inspection:surveyTitle()}</h3><div class="tools">${v.legacyCombined&&signed?viewReport:''}</div></div>
- <dl class="visit-fields">${detail(tr('Pest issues','虫害问题'),v.diagnosis)}${v.reviewDetails?detail(tr('Areas treated','处理区域'),v.reviewDetails.areas):detail(tr('Proposed treatment','初步处理方案'),v.work)}</dl>`:''}
- ${v.legacyCombined&&!signed?`<p class="text-muted mb-0 mt-2 fs-13">${tr('Get the Service Quote signed before treatment. Complete Final review before invoicing.','客户签署服务报价单后方可施工，完成验收后才可开票。')}</p>`:''}
- <div class="visit-divider">
- <div class="tools justify-content-between"><h3>${tr('Treatment and follow-up','处理与跟进')}</h3>${signed&&!reviewed?'':review}</div>
- <dl class="visit-fields">${detail(tr('Treatment results','结果报告'),v.result)}${detail(tr('Follow-up','后续跟进'),v.plan)}</dl>
- </div>
- <div class="visit-divider photos">${photoCards(v.photoSet)}</div>
- ${approved(v)?`<div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-3">${reviewed?'':`<small class="text-muted">${tr('Complete Final review to unlock this report.','完成验收后即可打开除虫报告。')}</small>`}<button type="button" ${reviewed?'':'disabled'} class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center gap-2 visit-pest-action" data-pest-report="${esc(v.id)}">${icon('file-text')}${tr('General pest report','一般除虫报告')}</button></div>`:''}
- </div>
- </section>
-
- </div>${history}</div>`;
+ const quote=report&&v.quote!=null?money(Math.round(Number(v.quote)*100)):'';
+ const next=!report?button('inspection',tr('Create quote','创建报价'),'plus',true):
+  signed&&!reviewed&&canReview(v)?button('summary',summary,'checklist',true):
+  canInvoice(v)&&reviewed?button('invoice',register(v),'file-invoice',true):'';
+ const contact=(label,glyph,text,href)=>text?`<div>${icon(glyph)}<span class="visually-hidden">${label}</span>${href?`<a href="${esc(href)}">${esc(text)}</a>`:esc(text)}</div>`:'';
+ const contacts=contact(phone,'phone',c.phone,'tel:'+String(c.phone||'').replace(/[^+0-9]/g,''))+
+  contact(email,'mail',c.email,'mailto:'+c.email)+contact(address,'map-pin',c.address!==v.place?c.address:'');
+ const row=(glyph,title,note,status,amount)=>`${icon(glyph)}<span class="sd-name">${title}<small>${esc(note)}</small></span><span class="sd-state">${status}</span><strong>${amount}</strong>${icon('chevron-right')}`;
+ const docs=[
+  report?`<a href="${reportLink(v)}" class="sd-file">${row('file-text',inspection,[report.quoteNo,methods[v.payment]].filter(Boolean).join(' · '),report.expired?tr('Expired','已过期'):approvalStatus(v),quote)}</a>`:'',
+  v.surveyPdf?`<a class="sd-file" href="${esc(v.surveyPdf)}" target="_blank" rel="noopener">${row('clipboard-search',surveyTitle(),v.survey.number,tr('Archived','已归档'),'')}</a>`:'',
+  v.invoiceNo?`<a class="sd-file" href="${invoiceLink(v)}">${row('file-invoice',tr('Invoice','发票'),v.invoiceNo+' · '+dueLabel+' '+fmt(v.payBy),statusDot(invoiceStatus(v),billingStates),money(v.cents))}</a>`:'',
+  signed&&reviewed?`<button type="button" class="sd-file" data-pest-report="${esc(v.id)}">${row('clipboard-check',v.pestIssuedAt?tr('Final pest report','最终除虫报告'):tr('Create final report','创建最终报告'),v.pestIssuedAt?'GP-'+v.code:tr('Upload a PDF or use the report editor','上传 PDF 或在线填写'),v.pestIssuedAt?tr('Issued','已出具'):'','')}</button>`:''
+ ].join('');
+ const breakdown=report&&v.quoteItems?.length?`<details class="sd-items"><summary>${tr('Quote breakdown','报价明细')}${Number(report.discount)>0?' · '+tr('Discount','折扣')+' '+money(Math.round(report.discount*100)):''}</summary>
+ ${quoteSummary(v)}${Number(report.discount)>0?`<div class="d-flex justify-content-between gap-2 py-2">${esc(report.discountReason)}<strong>−${money(Math.round(report.discount*100))}</strong></div>`:''}</details>`:'';
+ const reviewFields=[
+  v.diagnosis&&detail(tr('Pest issues','虫害问题'),v.diagnosis),
+  v.reviewDetails?.areas&&detail(tr('Areas treated','处理区域'),v.reviewDetails.areas),
+  v.work&&detail(tr('Proposed treatment','初步处理方案'),v.work),
+  v.result&&detail(tr('Treatment results','处理结果'),v.result),
+  v.plan&&detail(tr('Follow-up','后续跟进'),v.plan)
+ ].filter(Boolean).join('');
+ const photos=Object.values(v.photoUrls||{}).some(list=>list.length)?`<div class="photos mt-3">${photoCards(v.photoSet)}</div>`:'';
+ const notes=v.issue&&v.pest?card(tr('Booking notes','预约备注'),`<p class="sd-note">${esc(v.issue)}</p>`):'';
+ const link=`<a href="#visits/documents/${encodeURIComponent(v.id)}" class="sd-link">${tr('All documents','全部文档')} ${icon('arrow-up-right')}</a>`;
+ return `<div class="order-detail sd-desktop">
+ <section class="card sd-overview">
+ <div class="sd-banner"><div><div class="sd-ref">${esc(v.code)} <span>${visitStageLabels(v)[stageOf(v)]}</span>${orderBadge(v)}</div><h2>${esc(c.name)}</h2></div>
+ <div class="tools">${history?`<button class="btn btn-light" type="button" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}
+ ${isAdmin()&&!report&&!v.surveyPdf?button('booking',edit,'pencil'):''}${next}${orderMenu(v,true)}</div></div>
+ <dl class="visit-facts">${detail(dateLabel,fmt(v.day)+' · '+(v.time||'—'),'calendar-event')}
+ ${detail(tr('Service location','上门地址'),v.place,'map-pin')}${detail(technician,tech?.name,'user')}${detail(pestLabel,v.pest||v.issue,'bug')}</dl></section>
+ <div class="sd-columns"><div>
+ ${docs||v.surveyHistory?.length||v.voidCount?card(documentsTitle(),docs+breakdown+surveyHistory(v),link):''}
+ ${reviewFields||photos||reviewed?card(reviewed?summary:tr('Site notes','现场记录'),`<dl class="visit-fields">${reviewFields}</dl>`+photos,reviewed&&canReview(v)?button('summary',edit,'pencil'):''):''}
+ ${docs?'':notes}
+ </div><aside>${card(tr('Customer contact','客户联系方式'),`<div class="visit-contact">${contacts||'—'}</div>`,viewCustomer(c.id))}${docs?notes:''}</aside></div>
+ ${history}</div>`;
 }
 const invoiceStates={open:tr('Pending','待付款'),paid:tr('Paid','已付款'),cancelled:tr('Cancelled','已作废')};
 const billingStates={...invoiceStates,overdue:tr('Overdue','已逾期')};
@@ -2876,7 +2859,7 @@ document.addEventListener('click',event=>{
  const trigger=event.target.closest('[data-order-menu]');
  if(!trigger||document.querySelector('.order-manager'))return;
  const v=serviceList.find(row=>row.id===trigger.dataset.orderMenu);
- const detail=staffPhone()&&trigger.hasAttribute('data-detail-menu');
+ const detail=trigger.hasAttribute('data-detail-menu');
  if(!v||!orderMenu(v,detail))return;
  const dialog=document.createElement('dialog');
  dialog.className='order-manager';
@@ -2902,7 +2885,7 @@ document.addEventListener('click',event=>{
   const voidAction=dialog.querySelector('[data-quote-void]');
   if(voidAction){
    voidAction.className='order-choice';
-   voidAction.innerHTML=`${icon('file-x')}<span>Void quote<small>Keep the original and request a new signature.</small></span>${icon('chevron-right')}`;
+   voidAction.innerHTML=`${icon('file-x')}<span>${tr('Void quote','作废报价单')}<small>${tr('Keep the original and request a new signature.','保留原件，重新报价后请客户再次签署。')}</small></span>${icon('chevron-right')}`;
   }
  }
  dialog.oncancel=e=>{if(busy)e.preventDefault()};
