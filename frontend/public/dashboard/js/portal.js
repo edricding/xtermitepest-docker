@@ -2120,7 +2120,7 @@ function serviceSnapshot(db,markup){
  const v=db.visits.find(row=>row.id===match[2]);
  if(!v)return '';
  const customer=db.customers.find(c=>c.id===v.customer);
- const view=markup??(match[1]==='inspection'?(v.inspectionReport&&inspectionView(v)):(customer&&orderDetails(db,v,customer)));
+ const view=markup??(match[1]==='inspection'?(v.inspectionReport&&quoteScreen(v)):(customer&&orderDetails(db,v,customer)));
  return view?JSON.stringify([location.hash,directory.me,isAdmin(),v,view]):'';
 }
 function drawPortal(db){
@@ -2155,7 +2155,7 @@ function drawPortal(db){
  if(location.hash.startsWith('#visits/inspection/')){
   const visit=db.visits.find(v=>reportLink(v)===location.hash);
   document.title=inspectionTitle();
-  const view=visit?.inspectionReport?inspectionView(visit):go('visits',labels.visits);
+  const view=visit?.inspectionReport?quoteScreen(visit):go('visits',labels.visits);
   if(visit?.inspectionReport)displayedService=serviceSnapshot(db,view);
   $('#content').innerHTML=view;
   if($('#sign-report')){
@@ -2601,7 +2601,8 @@ jq('#content').on('change','input[data-module]',async e=>{
 const fieldOrigins=new Map();
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');
- if(!staffPhone()||!a||a.target||e.defaultPrevented)return;
+ if(!a||a.target||e.defaultPrevented)return;
+ if(!staffPhone()&&!a.matches('.quote-back')&&!a.hash.startsWith('#visits/inspection/'))return;
  if(a.matches('.quote-back')&&fieldOrigins.has(location.hash)){
   e.preventDefault();history.back();return;
  }
@@ -2640,7 +2641,7 @@ function route(event){
  if(page==='visits'&&id&&read().visits.some(v=>v.id===id))history.replaceState(null,'','#visits/detail/'+id);
  if(!returning)filter=page==='tasks'?taskStaff:id==='pending'||page==='customers'?id||'':'';
  const old=event?.oldURL&&new URL(event.oldURL).hash;
- const previous=staffPhone()&&fieldOrigins.get(old);
+ const previous=fieldOrigins.get(old);
  const restore=previous&&previous.from===location.hash;
  if(restore)fieldOrigins.delete(old);
  render();window.scrollTo({top:restore?previous.y:0,behavior:'instant'});

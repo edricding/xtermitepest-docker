@@ -17,6 +17,35 @@ function makeReport(db,v){
  };
 }
 function consentText(r){return r.terms[Number(zh)]}
+// Screen only. The PDF capture path still uses the original paper template.
+function quoteScreen(v){
+ const r=v.inspectionReport,a=r.approval;
+ if(!a||!r.quoteNo||!v.pdfUrl)return inspectionView(v);
+ const sub=itemSubtotal(r.items),discount=Math.round((r.discount||0)*100),total=money(sub-discount);
+ const pair=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`;
+ const back=`<a class="quote-back btn btn-outline-primary" aria-label="${tr('Back','返回')}" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')}${staffPhone()?'':tr('Back','返回')}</a>`;
+ const stamp=new Date(a.at).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'});
+ return `<div class="quote-screen">
+ <div class="heading"><h1>${inspectionTitle()}</h1>${back}</div>
+ <div class="invoice-ledger">
+ <header class="ledger-head"><div><div class="ledger-id"><h2>${esc(r.quoteNo)}</h2>${approvalStatus(v)}</div>
+ <p>${esc(r.customer)} · ${esc(r.place)}</p></div>
+ <div class="ledger-total"><span>${tr('Quoted total · AUD','报价合计 · 澳元')}</span><strong>${total}</strong></div></header>
+ <section class="card ledger-lines"><h3>${tr('Quote items','报价明细')}</h3>
+ <dl class="ledger-info">${pair(tr('Quote date','报价日期'),fmt(r.quoteDate))}${pair(tr('Valid until','有效期至'),fmt(r.validUntil))}${pair(tr('Payment method','付款方式'),methods[r.payment])}</dl>
+ <table><thead><tr>${[...itemLabels,tr('Amount','金额')].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead>
+ <tbody>${r.items.map(x=>`<tr><td>${esc(x.description)}</td><td>${esc(x.qty)}</td><td>${money(Math.round(x.unit*100))}</td><td>${money(itemAmount(x))}</td></tr>`).join('')}</tbody></table>
+ <dl class="ledger-sums">${pair(tr('Subtotal','小计'),money(sub))}${discount?pair(tr('Discount','折扣')+' · '+r.discountReason,'−'+money(discount)):''}${pair(tr('Quoted total','报价合计'),total)}</dl>
+ <small class="text-end px-3 pb-3">${esc(r.gstNote||r.company.gstNote||'')}</small>
+ <h3>${tr('Service details','服务详情')}</h3>
+ <dl class="ledger-info">${pair(tr('Reference','服务编号'),r.code)}${pair(tr('Service date','服务日期'),fmt(r.day)+' · '+r.time)}${pair(tr('Technician','技师'),r.technician)}${pair(tr('Pest type','虫害类型'),r.pest)}</dl></section>
+ <aside class="card ledger-account"><h3>${tr('Customer approval','客户确认')}</h3>
+ <div class="quote-proof"><strong>${esc(a.name)}</strong><small>${stamp} · ${tr('Adelaide time','阿德莱德时间')}</small>
+ <img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
+ <details><summary>${tr('Signed terms','签署条款')}</summary>${esc(a.consent)}</details></div>
+ <div class="quote-files invoice-actions">${staffPhone()?phDocument(v,'inspection'):`<button id="print-inspection" class="btn btn-secondary">${icon('printer')}${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>${desktopPdfDelivery(v,'inspection')}`}</div>
+ ${quoteControls(v)}</aside></div></div>`;
+}
 function inspectionView(v){
  const r=v.inspectionReport,a=r.approval;
  const stamp=time=>new Date(time).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'});
