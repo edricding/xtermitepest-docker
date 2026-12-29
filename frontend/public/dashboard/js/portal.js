@@ -814,6 +814,7 @@ function orderDetails(db,v,c){
  const reviewFields=[
   v.diagnosis&&detail(tr('Pest issues','虫害问题'),v.diagnosis),
   v.reviewDetails?.areas&&detail(tr('Areas treated','处理区域'),v.reviewDetails.areas),
+  activityText(v)&&detail(tr('Pest activity','虫害程度'),activityText(v)),
   v.work&&detail(tr('Proposed treatment','初步处理方案'),v.work),
   v.result&&detail(tr('Treatment results','处理结果'),v.result),
   v.plan&&detail(tr('Follow-up','后续跟进'),v.plan)
@@ -1137,15 +1138,32 @@ function invoiceRow(db,v,headers){
 // Keep legacy invoices accessible even if the original inspection was not imported.
 const approved=v=>Boolean(v?.stage!=='booked'&&v?.inspectionReport?.approval);
 const canInvoice=v=>Boolean(v&&!v.invoiceNo&&approved(v)&&v.pdfUrl&&outcomes[v.stage]);
+function activityLabels(){return {'':'—','None observed':tr('None observed','未发现'),Low:tr('Low','轻微'),Moderate:tr('Moderate','中等'),High:tr('High','严重'),Severe:tr('Severe','非常严重')}}
+function activityText(v){
+ const value=v.reviewDetails?.activity;
+ return value&&Object.hasOwn(activityLabels(),value)?activityLabels()[value]:'';
+}
+function historySummary(v){
+ const r=v.inspectionReport;
+ const line=(title,state,amount)=>`<div><span>${title}</span><small>${state}</small><strong>${amount}</strong></div>`;
+ const amount=r&&v.quote!=null?money(Math.round(Number(v.quote)*100)):'';
+ const facts=[[tr('Pest issues','虫害问题'),v.diagnosis],[tr('Areas treated','处理区域'),v.reviewDetails?.areas],
+  [tr('Pest activity','虫害程度'),activityText(v)],[tr('Proposed treatment','处理方案'),v.work],[tr('Treatment results','处理结果'),v.result],
+  [tr('Follow-up','后续跟进'),v.plan]].filter(([,value])=>value);
+ return `<div class="visit-recap">
+ ${r||v.invoiceNo?`<div class="visit-totals">
+ ${r?line(inspection,r.expired&&!r.approval?tr('Expired','已过期'):approvalStatus(v),amount):''}
+ ${v.invoiceNo?line(tr('Invoice','发票'),statusDot(invoiceStatus(v),billingStates),money(v.cents)):''}</div>`:''}
+ ${facts.length?`<dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}</div>`;
+}
 function workflow(v){
- const button=(stage,label,enabled)=>`<button class="btn btn-sm btn-outline-primary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}" ${enabled?'':'disabled'}>${label}</button>`;
- const draft=label=>`<button disabled class="btn btn-sm btn-light">${label}</button>`;
+ const action=(stage,label)=>orderLocked(v)?'':`<button class="btn btn-sm btn-secondary" data-kind="visits" data-id="${esc(v.id)}" data-stage="${stage}">${label}</button>`;
  return `<footer class="card-footer d-flex flex-wrap align-items-center gap-2">
- ${v.invoiceNo?`<div class="w-100 text-break">${esc(v.invoiceNo)} · ${money(v.cents)} ${statusDot(invoiceStatus(v),billingStates)}<small class="d-block mt-1">${dueLabel} · ${fmt(v.payBy)}</small></div>`:''}
- ${v.inspectionReport?`<div class="w-100">${approvalStatus(v)}</div><a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View Service Quote','查看服务报价单')}</a>`:''}
- ${v.inspectionReport?'':button('inspection',inspection,true)}${v.invoiceNo?'':button('invoice',register(v),canInvoice(v))}${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:''}
- ${button('summary',summary,canReview(v))}${pestButton(v)}
- ${!approved(v)?`<small class="text-muted">${tr('Get the Service Quote signed before treatment. Complete Final review before invoicing.','客户签署服务报价单后方可施工，完成验收后才可开票。')}</small>`:''}
+ ${v.inspectionReport?`<a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View quote','查看报价')}</a>`:action('inspection',tr('Create quote','创建报价'))}
+ ${canReview(v)?action('summary',summary):''}
+ ${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:canInvoice(v)?action('invoice',register(v)):''}
+ ${v.pestIssuedAt||(!orderLocked(v)&&outcomes[v.stage])?pestButton(v):''}
+ <a class="btn btn-sm btn-light ms-auto" href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>
  </footer>`;
 }
 function serviceCard(db,v){
@@ -1163,15 +1181,13 @@ function serviceCard(db,v){
  ${detail(pestLabel,v.pest||v.issue,'bug')}
  ${detail(tr('Service location','服务地点'),v.place,'map-pin')}
  ${detail(tr('Assigned technician','指派员工'),techName,'user')}
- ${v.quote?detail(tr('Quote and payment','报价与收费方式'),['AUD '+v.quote,methods[v.payment]].filter(Boolean).join(' · '),'receipt'):''}
+ ${v.payment?detail(tr('Payment method','付款方式'),methods[v.payment],'receipt'):''}
  </dl>
- <div class="record-body"><dl class="report">
- ${v.plan?`<div class="history-plan"><dt>${tr('Follow-up','后续跟进')}</dt><dd>${esc(v.plan)}</dd></div>`:''}
- ${v.pest&&v.issue?detail(tr('Booking notes','预约备注'),v.issue):''}
- ${detail(inspection,v.diagnosis)}
- ${detail(tr('Proposed treatment','处理方案'),v.work)}
- ${detail(tr('Outcome','处理结果'),v.result)}
- </dl><div class="photos">${images}</div></div></div>${workflow(v)}</article>`;
+ ${v.issue&&v.pest?`<div class="mt-3 text-break"><b>${tr('Booking notes','预约备注')}</b> · ${esc(v.issue)}</div>`:''}
+ ${historySummary(v)}
+ ${v.invoiceNo?`<small class="d-block mt-3">${esc(v.invoiceNo)} · ${dueLabel} ${fmt(v.payBy)}</small>`:''}
+ ${Object.values(v.photoUrls||{}).some(list=>list.length)?`<div class="photos mt-3">${images}</div>`:''}
+ </div>${workflow(v)}</article>`;
 }
 function profile(db,c){
  const visits=recent(db).filter(v=>v.customer===c.id);
@@ -1520,7 +1536,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   const notes=data.survey||{};
   body=field('diagnosis',tr('Pest issues','虫害问题'),'area',true,notes.diagnosis||'')+
    field('areas',tr('Areas treated','处理区域'),'text',true,notes.areas||'')+
-   field('activity',tr('Pest activity (optional)','虫害程度（选填）'),{'':'—','None observed':tr('None observed','未发现'),Low:tr('Low','轻微'),Moderate:tr('Moderate','中等'),High:tr('High','严重'),Severe:tr('Severe','非常严重')},false,notes.activity||'')+
+   field('activity',tr('Pest activity (optional)','虫害程度（选填）'),activityLabels(),false,notes.activity||'')+
    field('result',tr('Treatment results','结果报告'),'area')+
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('plan',tr('Next steps','后续安排'),'area',false)+(data.surveyPdf||data.legacyCombined?'':photoFields('before'))+photoFields('after');

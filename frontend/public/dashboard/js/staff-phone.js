@@ -118,7 +118,7 @@ function fieldRecordRows(db,list,bill,limit,profileMode=false){
    <div class="fv-line"><strong>${name}</strong>${icon('chevron-right')}</div>
    ${profileMode?'':`<div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>`}
    <div class="fv-info">${icon('map-pin')}${esc(v.place)}</div>
-   ${v.plan?`<div class="ph-plan">${icon('clock')} ${esc(v.plan)}</div>`:''}
+   ${profileMode?historySummary(v):v.plan?`<div class="ph-plan">${icon('clock')} ${esc(v.plan)}</div>`:''}
    </a><div class="fv-line fv-ref"><small>${esc(v.code)}</small>
    ${documentsAction(v)?`<a href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>`:''}</div></article>`;
  }).join('');
@@ -201,7 +201,7 @@ function phService(db,v,c,button,history){
  ${v.legacyCombined||v.surveyPdf?`<section class="ph-sheet"><div class="ph-line"><h2>${v.legacyCombined?'Site notes':surveyTitle()}</h2></div>
  <b>${tr('Pest issues','虫害问题')}</b><p>${esc(v.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(v.work)}</p>
  </section>`:''}
- ${v.result||v.plan?`<section class="ph-sheet"><div class="ph-line"><h2>${summary}</h2>${canReview(v)?button('summary','Edit','pencil'):''}</div>${v.reviewDetails?`<b>Pest issues</b><p>${esc(v.diagnosis)}</p><b>Areas treated</b><p>${esc(v.reviewDetails.areas)}</p><b>Treatment results</b>`:''}<p>${esc(v.result||'—')}</p>${v.plan?`<b>Follow-up</b><p>${esc(v.plan)}</p>`:''}</section>`:''}
+ ${v.result||v.plan?`<section class="ph-sheet"><div class="ph-line"><h2>${summary}</h2>${canReview(v)?button('summary','Edit','pencil'):''}</div>${v.reviewDetails?`<b>Pest issues</b><p>${esc(v.diagnosis)}</p><b>Areas treated</b><p>${esc(v.reviewDetails.areas)}</p>${activityText(v)?`<b>Pest activity</b><p>${esc(activityText(v))}</p>`:''}<b>Treatment results</b>`:''}<p>${esc(v.result||'—')}</p>${v.plan?`<b>Follow-up</b><p>${esc(v.plan)}</p>`:''}</section>`:''}
  ${Object.values(v.photoUrls||{}).some(list=>list.length)?`<div class="photos">${photoCards(v.photoSet)}</div>`:''}${history}</article>`;
 }
 function phCalendar(controls,days,db,state,appointments){
@@ -457,14 +457,35 @@ document.addEventListener('shown.bs.modal',e=>{
  if(!staffPhone())return;
  const box=e.target,y=scrollY,body=document.body,old=body.style.cssText,vv=window.visualViewport;
  Object.assign(body.style,{position:'fixed',top:-y+'px',width:'100%',overflow:'hidden'});
+ let frame;
  function fit(){
-  box.style.setProperty('--keyboard-height',(vv?.height||innerHeight)+'px');
+  const height=vv?.height||innerHeight;
+  box.style.setProperty('--keyboard-height',height+'px');
   box.style.setProperty('--keyboard-top',(vv?.offsetTop||0)+'px');
-  if(box.contains(document.activeElement)&&document.activeElement.matches('input,textarea'))document.activeElement.scrollIntoView({block:'nearest'});
+  box.classList.toggle('compact-editor',height<360);
+  // Only scroll the form. scrollIntoView can pan the entire iOS layout viewport.
+  const field=document.activeElement;
+  if(!box.contains(field)||!field.matches('input,textarea,select'))return;
+  const pane=field.closest('.modal-body');
+  if(!pane)return;
+  const area=pane.getBoundingClientRect(),rect=field.getBoundingClientRect();
+  const gap=Math.min(12,Math.max(0,(area.height-rect.height)/2));
+  if(rect.top<area.top+gap)pane.scrollTop+=rect.top-area.top-gap;
+  else if(rect.bottom>area.bottom-gap)pane.scrollTop+=Math.min(rect.top-area.top,rect.bottom-area.bottom+gap);
  }
- fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
+ function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(fit)}
+ fit();
+ vv?.addEventListener('resize',schedule);
+ vv?.addEventListener('scroll',schedule);
+ box.addEventListener('focusin',schedule);
  box.addEventListener('hidden.bs.modal',()=>{
-  vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);
+  cancelAnimationFrame(frame);
+  vv?.removeEventListener('resize',schedule);
+  vv?.removeEventListener('scroll',schedule);
+  box.removeEventListener('focusin',schedule);
+  box.classList.remove('compact-editor');
+  box.style.removeProperty('--keyboard-height');
+  box.style.removeProperty('--keyboard-top');
   body.style.cssText=old;body.style.removeProperty('overflow');body.style.removeProperty('padding-right');
   scrollTo(0,y);
  },{once:true});

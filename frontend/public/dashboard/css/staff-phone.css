@@ -363,6 +363,11 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 html[data-field]:has(.modal.show),.staff-phone .modal-body{overscroll-behavior:contain}
 body.staff-phone .modal.show{top:var(--keyboard-top,0px)!important;height:var(--keyboard-height,100dvh)!important;overscroll-behavior:none}
 body.staff-phone .modal.show .modal-dialog{max-height:100%!important}
+body.staff-phone #editor.show{overflow:hidden}
+body.staff-phone #editor.show .modal-dialog{height:100%;margin-block:0;min-height:0}
+body.staff-phone #editor.show .modal-content{max-height:min(96dvh,100%);min-height:0}
+body.staff-phone #editor.show .modal-body{min-height:0;overflow-y:auto;scroll-behavior:auto}
+body.staff-phone #editor.show.compact-editor :is(.modal-header,.modal-footer){padding-block:4px}
 body.staff-phone .modal-backdrop.show{opacity:1;background:#16283b;inset:-100vh 0;height:300vh;touch-action:none}
 
 html[data-field] body>.field-busy{gap:10px;background:#fffffff5;transition:none;font-size:14px;font-weight:600}
