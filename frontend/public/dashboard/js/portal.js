@@ -820,10 +820,7 @@ function orderDetails(db,v,c){
  ${signed&&!reviewed&&!v.invoiceNo?`<small class="d-block text-muted mt-2">${tr('Complete Final review to create an invoice.','完成验收后才可开票。')}</small>`:''}
  <div class="tools mt-3">${v.invoiceNo?`<a class="btn btn-outline-primary" href="${invoiceLink(v)}">${icon('eye')} ${tr('View invoice','查看发票')}</a>`:''}
  ${v.invoiceNo?'':button('invoice',register(v),'file-invoice',false,!canInvoice(v))}</div>`);
- if(staffPhone()){
-  const tools=v.legacyCombined?(signed?review:viewReport):fieldSteps(v)+(canReview(v)?review:'');
-  return phService(db,v,c,tools,billing,history);
- }
+ if(staffPhone())return phService(db,v,c,button,history);
  return `<div class="order-detail">
  <section class="card visit-overview">
  <div class="card-header border-bottom"><div class="tools"><h2 class="card-title mb-0">${esc(v.code)}</h2>${statusDot(stageOf(v),visitStageLabels(v))}${orderBadge(v)}${orderMenu(v)}</div>
@@ -2870,15 +2867,17 @@ const orderLabels=()=>({held:tr('On hold','已锁定'),cancelled:tr('Cancelled',
 function orderBadge(v){
  return v.management?`<span class="order-flag" data-state="${v.management}">${orderLabels()[v.management]}</span>`:'';
 }
-function orderMenu(v){
- if(!isAdmin()||outcomes[v.stage]||v.invoiceNo||v.management==='cancelled')return '';
- return `<button type="button" class="order-more" data-order-menu="${esc(v.id)}" aria-label="${tr('Manage service','管理订单')} ${esc(v.code)}" aria-haspopup="dialog">${icon('dots')}</button>`;
+function orderMenu(v,detail=false){
+ const manage=isAdmin()&&!outcomes[v.stage]&&!v.invoiceNo&&v.management!=='cancelled';
+ if(!manage&&!(detail&&quoteControls(v,true)))return '';
+ return `<button type="button" class="order-more" ${detail?'data-detail-menu':''} data-order-menu="${esc(v.id)}" aria-label="${tr('Manage service','管理订单')} ${esc(v.code)}" aria-haspopup="dialog">${icon('dots')}</button>`;
 }
 document.addEventListener('click',event=>{
  const trigger=event.target.closest('[data-order-menu]');
  if(!trigger||document.querySelector('.order-manager'))return;
  const v=serviceList.find(row=>row.id===trigger.dataset.orderMenu);
- if(!v||!orderMenu(v))return;
+ const detail=staffPhone()&&trigger.hasAttribute('data-detail-menu');
+ if(!v||!orderMenu(v,detail))return;
  const dialog=document.createElement('dialog');
  dialog.className='order-manager';
  dialog.setAttribute('aria-labelledby','order-dialog-title');
@@ -2892,17 +2891,26 @@ document.addEventListener('click',event=>{
  const head=title=>`<header><div><small>${esc(v.code)}</small><h2 id="order-dialog-title">${title}</h2></div><button type="button" data-dismiss aria-label="${tr('Close','关闭')}">${icon('x')}</button></header>
  <div class="order-when">${icon('calendar-event')} ${fmt(v.day)} · ${esc(v.time)} · Adelaide</div>`;
  let cleanup,busy=false;
- const available=v.management==='held'?['resume']:[...(v.stage==='booked'?['reschedule']:[]),'hold','cancel'];
+ const available=!orderMenu(v)?[]:v.management==='held'?['resume']:[...(v.stage==='booked'?['reschedule']:[]),'hold','cancel'];
  dialog.innerHTML=head(esc(owner(read(),v)))+available.map(key=>{
   const [glyph,label,hint]=actions[key];
   return `<button type="button" class="order-choice" data-op="${key}">${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('chevron-right')}</button>`;
  }).join('');
+ if(detail){
+  dialog.classList.add('ph-service-menu');
+  dialog.insertAdjacentHTML('beforeend',quoteControls(v,true));
+  const voidAction=dialog.querySelector('[data-quote-void]');
+  if(voidAction){
+   voidAction.className='order-choice';
+   voidAction.innerHTML=`${icon('file-x')}<span>Void quote<small>Keep the original and request a new signature.</small></span>${icon('chevron-right')}`;
+  }
+ }
  dialog.oncancel=e=>{if(busy)e.preventDefault()};
  dialog.onclose=()=>{cleanup?.();dialog.remove();trigger.focus({preventScroll:true})};
  dialog.showModal();
  dialog.onclick=e=>{
   if(busy)return;
-  if(e.target.closest('[data-dismiss]'))return dialog.close();
+  if(e.target.closest('[data-dismiss],[data-quote-void],[data-quote-history]'))return dialog.close();
   const op=e.target.closest('[data-op]')?.dataset.op;
   if(!available.includes(op))return;
   const [,label,hint]=actions[op],move=op==='reschedule';

@@ -177,32 +177,32 @@ function phList(db){
  $('.ph-filter button').onclick=()=>{root.querySelectorAll('.ph-options input').forEach(i=>i.checked=false);root.querySelectorAll('.ph-dates input').forEach(i=>i._flatpickr.clear())};
  draw();
 }
-function phService(db,v,c,tools,billing,history){
- const signed=approved(v),r=v.inspectionReport;
+function phService(db,v,c,button,history){
+ const signed=approved(v),r=v.inspectionReport,done=!!outcomes[v.stage];
+ const status=signed?'Signed':r?.expired?'Expired':'Awaiting signature';
+ const row=(symbol,label,note,amount)=>`${icon(symbol)}<span>${label}<small>${esc(note)}</small></span>${amount?`<strong>${amount}</strong>`:''}${icon('chevron-right')}`;
+ const quote=r?`<a class="job-row" href="${reportLink(v)}">${row('file-text','Service Quote',[status,methods[v.payment]].filter(Boolean).join(' · '),money(Math.round(Number(v.quote??r.quote)*100)))}</a>`:'';
+ const invoice=v.invoiceNo?`<a class="job-row" href="${invoiceLink(v)}">${row('file-invoice','Invoice',billingStates[invoiceStatus(v)]+' · '+dueLabel+' '+fmt(v.payBy),money(v.cents))}</a>`:'';
+ const final=done?`<button class="job-row" type="button" data-pest-report="${esc(v.id)}">${row('clipboard-check',v.pestIssuedAt?'Final pest report':'Create final report',v.pestIssuedAt?'Issued':'Upload or create a PDF')}</button>`:'';
+ const next=!r?button('inspection','Create quote','plus',true):!signed||!canReview(v)?'':!done?button('summary',summary,'checklist',true):canInvoice(v)?button('invoice','Create invoice','file-invoice',true):'';
  return `<article class="order-detail ph-service">
- <div class="ph-hero"><div class="ph-line">${fmt(v.day)} · ${esc(v.time)}<span>${visitStageLabels(v)[stageOf(v)]}</span></div>
+ <div class="ph-hero"><div class="job-date">${icon('calendar-event')}${fmt(v.day)} · ${esc(v.time)}${orderMenu(v,true)}</div>
+ <div class="job-status">${visitStageLabels(v)[stageOf(v)]}</div> ${orderBadge(v)}
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}<div class="visit-ref">Reference · ${esc(v.code)}<br>Technician · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</div></div>
- ${orderBadge(v)}${orderMenu(v)}
- ${reportActions(v)?`<div class="sv-phone-head"><h2>Service report</h2>${reportActions(v)}</div>`:''}
- <div class="ph-actions">${tools}
- ${outcomes[v.stage]?`<div class="job-files">
- <a href="${reportLink(v)}">${icon('file-text')}Service Quote</a>
- ${v.invoicePdf?`<a href="${invoiceLink(v)}">${icon('file-invoice')}Invoice</a>`:'<span>Invoice<br>Not issued</span>'}
- <button type="button" data-pest-report="${esc(v.id)}">${icon('clipboard-check')}${v.pestIssuedAt?'Final report':'Create report'}</button></div>`:''}</div>
-
+ ${quote||invoice||final?`<section class="job-docs" aria-label="Service documents">${quote}${invoice}${final}</section>`:''}
+ ${next?`<div class="ph-actions">${next}</div>`:''}
+ ${surveyHistory(v)}
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
  ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
  ${c.email?`<a href="mailto:${esc(c.email)}">${icon('mail')} ${esc(c.email)}</a>`:''}
  <p>${esc(v.issue||'—')}</p>
  ${history?`<button class="btn btn-light" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}</section>
- ${v.legacyCombined||v.surveyPdf?`<section class="ph-sheet"><div class="ph-line"><h2>${v.legacyCombined?inspection:surveyTitle()}</h2>${v.legacyCombined?approvalStatus(v):''}</div>
+ ${v.legacyCombined||v.surveyPdf?`<section class="ph-sheet"><div class="ph-line"><h2>${v.legacyCombined?'Site notes':surveyTitle()}</h2></div>
  <b>${tr('Pest issues','虫害问题')}</b><p>${esc(v.diagnosis)}</p><b>${tr('Proposed treatment','处理方案')}</b><p>${esc(v.work)}</p>
- ${signed&&v.legacyCombined?`<a class="btn btn-light" href="${reportLink(v)}">${inspectionTitle()}</a>`:''}
  </section>`:''}
- ${v.result||v.plan?`<section class="ph-sheet"><h2>${summary}</h2>${v.reviewDetails?`<b>Pest issues</b><p>${esc(v.diagnosis)}</p><b>Areas treated</b><p>${esc(v.reviewDetails.areas)}</p><b>Treatment results</b>`:''}<p>${esc(v.result||'—')}</p><b>${tr('Follow-up','后续跟进')}</b><p>${esc(v.plan||'—')}</p></section>`:''}
- ${canReview(v)||v.legacyCombined||outcomes[v.stage]||v.invoiceNo?`<div class="photos">${photoCards(v.photoSet)}</div>
- ${outcomes[v.stage]?'':pestButton(v)}<div class="visit-billing">${billing}</div>` : ''}${history}</article>`;
+ ${v.result||v.plan?`<section class="ph-sheet"><div class="ph-line"><h2>${summary}</h2>${canReview(v)?button('summary','Edit','pencil'):''}</div>${v.reviewDetails?`<b>Pest issues</b><p>${esc(v.diagnosis)}</p><b>Areas treated</b><p>${esc(v.reviewDetails.areas)}</p><b>Treatment results</b>`:''}<p>${esc(v.result||'—')}</p>${v.plan?`<b>Follow-up</b><p>${esc(v.plan)}</p>`:''}</section>`:''}
+ ${Object.values(v.photoUrls||{}).some(list=>list.length)?`<div class="photos">${photoCards(v.photoSet)}</div>`:''}${history}</article>`;
 }
 function phCalendar(controls,days,db,state,appointments){
  return `<section class="ph-month"><div class="ph-calendar-bar">${controls}</div><div class="grid7">${tr('M T W T F S S','一 二 三 四 五 六 日').split(' ').map(d=>`<b>${d}</b>`).join('')}${days}</div>${legend()}</section>
