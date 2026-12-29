@@ -832,7 +832,7 @@ function orderDetails(db,v,c){
  ${docs||v.surveyHistory?.length||v.voidCount?card(documentsTitle(),docs+breakdown+surveyHistory(v),link):''}
  ${reviewFields||photos||reviewed?card(reviewed?summary:tr('Site notes','现场记录'),`<dl class="visit-fields">${reviewFields}</dl>`+photos,reviewed&&canReview(v)?button('summary',edit,'pencil'):''):''}
  ${docs?'':notes}
- </div><aside>${card(tr('Customer contact','客户联系方式'),`<div class="visit-contact">${contacts||'—'}</div>`,viewCustomer(c.id))}${docs?notes:''}</aside></div>
+ </div><aside>${card(tr('Customer contact','客户联系方式'),`<div class="visit-contact">${contacts||'—'}</div>`,`<div class="row-actions flex-shrink-0">${viewCustomer(c.id)}</div>`)}${docs?notes:''}</aside></div>
  ${history}</div>`;
 }
 const invoiceStates={open:tr('Pending','待付款'),paid:tr('Paid','已付款'),cancelled:tr('Cancelled','已作废')};
