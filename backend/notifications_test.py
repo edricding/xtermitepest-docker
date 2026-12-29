@@ -175,7 +175,10 @@ def check_pest_report(manager, assigned, other, service):
         field = 'draft' if action=='draft' else 'pdf'
         return assigned.post(path,data={'action':action,'version':version,'revision':meta['revision'],
                                         field:(io.BytesIO(raw),'report')})
-    version = ok(submit('draft','',draft),200).json['version']
+    ok(submit('draft','',b''),400)
+    version = ok(assigned.post(path,json=dict(action='draft',version='',revision=meta['revision'],
+                                              draft=draft.decode())),200).json['version']
+    assert ok(submit('draft',version,draft),200).json['version']==version
     ok(submit('draft','',draft),409)
     assert ok(manager.get(path),200).json['report']['findings']=='Test work'
     ok(submit('issue',version,b'%PDF-1.3 invalid %%EOF'),400)
@@ -211,6 +214,28 @@ def check_pest_report(manager, assigned, other, service):
     ok(manager.post(path,data=void),409)
     assert ok(manager.get(old),200).data == out.getvalue()
     print('Pest report access, draft, conflict, PDF and lock PASS')
+
+
+def check_rebook(manager,staff,customer,technician,other,day):
+    for date in ('2027-10-03','2027-04-04'):
+        bad=booking_payload(customer,technician,date,'02:30')
+        assert ok(manager.post('/api/services',json=bad),400).json['error']=='adelaide_clock_change'
+        ok(manager.post('/api/services',json=dict(bad,time='03:00')),201)
+    for outcome in ('followup','revisit'):
+        parent=create_signed(manager,staff,customer,technician,day)
+        set_summary(staff,parent,outcome,'Test','Return')
+        uid=parent['id']
+        body=dict(booking_payload(customer,other,day+timedelta(days=1)),parentVisitId=uid,bookingType=outcome)
+        child=ok(manager.post('/api/services',json=body),201).json
+        assert get_service(staff,uid)['scheduledElsewhere']
+        cancel=dict(operation='cancel',confirmed='yes',reason='Unavailable',revision=child['revision'])
+        ok(manager.post('/api/services/'+child['id']+'/manage',json=cancel),204)
+        assert not get_service(staff,uid).get('scheduledElsewhere')
+        assert len(pending_for(staff,'followup.required','serviceId',uid))==1
+        replacement=ok(manager.post('/api/services',json=body),201).json
+        assert replacement['id']!=child['id'] and get_service(manager,child['id'])['parentVisitId']==uid
+        assert not pending_for(staff,'followup.required','serviceId',uid)
+        ok(manager.post('/api/services',json=body),409)
 
 
 def check_management(manager,staff,customer,technician,day):
@@ -865,6 +890,7 @@ def main():
     assert all(set(row) == {'id', 'name', 'brand', 'type', 'unit', 'qty', 'price'}
                for row in staff_ledger['inventory'])
     check_management(manager,a,customer_id,a_id,future)
+    check_rebook(manager,a,customer_id,a_id,b_id,future)
     print(f'PASS notification integration tests ({run}): assignment, signed, follow-up, overdue, '
           'low stock, read state, filters, permissions, idempotency and rollback')
 

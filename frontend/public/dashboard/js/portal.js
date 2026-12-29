@@ -134,6 +134,7 @@ async function loadServices(){
  const rows=await response.json();
  if(serial===serviceRequest)setServices(rows);
 }
+const clockChangeMessage=()=>tr('Clocks change in Adelaide at this time. Choose a time before 02:00 or from 03:00.','阿德莱德当天切换夏令时，请选择 02:00 前或 03:00 起的时间。');
 const bookingKeys=['customer','staff','day','time','place','pest','issue','parentVisitId'];
 async function persistService(action,v,original){
  const fields=action==='booking'?bookingKeys:action==='summary'?['stage','plan','result']:[];
@@ -149,6 +150,8 @@ async function persistService(action,v,original){
   throw Error(tr('This booking changed or is locked. Reopen the service to check it.','预约已变更或锁定，请重新打开订单核对。'));
  }
  if(response.status===403)throw Error(tr('Only the assigned technician or an administrator can do this.','仅指派的技术员或管理员可以操作。'));
+ if(response.status===400&&(await response.json().catch(()=>null))?.error==='adelaide_clock_change')
+  throw Error(clockChangeMessage());
  if(!response.ok)throw Error(tr('Could not save the service. Check the booking details.','订单保存失败，请核对预约信息。'));
  const saved=await response.json();
  window.xtNotifications?.refresh({list:true});
@@ -186,6 +189,8 @@ async function writeLedger(url,data){
  if(response.status===403)throw Error(tr('You do not have permission for this action.','当前账号无权执行此操作。'));
  if(response.status===409){
   await loadLedger();
+  if(url.endsWith('/invoice')&&(await response.json().catch(()=>null))?.error==='invoice_number_taken')
+   throw Object.assign(Error('invoice_number_taken'),{numberTaken:true});
   if(url==='/api/payments'||url==='/api/invoices/status')throw Error(tr('Check the latest balance and transaction date. Close this form and refresh before retrying.','请核对最新余额和交易日期，关闭窗口并刷新后再试。'));
   throw Error(tr('Check stock levels, prices and the latest record. Reopen the form.','请核对库存、价格及最新记录，重新打开表单。'));
  }
@@ -365,7 +370,7 @@ function rowAction(kind,id,adding=false,inTable=false){
 }
 const owner=(db,v)=>db.customers.find(c=>c.id===v.customer)?.name||'—';
 function pending(db){
- const scheduled=new Set(db.visits.map(v=>v.parentVisitId));
+ const scheduled=new Set(db.visits.filter(v=>v.management!=='cancelled').map(v=>v.parentVisitId));
  return db.visits.filter(v=>['followup','revisit'].includes(stageOf(v))&&!v.scheduledElsewhere&&!scheduled.has(v.id))
   .sort((a,b)=>a.day.localeCompare(b.day));
 }
@@ -745,7 +750,14 @@ const progress=v=>badge(stageOf(v),stages[stageOf(v)]);
 function visitHistory(db,current){
  const visits=db.visits.filter(v=>v.customer===current.customer);
  const byId=new Map(visits.map(v=>[v.id,v]));
- const next=new Map(visits.filter(v=>v.parentVisitId).map(v=>[v.parentVisitId,v]));
+ const next=new Map(),cancelled=new Map();
+ for(const v of visits.filter(v=>v.parentVisitId)){
+  if(v.management!=='cancelled')next.set(v.parentVisitId,v);
+  else{
+   if(!cancelled.has(v.parentVisitId))cancelled.set(v.parentVisitId,[]);
+   cancelled.get(v.parentVisitId).push(v);
+  }
+ }
  const seen=new Set();
  let root=current;
  while(byId.has(root.parentVisitId)&&!seen.has(root.id)){
@@ -756,7 +768,7 @@ function visitHistory(db,current){
  const chain=[];
  for(let v=root;v&&!seen.has(v.id);v=next.get(v.id)){
   seen.add(v.id);
-  chain.push(v);
+  chain.push(v,...(cancelled.get(v.id)||[]));
  }
  if(chain.length<2)return '';
  const rows=chain.map((v,i)=>{
@@ -766,7 +778,7 @@ function visitHistory(db,current){
   return `<li class="list-group-item px-0 py-3">
    <div class="d-flex flex-wrap align-items-center gap-2">
     <span class="text-muted">${i?tr('Follow-up ','第 ')+i+(zh?' 次跟进':''):tr('Original service','首次服务')}</span>
-    ${code} ${statusDot(stageOf(v))}</div>
+    ${code} ${v.management==='cancelled'?tr('Cancelled','已取消'):statusDot(stageOf(v))}</div>
    <div class="text-muted mt-1">${fmt(v.day)} ${esc(v.time)} · ${esc(fieldPest(v.pest)||v.issue)} · ${esc(db.accounts.find(a=>a.id===v.staff)?.name||'—')}</div>
    ${[v.result||v.work,v.plan].filter(Boolean).map(text=>`<p class="mt-1 mb-0 text-break">${esc(text)}</p>`).join('')}
   </li>`;
@@ -1259,7 +1271,7 @@ function table(db){
  if(tasks&&!db.accounts.some(a=>a.id===filter))filter='';
  if(filter==='pending') list=pending(db);
  else if(filter) list=list.filter(v=>(tasks?v.staff:v.customer)===filter);
- const nextDates=new Map(db.visits.filter(v=>v.parentVisitId).map(v=>[v.parentVisitId,v.day]));
+ const nextDates=new Map(db.visits.filter(v=>v.parentVisitId&&v.management!=='cancelled').map(v=>[v.parentVisitId,v.day]));
  const cols={accounts:[nameLabel,tr('Employee ID','员工编号'),email,role,tr('Status','状态')],customers:[client,phone,email,address,labels.visits],visits:[tr('Code','服务编号'),client,dateLabel,pestLabel,tr('Next visit','下次上门'),tr('Status','状态')]};
  cols.invoices=[invoiceLabel,tr('Service code','服务编号'),issuedLabel,client,tr('Amount (AUD)','金额（澳元）'),dueLabel,tr('Status','状态')];
  cols.tasks=[...cols.visits];
@@ -1788,6 +1800,12 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
     alert.classList.add('d-block','mt-2');
     alert.scrollIntoView({block:'nearest'});
   };
+  function refreshNumber(current){
+   const number=invoiceNumber(current);
+   form.elements.invoiceNo.value=number;
+   error(tr('Another invoice used that number. Your entries are still here. Check '+number+' and the total, then select Issue invoice again.',
+    '原编号已被使用，填写内容已保留。请核对新编号 '+number+' 和金额，再点一次确认开票。'));
+  }
   form.classList.add('was-validated');
   if(kind==='visits'&&stage==='booking'&&store.period(v.time)==='unknown')return error(tr('Choose a service time.','请选择服务时间。'));
   if(form.elements.email?.validity.typeMismatch)return error(tr('Enter a valid email address.','请输入有效的邮箱地址。'));
@@ -1805,7 +1823,8 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    const current=read();
    const record=current.visits.find(row=>row.id===id);
    if(!record||billMethod(data)!==billMethod(record))return error(tr('Reopen the invoice to check the payment method.','付款方式有变化，请重新打开并核对。'));
-   if(!canInvoice(record)||record.lastVoid!==data.lastVoid||invoiceNumber(current)!==v.invoiceNo)return error(tr('Invoice changed. Reopen the form.','发票编号或状态已更新，请重新打开表单。'));
+   if(!canInvoice(record)||record.lastVoid!==data.lastVoid)return error(tr('Invoice changed. Reopen the form.','发票状态已更新，请重新打开表单。'));
+   if(invoiceNumber(current)!==v.invoiceNo)return refreshNumber(current);
    v.invoiceCreatedAt=new Date().toISOString();
    v.issuer=db.company;
    v.invoicePayment=billMethod(record);
@@ -1889,7 +1908,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    if(stage==='inspection'&&(approved(original)||original.inspectionReport?.revision!==data.inspectionReport?.revision))
     return error(tr('The report changed. Reopen the service.','报告已变更，请重新打开订单。'));
    if(stage==='booking'){
-    const child=latest.visits.find(row=>row.parentVisitId===v.id);
+    const child=latest.visits.find(row=>row.parentVisitId===v.id&&row.management!=='cancelled');
     if(original&&(original.parentVisitId||child))v.customer=original.customer;
     if(!id&&v.bookingType!=='new'){
      const prior=pending(latest).find(row=>row.id===v.parentVisitId&&stageOf(row)===v.bookingType);
@@ -1910,7 +1929,8 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    }
    if(stage==='inspection'&&original.invoiceNo&&!data.invoiceNo)return error(tr('An invoice has been issued. Reopen the Service Quote.','该订单已开票，请重新打开服务报价单。'));
    if(stage==='invoice'){
-    if(original.lastVoid!==data.lastVoid||invoiceNumber(latest)!==v.invoiceNo||original.inspectionReport?.revision!==data.inspectionReport?.revision)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
+    if(original.lastVoid!==data.lastVoid||original.inspectionReport?.revision!==data.inspectionReport?.revision)return error(tr('Invoice changed. Reopen it.','发票已变更，请重新打开。'));
+    if(invoiceNumber(latest)!==v.invoiceNo)return refreshNumber(latest);
     setButtonBusy(submit,true);
     const finish=portalBusy.begin(form,tr('Issuing invoice','正在开票'),0);
     try{
@@ -1923,7 +1943,10 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
      body.set('qrBox',JSON.stringify(page.qrBox));
      body.set('page',page.blob,'invoice.jpg');
      await writeLedger('/api/services/'+id+'/invoice',body);
-    }catch(err){error(err.message);return}
+    }catch(err){
+     if(err.numberTaken)return refreshNumber(read());
+     error(err.message);return;
+    }
     finally{finish();setButtonBusy(submit,false)}
     closeForm();location.hash=invoiceLink(merged);return;
    }
@@ -2893,6 +2916,9 @@ document.addEventListener('click',event=>{
    busy=true;submit.disabled=true;error.textContent='';
    try{
     const res=await fetch('/api/services/'+encodeURIComponent(v.id)+'/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(form)),operation:op,confirmed:'yes',revision:v.revision})});
+    if(res.status===400&&(await res.json().catch(()=>null))?.error==='adelaide_clock_change'){
+     error.textContent=clockChangeMessage();return;
+    }
     if(res.status===400){error.textContent=!move?tr("Check the reason.","请检查操作原因。"):tr('Check the reason and choose a valid future time in Adelaide.','请核对原因及阿德莱德未来的有效时间。');return}
     if(res.status!==204&&res.status!==409)throw Error();
     await loadServices();dialog.close();render();

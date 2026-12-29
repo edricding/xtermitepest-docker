@@ -623,28 +623,86 @@ function validate() {
       t("Enter the customer name and signature.", "请填写客户姓名并签名。"),
     );
 }
+// A failed response can mean that the server committed before the connection dropped.
+let uncertain = false, sentDraft = "";
+// Flask may reorder JSON object keys. Compare the actual fields, preserving array order.
+function canonicalDraft(value) {
+  return JSON.stringify(value, (_, item) => item && typeof item === "object" && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item);
+}
+async function checkArchive() {
+  uncertain = true;
+  let latest;
+  try {
+    const res = await adminFetch(endpoint, {signal:AbortSignal.timeout(15000)});
+    if (res.ok) latest = await res.json();
+  } catch {}
+  if (!latest) throw Error(t("Cannot check Documents. Keep this window open and retry when connected. We will check again before sending.",
+    "暂时无法核对归档。请保留此窗口，联网后重试，系统会先检查是否已签发。"));
+  if (latest.issued) {
+    job = latest;
+    dirty = uncertain = false;
+    parent.postMessage("issued-pest", location.origin);
+    archived();
+    tell(t("A final report is already on file. Open the PDF to check it. No duplicate was sent.",
+      "已有归档终报，请打开 PDF 核对。系统没有重复提交。"));
+    return true;
+  }
+  if (latest.revision !== job.revision || (latest.version !== job.version &&
+      (!sentDraft || canonicalDraft(latest.report) !== canonicalDraft(JSON.parse(sentDraft)))))
+    throw Error(t("The report changed. Keep a copy of your edits and reopen it to compare.",
+      "服务器版本已变更，请先保留已填内容，再重新打开报告核对。"));
+  job.version = latest.version;
+  uncertain = false;
+  if (sentDraft && canonicalDraft(latest.report) === canonicalDraft(JSON.parse(sentDraft))) {
+    sentDraft = "";
+    tell(t("Draft confirmed. No final PDF has been issued. Review your entries before issuing.",
+      "草稿已保存，尚未签发终报。请核对填写内容后再签发。"));
+    return true;
+  }
+  return false;
+}
+async function recover() {
+  if (await checkArchive()) return false;
+  if (sentDraft) throw Error(t("The draft was not saved. Your entries are still here. Check your connection and save again.",
+    "草稿未保存，填写内容已保留。请检查网络后再保存。"));
+  throw Error(t("No final PDF was found. Your entries are still here. Check your connection and try again.",
+    "未发现已签发的 PDF，填写内容已保留，请检查网络后重试。"));
+}
 async function save(pdf, upload = false) {
-  const data = new FormData();
-  data.set("action", upload ? "upload" : pdf ? "issue" : "draft");
-  data.set("revision", job.revision);
-  data.set("version", job.version || "");
-  if (pdf) data.set("pdf", pdf, upload ? pdf.name : "report.pdf");
-  else
-    data.set(
-      "draft",
-      new Blob([
-        JSON.stringify({
-          ...r,
-          jobTypes: r.jobTypes.length
-            ? r.jobTypes
-            : [r.otherPest?.trim()].filter(Boolean),
-        }),
-      ]),
-      "draft.json",
-    );
-  const res = await adminFetch(endpoint, { method: "POST", body: data });
-  if (upload && !res.ok && res.status !== 409) {
-    const code = (await res.json().catch(() => null))?.pdfError;
+  if (uncertain && await checkArchive()) return false;
+  const meta = {revision: job.revision, version: job.version || ""};
+  let options;
+  if (pdf || upload) {
+    sentDraft = "";
+    if (!pdf?.size) throw Error(t("The PDF is empty. Select the file again.", "PDF 为空，请重新选择文件。"));
+    const data = new FormData();
+    data.set("action", upload ? "upload" : "issue");
+    data.set("revision", meta.revision);
+    data.set("version", meta.version);
+    data.set("pdf", pdf, upload ? pdf.name : "report.pdf");
+    options = {body: data};
+  } else {
+    sentDraft = JSON.stringify({...r, jobTypes: r.jobTypes.length
+      ? r.jobTypes : [r.otherPest?.trim()].filter(Boolean)});
+    options = {headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({...meta, action:"draft", draft:sentDraft})};
+  }
+  let res;
+  try {
+    res = await adminFetch(endpoint, {method:"POST", ...options, signal:AbortSignal.timeout(90000)});
+  } catch { return recover(); }
+  if (res.status === 409) {
+    if (await checkArchive()) return false;
+    throw Error(t("The service or report changed. Check the latest service details before continuing.",
+      "订单或报告状态已变更，请核对最新订单详情后再继续。"));
+  }
+  if (res.status >= 500 || res.status === 408) return recover();
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    const code = err?.pdfError;
+    if (err?.reportError === "empty_draft")
+      throw Error(t("The draft arrived empty. Your entries are still here. Save again.", "草稿传输不完整，填写内容已保留，请重新保存。"));
     const reasons = {
       file: t("Select one .pdf file.", "请选择一个 .pdf 文件。"),
       encrypted: t("Export an unencrypted copy of this PDF.", "文件已加密，请导出未加密的副本。"),
@@ -653,26 +711,17 @@ async function save(pdf, upload = false) {
       restricted: t("PDF security check failed. Export a flat PDF without forms, actions or attachments.", "PDF 未通过安全检查，请导出不含表单、自动操作或附件的静态 PDF。"),
       invalid: t("Cannot read the PDF structure. Export a new PDF from the original document.", "无法解析 PDF 结构，请从原文档重新导出 PDF。"),
     };
-    if (res.status === 413) throw Error(t("Choose a PDF up to 20 MB.", "请选择不超过 20 MB 的 PDF。"));
+    if (res.status === 413) throw Error(upload ? t("Choose a PDF up to 20 MB.", "请选择不超过 20 MB 的 PDF。")
+      : t("Reduce the size or number of photos and try again.", "请减少照片数量或缩小照片后再试。"));
     if ([401,403].includes(res.status)) throw Error(t("Check your login and access to this service.", "请检查登录状态和订单权限。"));
-    throw Error(reasons[code] || t("Upload not confirmed. Check Documents before retrying.", "未确认上传结果，请先查看服务文档再重试。"));
+    throw Error(reasons[code] || t("Could not save. Your entries are still here. Check the details and try again.", "未能保存，填写内容已保留，请核对后再试。"));
   }
-  if (!res.ok)
-    throw Error(
-      res.status === 409
-        ? t(
-            "The report changed. Reopen it to check the latest version.",
-            "报告已更新，请重新打开核对。",
-          )
-        : res.status === 413
-          ? t("Please reduce the photo size.", "请减小照片大小。")
-          : t(
-              "Could not save. Check the details and try again.",
-              "保存失败，请核对后重试。",
-            ),
-    );
-  job.version = (await res.json()).version;
+  const result = await res.json().catch(() => null);
+  if (!result?.version || result.issued !== Boolean(pdf)) return recover();
+  job.version = result.version;
+  sentDraft = "";
   dirty = false;
+  return true;
 }
 async function showPDF(original) {
   const target = window.open("", "_blank");
@@ -860,7 +909,7 @@ document.addEventListener("click", (e) => {
     case "archiveFile":
       return run(async () => {
       reportProgress("Uploading PDF");
-        await save($("#finalFile").files[0], true);
+        if (!await save($("#finalFile").files[0], true)) return;
         job.issued = true;
         parent.postMessage("issued-pest", location.origin);
         archived();
@@ -939,8 +988,8 @@ document.addEventListener("click", (e) => {
       reportProgress("Generating PDF");
         validate();
         const pdf = await buildReport(job, r, false);
-        await save();
-        await save(pdf);
+        if (!await save()) return;
+        if (!await save(pdf)) return;
         job.issued = true;
         parent.postMessage("issued-pest", location.origin);
         archived();

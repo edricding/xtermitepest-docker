@@ -130,6 +130,10 @@
       [
         "预约时，验收为待跟进的选后续订单，需再次上门的选再次上门。前序订单只列出对应状态且尚未安排下次服务的记录。选择后核对客户、地点、虫害和后续安排，再填比前次更晚的时间。日期选择器用黄色圆圈标出该客户已有服务报价单或后续记录的日期，深色描边标出所选前序订单，深色实心圆表示本次选择。连续跟进时每次选最近需跟进的一单，从详情回看整条记录。",
         "In Book service, choose Follow-up for Follow-up needed or Return visit for Return visit needed. Previous service lists only matching jobs without another booking. Check the customer, location, pests and plan, then choose a later time. Yellow circles mark this customer’s visits from the quote stage onwards. A dark outline marks the linked visit. A dark fill marks your selection. For repeat visits, link the latest job awaiting follow-up and review the chain in details."
+      ],
+      [
+        "取消跟进单或再次上门订单后，可在预约服务中选择对应类型，重新选择原订单。已取消的记录保留在服务历史中，同一原单只能有一个有效后续预约。阿德莱德夏令时切换日请避开跳过或重复的时段。手机改期时，直接点 Done 会保留原分钟。",
+        "After cancelling a Follow-up or Return visit, choose the same order type in Book service and select the original service again. Cancelled visits stay in the history. Only one active visit can follow each service. Avoid skipped or repeated hours when Adelaide clocks change. On mobile, tapping Done without scrolling keeps the original minute."
       ]
     ]
   },
@@ -172,6 +176,10 @@
       [
         "二维码持有人可以访问对应文件。分享前核对客户和编号。归档打不开时先刷新并记录服务编号交管理员排查，不要重复开票或签字。",
         "Anyone with a valid QR code can access that file. Verify the customer and code before sharing. If an archive fails, refresh and report the service code. Avoid duplicate invoices or signatures."
+      ],
+      [
+        "上传或签发中断时请保留窗口。系统先核对归档，已签发时请打开原件确认。若只保存了草稿，请核对后再签发。无法连接时，恢复网络再试。若提示版本改变，请先保留自己的修改，重新打开核对。",
+        "Keep the window open if the connection drops. The app checks Documents before retrying. If a final copy exists, open it to verify the PDF. If only a draft was saved, review it before issuing. Reconnect before retrying. If the version changed, keep a copy of your edits and reopen the report to compare."
       ]
     ]
   },
@@ -193,6 +201,10 @@
       [
         "错票先核对收款，有实收先实际退清并登记。管理员在更改状态里选作废。有库存行时整票选择是否回补，仅全部未用时回补。重开会再次出库，先核实用量。",
         "For a wrong bill, check receipts and register any full refund after returning the funds. As admin choose Cancelled under Change status. Restore stock for the whole invoice only if all items were unused. Check quantities before reissuing because stock will be deducted again."
+      ],
+      [
+        "若其他订单先用了当前发票号，系统会保留已填内容并更新编号。核对新编号、明细和总额后再次确认开票。",
+        "If another invoice takes the same number, the form keeps your entries and shows a new number. Check the number, items and total before selecting Issue invoice again."
       ]
     ]
   },

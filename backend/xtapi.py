@@ -652,11 +652,16 @@ def services():
                 item['assignedContact']=contacts.get(item['customer'])
             # Suppress duplicate follow-up prompts without returning another technician's order.
             cur.execute('''SELECT child.parent_id FROM services child JOIN services parent
-                ON child.parent_id=parent.id WHERE parent.technician_id=%s AND child.technician_id<>%s''',(actor,actor))
+                ON child.parent_id=parent.id WHERE parent.technician_id=%s AND child.technician_id<>%s AND child.active_slot=1''',(actor,actor))
             scheduled={row[0] for row in cur.fetchall()}
             for item in result:
                 if item['id'] in scheduled: item['scheduledElsewhere']=True
         return result
+
+def valid_local_time(at):
+    local=at.replace(tzinfo=ZoneInfo('Australia/Adelaide'))
+    return local.utcoffset()==local.replace(fold=1).utcoffset()
+
 
 def locked_service(v):
     return v['management'] in ('held','cancelled')
@@ -694,8 +699,9 @@ def manage_service(service_id):
             except ValueError: abort(400)
             zone=ZoneInfo('Australia/Adelaide')
             local=after.replace(tzinfo=zone)
-            if (after.strftime('%Y-%m-%d %H:%M')!=stamp or after==before or local<=datetime.now(zone)
-                    or local.utcoffset()!=local.replace(fold=1).utcoffset()): abort(400)
+            if not valid_local_time(after):
+                return {'error':'adelaide_clock_change'},400
+            if (after.strftime('%Y-%m-%d %H:%M')!=stamp or after==before or local<=datetime.now(zone)): abort(400)
             if v['parentVisitId']:
                 cur.execute('SELECT appointment FROM services WHERE id=%s',(v['parentVisitId'],))
                 if cur.fetchone()[0]>=after: abort(409)
@@ -705,6 +711,9 @@ def manage_service(service_id):
         if op=='cancel':
             notifications.resolve_subject(cur,'service.assigned',uid)
             notifications.resolve_subject(cur,'inspection.signed',uid)
+            if v['parentVisitId']:
+                cur.execute('UPDATE services SET active_slot=NULL WHERE id=%s',(uid,))
+                notifications.sync_service_followup(cur,v['parentVisitId'])
         en,cn={'hold':('Put on hold','锁定'),'resume':('Resumed','解冻'),'cancel':('Cancelled','取消'),
                'reschedule':('Rescheduled','改期')}[op]
         audit.record(cur,actor,'services','service_'+op,'service',uid,v['code'],en+' '+v['code'],cn+' '+v['code'],
@@ -735,7 +744,7 @@ def save_service(service_id=None):
             if locked_service(current): abort(409)
             previous_service = service_audit_fields(cur,current)
             if data.get('revision') != current['revision']: abort(409)
-            cur.execute('SELECT appointment FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
+            cur.execute('SELECT appointment FROM services WHERE active_slot=1 AND parent_id=%s FOR UPDATE',(uid,))
             child = cur.fetchone()
         if action == 'booking':
             if current and (current['stage']!='booked' or current.get('surveyPdf')): abort(409)
@@ -745,6 +754,8 @@ def save_service(service_id=None):
             except ValueError:
                 abort(400)
             if at.year < 1000 or at.strftime('%H:%M') != data['time']: abort(400)
+            if not current and not valid_local_time(at):
+                return {'error':'adelaide_clock_change'},400
             if current and at!=row[5]: abort(409)
             customer,staff = data['customer'],data['staff']
             if current and role!='admin' and staff!=actor: abort(403)
@@ -765,7 +776,7 @@ def save_service(service_id=None):
                 if prior and not current and role!='admin' and prior[3]!=actor: abort(403)
                 if prior and kind and kind != prior[2]: abort(409)
                 if not prior or prior[0]!=customer or prior[1]>=at or prior[2] not in ('followup','revisit'): abort(409)
-                cur.execute('SELECT id FROM services WHERE parent_id=%s AND id<>%s',(parent,uid))
+                cur.execute('SELECT id FROM services WHERE active_slot=1 AND parent_id=%s AND id<>%s FOR UPDATE',(parent,uid))
                 if cur.fetchone(): abort(409)
             fields = (customer,staff,at,data['place'],data['pest'],data.get('issue',''))
             if current:
@@ -948,9 +959,9 @@ def check_write(cur,uid,data):
     if locked_service(service) or data.get('revision')!=service['revision']: abort(409)
     return service
 
-def pest_latest(cur,uid):
+def pest_latest(cur,uid,lock=False):
     cur.execute("""SELECT id,revision,object_key,status,checksum FROM documents
-        WHERE service_id=%s AND kind='pest' ORDER BY revision DESC LIMIT 1""",(uid,))
+        WHERE service_id=%s AND kind='pest' ORDER BY revision DESC LIMIT 1"""+(" FOR UPDATE" if lock else ""),(uid,))
     return cur.fetchone()
 
 
@@ -1015,7 +1026,9 @@ def pest_report(service_id):
                                 survey={k:v.get('survey',{}).get(k,'') for k in ('findings','areas','activity','safety','conditions')},
                                 items=[item['description'] for item in v['quoteItems']],
                                 followUp=v['plan'],photos=v['photoUrls'])),200,headers
-    form=request.form
+    form=request.get_json() if request.is_json else request.form
+    if request.is_json and (not isinstance(form,dict) or form.get('action')!='draft'
+                            or not isinstance(form.get('draft'),str)): abort(400)
     if form.get('action')=='void':
         reason=form.get('reason','').strip()
         if not reason or len(reason)>500 or form.get('confirmed')!='yes': abort(400)
@@ -1023,7 +1036,7 @@ def pest_report(service_id):
             conn.begin()
             actor,_=identity(cur)
             check_write(cur,uid,form)
-            current=pest_latest(cur,uid)
+            current=pest_latest(cur,uid,lock=True)
             if not current or current[3]!='issued' or current[0]!=form.get('version'): abort(409)
             cur.execute("SELECT name FROM users WHERE id=%s",(actor,))
             operator=cur.fetchone()[0]
@@ -1058,7 +1071,9 @@ def pest_report(service_id):
             draft=json.loads(archive.get(prev[2]))
             if not draft.get('jobTypes') or not str(draft.get('findings') or '').strip(): abort(400)
             if draft.get('custOn') and not draft.get('custSig'): abort(400)
+            if 'pdf' not in request.files: return {'pdfError':'empty'},400
             raw=request.files['pdf'].read()
+            if not raw: return {'pdfError':'empty'},400
             # jsPDF's default page-fit instruction is unnecessary. Preserve xref offsets.
             raw=raw.replace(b'/OpenAction [3 0 R /FitH null]',b' '*len(b'/OpenAction [3 0 R /FitH null]'))
         if not raw.startswith(b'%PDF-') or not raw.rstrip().endswith(b'%%EOF'):
@@ -1067,7 +1082,10 @@ def pest_report(service_id):
         if problem: return {'pdfError':problem},400
         key=archive.put(base+'.pdf',raw,'application/pdf')
     else:
-        raw=request.files['draft'].read()
+        # Old installed clients send a file. New ones send text to avoid empty WebKit Blob parts.
+        raw=(form['draft'].encode('utf-8') if request.is_json else
+             request.files['draft'].read() if 'draft' in request.files else b'')
+        if not raw: return {'reportError':'empty_draft'},400
         try:
             report=json.loads(raw.decode('utf-8'))
             if not isinstance(report,dict) or report.get('id')!=uid: abort(400)
@@ -1085,7 +1103,7 @@ def pest_report(service_id):
         conn.begin()
         actor,_=identity(cur)
         check_write(cur,uid,form)
-        if pest_latest(cur,uid)!=prev: abort(409)
+        if pest_latest(cur,uid,lock=True)!=prev: abort(409)
         cur.execute("""INSERT INTO documents(id,service_id,kind,revision,object_key,checksum,status)
             VALUES(%s,%s,'pest',%s,%s,%s,%s)""",
             (doc,uid,prev[1]+1 if prev else 1,key,hashlib.sha256(raw).digest(),'issued' if issue else 'draft'))
@@ -1196,7 +1214,7 @@ def save_archive(service_id,action):
             stage=data.get('stage')
             if not service.get('pdfUrl') or not (service.get('legacyCombined') or
                     (service.get('startedAt') and service.get('surveyPdf'))): abort(409)
-            cur.execute('SELECT id FROM services WHERE parent_id=%s',(uid,))
+            cur.execute('SELECT id FROM services WHERE active_slot=1 AND parent_id=%s',(uid,))
             if cur.fetchone(): abort(409)
             if stage not in ('closed','followup','revisit') or not data.get('result','').strip(): abort(400)
         else: abort(404)
@@ -1238,7 +1256,7 @@ def save_archive(service_id,action):
             cur.execute('UPDATE documents SET token_hash=%s WHERE id=%s',(token_hash,doc))
             cur.execute('UPDATE service_media SET document_id=%s,version=%s WHERE service_id=%s',(doc,version,uid))
         else:
-            cur.execute('SELECT id FROM services WHERE parent_id=%s FOR UPDATE',(uid,))
+            cur.execute('SELECT id FROM services WHERE active_slot=1 AND parent_id=%s FOR UPDATE',(uid,))
             if cur.fetchone(): abort(409)
             cur.execute("""INSERT INTO final_reviews(service_id,result,outcome,next_steps)
                 VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE result=VALUES(result),

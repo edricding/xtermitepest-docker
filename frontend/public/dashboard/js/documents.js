@@ -227,7 +227,7 @@ document.addEventListener('click',event=>{
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
  dialog.dataset.finalEditor='';
  const field=staffPhone(),release=field?guardFieldReport(frame):done=>done();
- frame.src='/dashboard/pest/index.html?v=wizard5&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
+ frame.src='/dashboard/pest/index.html?v=wizard6&id='+encodeURIComponent(button.dataset.pestReport)+'&lang='+tr('en','zh');
  if(location.pathname.startsWith('/dashboard/')&&typeof window.fieldManagement==='undefined'&&!new URLSearchParams(location.search).has('field')&&innerWidth>=960){
   dialog.className='pest-editor';
   dialog.style.removeProperty('height');dialog.style.removeProperty('width');

@@ -19,6 +19,12 @@ with db() as conn, conn.cursor() as cur:
             if row[0] != checksum:
                 raise RuntimeError('Changed migration: '+file.name)
             continue
-        cur.execute(sql)
+        # MySQL DDL commits independently of the migration ledger.
+        if file.name == '0035_active_child.sql':
+            cur.execute("SHOW INDEX FROM services WHERE Key_name='one_active_child'")
+            if not cur.fetchall():
+                cur.execute(sql)
+        else:
+            cur.execute(sql)
         cur.execute('INSERT INTO schema_migrations(version,checksum) VALUES(%s,%s)',(file.name,checksum))
         print('Applied',file.name)

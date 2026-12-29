@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from flask import abort, request
+from flask import abort, request, make_response
 import archive
 import notifications
 import audit
@@ -250,7 +250,8 @@ def issue(cur,b,actor,report,document,key,checksum):
     seq='invoice-'+day
     cur.execute('INSERT INTO sequences VALUES(%s,1) ON DUPLICATE KEY UPDATE last_number=last_number+1',(seq,))
     cur.execute('SELECT last_number FROM sequences WHERE name=%s',(seq,))
-    if b['invoiceNo']!='INV-'+day+'-'+str(cur.fetchone()[0]).zfill(4): abort(409)
+    if b['invoiceNo']!='INV-'+day+'-'+str(cur.fetchone()[0]).zfill(4):
+        abort(make_response({'error':'invoice_number_taken'},409))
     lines=list(deductions(cur,b,report))
     b['invoicePdf']='/api/services/'+b['id']+'/files/'+document
     b['invoiceQr']=b['invoicePdf']+'/qr'

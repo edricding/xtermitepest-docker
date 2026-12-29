@@ -418,19 +418,29 @@ function fieldClock(input){
   const step=i?5:1;col.setAttribute('aria-valuemin','0');col.setAttribute('aria-valuemax',(n-1)*step);
   for(let k=0;k<n;k++){
    const item=document.createElement('div');item.textContent=String(k*step).padStart(2,'0');
-   item.onclick=()=>col.scrollTop=k*44;col.append(item);
+   item.onclick=()=>col.scrollTop=Array.from(col.children).indexOf(item)*44;col.append(item);
   }
   col.onkeydown=e=>{
    if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();col.scrollTop+=e.key==='ArrowUp'?-44:44}
   };
-  col.read=()=>col.children[Math.min(n-1,Math.max(0,Math.round(col.scrollTop/44)))].textContent;
+  col.read=()=>col.children[Math.min(col.children.length-1,Math.max(0,Math.round(col.scrollTop/44)))].textContent;
   col.onscroll=()=>col.setAttribute('aria-valuenow',Number(col.read()));
   panel.querySelector('section').append(col);return col;
  });
  function open(){
   panel.showModal();
   const parts=(input.value||'09:00').split(':');
-  cols.forEach((c,i)=>{c.scrollTop=Math.round(Number(parts[i])/(i?5:1))*44;c.onscroll()});
+  // Keep the booked minute selectable even on older, off-step appointments.
+  const minutes=cols[1],value=Number(parts[1]);
+  minutes.querySelector('[data-original]')?.remove();
+  if(value%5){
+   const item=document.createElement('div');
+   item.dataset.original='';item.textContent=parts[1];
+   item.onclick=()=>minutes.scrollTop=Math.ceil(value/5)*44;
+   minutes.insertBefore(item,minutes.children[Math.ceil(value/5)]||null);
+  }
+  minutes.setAttribute('aria-valuemax',Math.max(55,value));
+  cols.forEach((c,i)=>{c.scrollTop=(i?Math.ceil(value/5):Number(parts[0]))*44;c.onscroll()});
  }
  input.onclick=open;input.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();open()}};
  const [cancel,done]=panel.querySelectorAll('button');

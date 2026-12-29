@@ -144,7 +144,7 @@ def sync_service_followup(cur, service_id):
         return 0
     code, customer_name, technician_id, version, stage, outcome, next_steps = row
     version = int(version or 0)
-    cur.execute('SELECT id FROM services WHERE parent_id=%s LIMIT 1', (service_id,))
+    cur.execute('SELECT id FROM services WHERE parent_id=%s AND active_slot=1 LIMIT 1', (service_id,))
     has_child = cur.fetchone() is not None
     eligible = stage in ('followup', 'revisit') and outcome in ('followup', 'revisit') and not has_child
     if not eligible:
@@ -269,7 +269,7 @@ def sync_followups(cur):
     cur.execute("""SELECT s.id FROM services s
                    LEFT JOIN final_reviews f ON f.service_id=s.id
                    WHERE s.stage IN ('followup','revisit') AND f.outcome IN ('followup','revisit')
-                     AND NOT EXISTS(SELECT 1 FROM services child WHERE child.parent_id=s.id)
+                     AND NOT EXISTS(SELECT 1 FROM services child WHERE child.parent_id=s.id AND child.active_slot=1)
                    UNION
                    SELECT subject_id FROM notifications WHERE kind='followup.required'
                    AND resolved_at IS NULL AND subject_id IS NOT NULL""")
