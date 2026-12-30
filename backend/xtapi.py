@@ -980,7 +980,7 @@ def report_snapshot(cur,service,data):
     report={k:service[k] for k in ('code','day','time','place','pest')}
     report.update({k:r[k] for k in ('diagnosis','work','payment','items','company','quoteMode')})
     report.update(site_visit.quote_meta(cur,service,r))
-    report.update(discount=f'{discount/100:.2f}',discountReason=reason,
+    report.update(termsVersion=2,discount=f'{discount/100:.2f}',discountReason=reason,
                   customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
                   revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
     return report,cents
@@ -2185,6 +2185,8 @@ def sign_by_link(action):
             public={k:r[k] for k in ('code','day','time','customer','place','technician','pest','diagnosis','work','payment','quote')}
             if r.get('quoteNo'):
                 public.update({k:r[k] for k in ('quoteNo','validUntil','quoteDate','customerEmail')})
+                if r.get('termsVersion') == 2:
+                    public.update(termsVersion=2,quoteMode=r['quoteMode'])
                 public.update(abn=r['company'].get('abn',''),gstNote=r.get('gstNote') or r['company'].get('gstNote',''))
             public.update(discount=r.get('discount','0.00'),discountReason=r.get('discountReason',''))
             public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]

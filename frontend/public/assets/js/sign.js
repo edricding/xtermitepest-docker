@@ -49,7 +49,7 @@ function render(){
  <div class="row"><span style="overflow-wrap:anywhere">${t('Discount','折扣')}<small>${esc(r.discountReason)}</small></span><strong style="white-space:nowrap">−$${esc(r.discount)}</strong></div>`:''}
  <div class="row"><span>${t('Payment method','付款方式')}</span><span>${r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账')}</span></div></section>
  <section class="muted">${r.gstNote?esc(r.gstNote)+'<br>':''}${esc(r.company.name)}${r.abn?' · ABN '+esc(r.abn):''}<br>${esc(r.company.phone)} · ${esc(r.company.email)}</section>
- <section class="quote-notice"><p>${esc(r.pricingNotice[Number(zh)])}</p>
+ <section class="quote-notice"><p>${r.termsVersion===2&&r.quoteMode==='remote'?'<strong>'+t('Remote quote','远程报价')+'</strong><br>':''}${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="agree"><input id="price-ack" type="checkbox">${t('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></section>
  <footer><div><span><small>${t('TOTAL · AUD','总计 · 澳元')}</small><strong>$${esc(r.quote)}</strong></span>
  <button class="primary" id="sign" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 17l1-4L16 2l4 4L9 17l-5 1zM13 5l4 4M3 21h18"/></svg>${t('eSign','电子签署')}</button></div></footer>`;

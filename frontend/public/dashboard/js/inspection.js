@@ -88,7 +88,7 @@ function inspectionView(v){
  ${r.quoteNo&&(r.gstNote||r.company.gstNote)?`<p class="quote-gst">${esc(r.gstNote||r.company.gstNote)}</p>`:''}
  <section><h2>${tr('Customer approval','客户确认')}</h2>
  ${a?`<p>${esc(a.consent)}</p>`:r.expired?'':orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
- <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
+ <p class="mb-2">${r.termsVersion===2&&r.quoteMode==='remote'?'<strong>'+tr('Remote quote','远程报价')+'</strong><br>':''}${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${tr('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></div>`}
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:

@@ -11,6 +11,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 import archive, audit, mailer, notifications, site_config
 
 def pricing_notice(r, zh):
+    if r.get('termsVersion') == 2:
+        if zh:
+            return '此报价涵盖上列服务。任何额外工作均会单独报价，并在获得您同意后再开始。'
+        return 'This price covers the services listed above. Any extra work will be quoted separately and needs your approval before we start.'
     mode = r.get('quoteMode')
     if r.get('quoteNo'):
         if zh:
@@ -28,6 +32,10 @@ def pricing_notice(r, zh):
 
 def consent(r, zh):
     total = r['quote']
+    if r.get('termsVersion') == 2:
+        if zh:
+            return f'我已接受此报价，并授权按上列内容施工，总计 {total} 澳元。'
+        return f'I accept this quote and authorise the work listed above for a total of AUD ${total}.'
     if zh:
         return f"我已知晓并理解以上报价说明。我同意按所述方案开始作业，预估费用为 {total} 澳元。"
     return f"I understand the pricing notice and authorise the proposed work at an estimated cost of AUD ${total}."
@@ -68,8 +76,9 @@ def build(report, keys, signer, terms, signed_at):
         tile,qr_hash=archive.make_qr()
     if report.get('quoteNo'):
         from service_paper import paper
-        approval=None if unsigned else (signer,signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'),mark.crop(bounds),tile,consent(report, '我已' in (terms or '')))
-        pdf=paper(dict(report,notice=pricing_notice(report,'我已' in (terms or ''))),approval=approval)
+        zh = not unsigned and terms == signed_terms(report,True)
+        approval=None if unsigned else (signer,signed_at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Australia/Adelaide')).strftime('%d %b %Y %H:%M %Z'),mark.crop(bounds),tile,consent(report, zh))
+        pdf=paper(dict(report,notice=pricing_notice(report,zh)),approval=approval)
     else:
         pages=[]
         ink='#19283b'
