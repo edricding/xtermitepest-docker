@@ -278,6 +278,9 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
 .fv-card[data-management="cancelled"]{background:#fff5f5;border-color:#efd6d6}
 .fv-card[data-management="held"]{background:#fffae9;border-color:#eadfbb}
 .fv-card>a{display:grid;gap:8px;padding:15px;color:var(--ink)}
+.fv-card>.order-more{background:transparent;z-index:1}
+.fv-visit-body{display:grid;gap:8px;position:relative;padding-right:24px;overflow-wrap:anywhere}
+.fv-visit-body>.ti-chevron-right{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .fv-card>a:active{background:#fff8ec}
 .fv-line,.fv-info,.fv-time,.fv-summary,.fv-ref a{display:flex;align-items:center;gap:8px}
 .fv-line,.fv-summary{justify-content:space-between}

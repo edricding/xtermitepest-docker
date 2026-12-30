@@ -116,10 +116,11 @@ function fieldRecordRows(db,list,bill,limit,profileMode=false){
   const locked=orderLocked(v);
   return `${date}<article class="fv-card"${locked?` data-management="${v.management}"`: ""}>${orderMenu(v)}<a href="#visits/detail/${encodeURIComponent(v.id)}">
    <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${locked?orderBadge(v):badge}</div>${locked?"":orderBadge(v)}
-   <div class="fv-line"><strong>${name}</strong>${icon('chevron-right')}</div>
+   <div class="fv-visit-body"><div class="fv-line"><strong>${name}</strong></div>
    ${profileMode?'':`<div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>`}
    <div class="fv-info">${icon('map-pin')}${esc(v.place)}</div>
    ${profileMode?historySummary(v):v.plan?`<div class="ph-plan">${icon('clock')} ${esc(v.plan)}</div>`:''}
+   ${icon('chevron-right')}</div>
    </a><div class="fv-line fv-ref"><small>${esc(v.code)}</small>
    ${documentsAction(v)?`<a href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>`:''}</div></article>`;
  }).join('');

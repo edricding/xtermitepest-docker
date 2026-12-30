@@ -1309,6 +1309,8 @@ body.staff-phone #editor .booking-pests{min-height:46px}
 .order-manager button:disabled{opacity:.5}
 .order-manager button:focus-visible,.order-more:focus-visible{outline:3px solid #e68a18;outline-offset:2px}
 @media(max-width:600px){.order-manager{margin:auto auto 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}}
+.records tr[data-management="cancelled"]>td{background-color:#fff5f5}
+.records tr[data-management="held"]>td{background-color:#fffae9}
 .fv-card:has(>.order-more){position:relative}
 .fv-card>.order-more{position:absolute;right:9px;top:7px}
 .fv-card>.order-more+a>.fv-line:first-child{padding-right:46px;flex-wrap:wrap}
