@@ -113,8 +113,9 @@ function fieldRecordRows(db,list,bill,limit,profileMode=false){
   </a></article>`;
   const date=v.day!==lastDay?`<h2 class="fv-date">${fmt(v.day,{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</h2>`:'';
   lastDay=v.day;
-  return `${date}<article class="fv-card">${orderMenu(v)}<a href="#visits/detail/${encodeURIComponent(v.id)}">
-   <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${badge}</div>${orderBadge(v)}
+  const locked=orderLocked(v);
+  return `${date}<article class="fv-card"${locked?` data-management="${v.management}"`: ""}>${orderMenu(v)}<a href="#visits/detail/${encodeURIComponent(v.id)}">
+   <div class="fv-line"><b class="fv-time">${icon('clock')}${esc(v.time||'—')}</b>${locked?orderBadge(v):badge}</div>${locked?"":orderBadge(v)}
    <div class="fv-line"><strong>${name}</strong>${icon('chevron-right')}</div>
    ${profileMode?'':`<div class="fv-info">${icon('bug')}${esc(fieldPest(v.pest)||v.issue||'—')}</div>`}
    <div class="fv-info">${icon('map-pin')}${esc(v.place)}</div>
