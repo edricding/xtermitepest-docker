@@ -25,7 +25,7 @@
  };
  document.documentElement.setAttribute('data-field','');
  document.documentElement.style.backgroundColor='#ffffff';
- for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=180'],['manifest','/field/app.webmanifest']]){
+ for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=mark2'],['manifest','/field/app.webmanifest']]){
   document.head.append(Object.assign(document.createElement('link'),{rel,href}));
  }
  for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#ffffff']]){

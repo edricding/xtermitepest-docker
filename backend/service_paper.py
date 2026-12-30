@@ -1,9 +1,15 @@
 """A4 archival copies for split quotes and site inspections."""
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 import archive
+
+@lru_cache(maxsize=1)
+def brand_mark():
+    with Image.open(Path(__file__).parent / 'template/email/images/xt-mark-dark.png') as mark:
+        return mark.convert('RGBA').resize((78,78),Image.Resampling.LANCZOS)
 
 INK='#16283b'
 MUTE='#51647a'
@@ -31,8 +37,7 @@ def paper(r,keys=(),approval=None):
         img=Image.new('RGB',(1240,1754),'white')
         pages.append(img)
         draw=ImageDraw.Draw(img)
-        draw.polygon([(72,64),(93,64),(149,141),(128,141)],ACCENT)
-        draw.polygon([(128,64),(149,64),(93,141),(72,141)],INK)
+        img.paste(brand_mark(),(72,64),brand_mark())
         text(173,72,company['name'],27,True,width=475)
         text(173,112,company['phone']+'  /  '+company['email'],19,color=MUTE,width=475)
         text(1168,72,title,36,True,right=True,width=506)

@@ -1,6 +1,6 @@
 // Only public, credential-free launch assets. Bump the cache when changing the launcher.
-const cacheName='xt-field-launch-cycle190';
-const assets=['/field/','/field/setup.js?v=cycle190','/field/login.js?v=cycle190',
+const cacheName='xt-field-launch-cycle190-mark2';
+const assets=['/field/','/field/setup.js?v=mark2','/field/login.js?v=cycle190',
  '/field/launch.css?v=cycle190','/field/login.css?v=184','/field/x-liquid.webp','/field/x-still.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const store=await caches.open(cacheName);
