@@ -180,6 +180,7 @@ def check_pest_report(manager, assigned, other, service):
     out = io.BytesIO()
     Image.new('RGB',(100,100),'white').save(out,'PDF')
     issued = ok(submit('issue',version,out.getvalue()),200).json['version']
+    ok(submit('issue',version,out.getvalue()),409)  # lost response, same issue again
     endpoint = f"/api/services/{service['id']}/files/{issued}/deliver"
     ok(other.post(endpoint,json={'action':'share'}),403)
     ok(manager.post(endpoint.replace(issued,version),json={'action':'share'}),404)

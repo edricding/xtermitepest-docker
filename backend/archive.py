@@ -19,6 +19,10 @@ def bucket():
     from google.cloud import storage
     return storage.Client().bucket(os.environ['XT_ARCHIVE_BUCKET'])
 
+def storage_retry():
+    from google.cloud.storage.retry import DEFAULT_RETRY
+    return DEFAULT_RETRY.with_timeout(8)
+
 def put(key, data, mime):
     root = os.getenv('XT_ARCHIVE_DIR')
     if root:
@@ -28,7 +32,7 @@ def put(key, data, mime):
             file.write(data)
     else:
         bucket().blob(key).upload_from_string(data, content_type=mime,
-            if_generation_match=0, timeout=30, checksum='auto')
+            if_generation_match=0, timeout=(4,25), retry=None, checksum='auto')
     return key
 
 def get_private(key, prefix):
@@ -37,7 +41,7 @@ def get_private(key, prefix):
     root = os.getenv('XT_ARCHIVE_DIR')
     if root:
         return (Path(root) / key).read_bytes()
-    return bucket().blob(key).download_as_bytes(timeout=30)
+    return bucket().blob(key).download_as_bytes(timeout=(4,15), retry=storage_retry())
 
 class ArchiveUnavailable(Exception):
     pass

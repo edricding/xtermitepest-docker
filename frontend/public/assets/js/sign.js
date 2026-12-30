@@ -11,6 +11,7 @@ async function api(action,values={},binary=false){
  data.set('token',token);
  for(const [k,v] of Object.entries(values))data.set(k,v);
  const res=await fetch('/api/pdf/remote/'+action,{method:'POST',body:data,credentials:'omit',cache:'no-store'});
+ if(res.status===503&&(await res.json().catch(()=>null))?.error==='document_busy')throw Error('document_busy');
  if(!res.ok)throw Error(String(res.status));
  return binary?URL.createObjectURL(await res.blob()):res.json();
 }
@@ -102,8 +103,10 @@ function sign(){
    const signature=await new Promise(resolve=>canvas.toBlob(resolve));
    await api('sign',{name,signature,agree:'yes',pricingAccepted:'yes',lang:zh?'zh':'en'});
    modal.close();report={signed:true};render();await load();
-  }catch{
-   warning.textContent=t('Could not confirm. Check your signature or reopen the link to check its status.','未能确认。请检查签名，或重新打开链接查看签署状态。');
+  }catch(err){
+   warning.textContent=err.message==='document_busy'
+    ?t('The server is busy. Your signature is still here. Try again in a few seconds.','服务器正忙，签名仍在本页，请稍等几秒再试。')
+    :t('Could not confirm. Check your signature or reopen the link to check its status.','未能确认。请检查签名，或重新打开链接查看签署状态。');
    for(const el of form.elements)el.disabled=false;
    btn.textContent=t('Confirm signature','确认签署');
   }

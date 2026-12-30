@@ -49,7 +49,7 @@ let directory={accounts:[]}, customerList=[], customerRequest=0;
 async function loadCustomers(){
  if(!isAdmin())return;
  const serial=++customerRequest;
- const response=await fetch('/api/customers',{cache:'no-store'});
+ const response=await readList('/api/customers');
  if(response.status===401)loginExpired();
  if(!response.ok)throw Error(tr('Could not load customers.','无法加载客户列表。'));
  const rows=await response.json();
@@ -128,7 +128,7 @@ function setServices(rows){
 }
 async function loadServices(){
  const serial=++serviceRequest;
- const response=await fetch('/api/services',{cache:'no-store'});
+ const response=await readList('/api/services');
  if(response.status===401)loginExpired();
  if(!response.ok)throw Error(tr('Could not load services.','无法加载服务记录。'));
  const rows=await response.json();
@@ -160,9 +160,25 @@ async function persistService(action,v,original){
  setServices([saved,...serviceList.filter(x=>x.id!==saved.id)]);
  Object.assign(v,saved);
 }
+// Only repeat these read-only lists. Never replay a signature, invoice or payment.
+async function readList(url){
+ const response=await fetch(url,{cache:'no-store'});
+ if(![502,503,504].includes(response.status))return response;
+ await new Promise(resolve=>setTimeout(resolve,600+Math.random()*400));
+ return fetch(url,{cache:'no-store'});
+}
+async function submitDocument(url,options){
+ let response;
+ const uncertain=()=>Error(tr('Could not confirm the save. Check Documents before trying again.','暂时无法确认是否保存成功，请先查看订单文件再决定是否重试。'));
+ try{response=await fetch(url,options)}catch{throw uncertain()}
+ if(response.status===503&&(await response.clone().json().catch(()=>null))?.error==='document_busy')
+  throw Error(tr('Another document is being processed. Wait a few seconds and try again.','正在处理其他文件，请稍等几秒再试。'));
+ if(response.status>=500||response.status===408)throw uncertain();
+ return response;
+}
 async function saveArchive(action,service,body){
  body.set('revision',service.revision);
- const response=await fetch('/api/services/'+service.id+'/archive/'+action,{method:'POST',body});
+ const response=await submitDocument('/api/services/'+service.id+'/archive/'+action,{method:'POST',body});
  if(response.status===401)loginExpired();
  if(response.status===409)throw Error(tr('Service changed. Reload the page.','订单已变更，请刷新页面。'));
  if(response.status===403)throw Error(tr('Only the assigned technician or administrator can save this report.','仅指派技术员或管理员可保存报告。'));
@@ -176,7 +192,7 @@ async function saveArchive(action,service,body){
 let ledgerData={inventory:[],movements:[],bills:[]}, ledgerSerial=0;
 async function loadLedger(){
  const serial=++ledgerSerial;
- const response=await fetch('/api/ledger',{cache:'no-store'});
+ const response=await readList('/api/ledger');
  if(response.status===401)loginExpired();
  if(!response.ok)throw Error(tr('Unable to load invoices and inventory.','无法读取发票与库存。'));
  const rows=await response.json();
@@ -184,7 +200,7 @@ async function loadLedger(){
 }
 async function writeLedger(url,data){
  const options=data instanceof FormData?{body:data}:{body:JSON.stringify(data),headers:{'Content-Type':'application/json'}};
- const response=await fetch(url,{method:'POST',...options});
+ const response=await (url.endsWith('/invoice')?submitDocument:fetch)(url,{method:'POST',...options});
  if(response.status===401)loginExpired();
  if(response.status===403)throw Error(tr('You do not have permission for this action.','当前账号无权执行此操作。'));
  if(response.status===409){

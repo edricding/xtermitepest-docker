@@ -7,4 +7,4 @@ COPY template/email ./template/email
 COPY migrations migrations
 COPY handbook.* ./
 USER 10001
-CMD ["gunicorn","--threads","2","-b","0.0.0.0:8000","xtapi:app"]
+CMD ["gunicorn","--threads","3","--worker-tmp-dir","/dev/shm","--worker-connections","24","--backlog","32","-b","0.0.0.0:8000","xtapi:app"]

@@ -708,6 +708,8 @@ async function save(pdf, upload = false) {
     throw Error(t("The service or report changed. Check the latest service details before continuing.",
       "订单或报告状态已变更，请核对最新订单详情后再继续。"));
   }
+  if (res.status === 503 && (await res.clone().json().catch(() => null))?.error === "document_busy")
+    throw Error(t("Another document is being processed. Wait a few seconds and try again.", "正在处理其他文件，请稍等几秒再试。"));
   if (res.status >= 500 || res.status === 408) return recover();
   if (!res.ok) {
     const err = await res.json().catch(() => null);

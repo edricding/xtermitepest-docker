@@ -1,6 +1,7 @@
 import hashlib,os,secrets,time
+from threading import BoundedSemaphore
 import pymysql
-from flask import Flask,request,abort,make_response
+from flask import Flask,request,abort,make_response,has_request_context
 from werkzeug.security import check_password_hash
 import mailer
 import expenses
@@ -25,8 +26,43 @@ def mail_delivery_failed(_):
 @app.errorhandler(expenses.ReceiptStorageError)
 def expense_receipt_storage_failed(_):
  return {'error':'receipt_upload_failed'},503,{'Cache-Control':'private, no-store'}
+# Single Gunicorn worker: one large document in memory and one short wait.
+# Reserve the remaining thread for ordinary requests. Never replay a write.
+_document_slots = BoundedSemaphore(2)
+_document_writer = BoundedSemaphore(1)
+
+@app.before_request
+def admit_document():
+    if request.method != 'POST': return
+    if request.endpoint == 'sign_by_link':
+        if request.view_args.get('action') != 'sign': return
+    elif request.endpoint not in ('save_archive','pest_report','create_invoice'):
+        return
+    if _document_slots.acquire(blocking=False):
+        if _document_writer.acquire(timeout=1.5):
+            request.environ['xt.document_slot'] = True
+            return
+        _document_slots.release()
+    return {'error':'document_busy'},503,{'Retry-After':'3','Cache-Control':'private, no-store'}
+
+@app.teardown_request
+def release_document(_error):
+    if request.environ.pop('xt.document_slot',False):
+        _document_writer.release()
+        _document_slots.release()
+
+@app.errorhandler(pymysql.err.OperationalError)
+def database_failure(error):
+    if error.args[0] not in (1040,1205,1213,2002,2003,2006,2013):
+        raise error
+    app.logger.warning('Database unavailable: endpoint=%s code=%s',request.endpoint,error.args[0])
+    return {'error':'service_unavailable'},503,{'Cache-Control':'private, no-store'}
+
 def db():
- return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True)
+ # CLI migrations may wait 30s for the schema lock and run longer DDL.
+ limits = dict(connect_timeout=4,read_timeout=20,write_timeout=15,
+               init_command='SET SESSION innodb_lock_wait_timeout=8') if has_request_context() else {}
+ return pymysql.connect(host='db',user='xt',password=os.environ['MYSQL_PASSWORD'],database='xt',autocommit=True,**limits)
 def digest(s):return hashlib.sha256(s.encode()).digest()
 REMEMBER_PREFIX='field.remember.'
 WEB_REMEMBER='web.remember.'

@@ -112,7 +112,43 @@ def main():
     ok(manager.post(void_url,json=dict(command,revision=reviewed['revision'])),409)
     print('Remote signature, void, archive, reissue and review lock OK')
 
+def document_admission_test():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from xtapi import _document_slots
+    import time
+    entered, release = Event(), Event()
+    path = '/api/services/00000000-0000-0000-0000-000000000001'
+    def hold(**kwargs):
+        entered.set()
+        assert release.wait(6)
+        return '', 204
+    def post(url):
+        return app.test_client().post(url)
+    with patch.dict(app.view_functions, create_invoice=hold), ThreadPoolExecutor(2) as pool:
+        first = pool.submit(post, path+'/invoice')
+        try:
+            assert entered.wait(2)
+            second = pool.submit(post, path+'/pest-report')
+            deadline = time.monotonic()+1
+            while _document_slots.acquire(blocking=False):
+                _document_slots.release()
+                assert time.monotonic()<deadline
+                time.sleep(.01)
+            for url in ('/api/pdf/remote/sign',path+'/archive/approve',path+'/invoice'):
+                busy = ok(post(url),503)
+                assert busy.json == {'error':'document_busy'} and busy.headers['Retry-After']=='3'
+            ok(app.test_client().get('/api/auth'),401)
+            ok(second.result(timeout=3),503)
+        finally:
+            release.set()
+        ok(first.result(),204)
+    for _ in range(3):
+        ok(post(path+'/invoice'),401)
+    print('Document queue, overflow, timeout, read access and release OK')
+
 if __name__=='__main__':
+    document_admission_test()
     from archive import fixture_directory
     with fixture_directory() as folder, patch.dict(os.environ,XT_ARCHIVE_DIR=folder):
         main()
