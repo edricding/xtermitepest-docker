@@ -16,7 +16,9 @@ X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual 
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
-## XTERMITE for iPhone · v2.0.2
+## XTERMITE for iPhone · v2.0.3
+
+Filter Service records by On hold or Cancelled. Neither status appears under Awaiting quote. On mobile, tap Confirm to apply your selection.
 
 Service records highlight cancelled bookings in pale red and held bookings in pale yellow. On mobile, tap the card body for details or the three dots to manage the booking.
 
@@ -24,7 +26,7 @@ Book the service and get the Service Quote signed. After treatment, open Final r
 
 Cancelled follow-ups and return visits can be booked again. If an invoice number changes, review the new number and total before confirming. After an interrupted final report upload, the app checks for a saved copy before retrying.
 
-[v2.0.2 release notes](docs/releases/v2.0.2.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
+[v2.0.3 release notes](docs/releases/v2.0.3.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
 
 Open **Service records → …** as an administrator to reschedule, hold, resume or cancel an eligible booking. In **Final report**, use **Void report** to retain the original and issue a replacement. Old links stop working.
 
