@@ -455,7 +455,7 @@ function syncFilterTags(group,showAll=false){
 }
 const customerStates={active:tr('Active customers','未归档客户'),archived:tr('Archived customers','归档客户')};
 function statusFilter(home=false){
- const labels=home||page==='invoices'?billingStates:page==='customers'?customerStates:stages;
+ const labels=home||page==='invoices'?billingStates:page==='customers'?customerStates:serviceFilterLabels();
  const keys=labels===billingStates?['open','overdue','paid','cancelled']:Object.keys(labels);
  const selected=home?homeInvoiceStates:(stageFilter??=new Set(labels===customerStates?['active']:keys));
  return `<div class="dropdown" id="${home?'home-invoice-status':'stage-filter'}" >
@@ -741,7 +741,13 @@ const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Ba
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
 const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting quote','待报价'),inspected:tr('Awaiting review','待验收'),...outcomes};
 const stageOf=v=>v.inspectionReport&&!v.inspectionReport.approval?'unsigned':v.stage||(v.done==='yes'?'closed':'followup');
-const tones={unsigned:['warning','pencil'],paid:['success','check'],overdue:['danger','clock'],open:['warning','clock'],cancelled:['dark','x'],booked:['info','calendar-event'],inspected:['primary','clipboard-check'],closed:['success','check'],followup:['warning','clock'],revisit:['danger','calendar-event'],yes:['success','check'],no:['danger','x']};
+function serviceFilterLabels(){
+ if(page!=='visits')return stages;
+ const {held,cancelled}=orderLabels();
+ return {...stages,held,cancelled};
+}
+const serviceFilterState=v=>page==='visits'&&orderLocked(v)?v.management:stageOf(v);
+const tones={held:['warning','player-pause'],unsigned:['warning','pencil'],paid:['success','check'],overdue:['danger','clock'],open:['warning','clock'],cancelled:['dark','x'],booked:['info','calendar-event'],inspected:['primary','clipboard-check'],closed:['success','check'],followup:['warning','clock'],revisit:['danger','calendar-event'],yes:['success','check'],no:['danger','x']};
 function badge(key,label){
  const [tone,symbol]=tones[key];
  return `<span class="badge badge-soft-${tone} fs-12 p-1">${icon(symbol)} ${esc(label)}</span>`;
@@ -1280,7 +1286,7 @@ function table(db){
  page==='customers'?[person(v)+(v.archived?` <span class="badge bg-light text-dark">${tr('Archived','已归档')}</span>`:''),esc(v.phone),esc(v.email),esc(v.address),`<span class="badge badge-soft-primary px-2">${db.visits.filter(r=>r.customer===v.id).length}</span>`]:
  [`<strong>${esc(v.code)}</strong> ${locked?"":orderBadge(v)}`,person(db.customers.find(c=>c.id===v.customer)),fmt(v.day)+' '+esc(v.time||''),esc(v.pest||v.issue),tasks?esc(staffNames[v.staff]):nextDates.has(v.id)?fmt(nextDates.get(v.id)):'—'];
  const viewLabel=tasks?tr('View details','查看详情'):tr('View service','查看服务详情');
- return `<tr${locked?` data-management="${v.management}"`:""} data-stage="${page==='customers'?(v.archived?'archived':'active'):stageOf(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${locked?`<td>${orderBadge(v)}</td>`:tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v)+orderMenu(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
+ return `<tr${locked?` data-management="${v.management}"`:""} data-stage="${page==='customers'?(v.archived?'archived':'active'):serviceFilterState(v)}" data-date="${esc(v.day||'')}" data-search="${esc(employeeCode(v)+' '+Object.values(v).join(' ')+' '+owner(db,v)+' '+(staffNames[v.staff]||''))}">${cells.map((c,i)=>`<td data-label="${cols[page][i]}" class="${i===(page==='visits'?3:2)?'wrap':''}">${c||'—'}</td>`).join('')}${locked?`<td>${orderBadge(v)}</td>`:tasks||page==='visits'?tableStatus(stageOf(v)):''}<td class="text-start justify-content-start"><div class="row-actions text-muted">${tasks||page==='visits'?`<a href="#${page}/detail/${v.id}" class="${tableLink}" title="${viewLabel}" aria-label="${viewLabel}">${icon('eye')}</a>`:page==='accounts'?'':viewCustomer(v.id,true)}${tasks||!isAdmin()?'':page==='accounts'?accountActions(v):rowAction(page,v.id,false,true)}${page==='visits'?documentsAction(v)+orderMenu(v):''}${page==='customers'?rowAction('visits',v.id,true,true)+archiveAction(v):''}</div></td></tr>`;
  }).join('');
  return `${billing?invoiceSummary():''}<div class="card records"><div class="card-header record-tools"><h2 class="card-title mb-0 me-auto">${labels[page]}</h2><input type="text" role="searchbox" aria-label="${tr('Search records','搜索记录')}" class="form-control w-auto mw-100" id="search" placeholder="${tr('Search records','搜索记录')}" value="${esc(query)}">
  ${page==='customers'?`<div style="width:15rem;max-width:100%">${statusFilter()}</div>`:''}
@@ -2287,7 +2293,7 @@ function drawPortal(db){
  jq('#home-invoice-status,#stage-filter').on('change.portal',e=>{
   const home=e.currentTarget.id==='home-invoice-status';
   const selected=home?homeInvoiceStates:stageFilter;
-  const labels=home||page==='invoices'?billingStates:page==='customers'?customerStates:stages;
+  const labels=home||page==='invoices'?billingStates:page==='customers'?customerStates:serviceFilterLabels();
   const input=e.target;
   if(input.checked)selected.add(input.value);
   else selected.delete(input.value);

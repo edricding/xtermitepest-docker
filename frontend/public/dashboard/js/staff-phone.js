@@ -133,7 +133,7 @@ function phList(db){
  const key=page+(follow?'/pending':'');
  const f=phoneFilters.get(key)||{q:'',from:'',to:'',states:[],limit:20};
  phoneFilters.set(key,f);
- const choices=bill?billingStates:stages;
+ const choices=bill?billingStates:serviceFilterLabels();
  const root=$('#content');
  root.innerHTML=`<h1>${labels[page]}</h1>
  ${page==='visits'?`<div class="ph-switch fv-tabs"><a href="#visits" aria-pressed="${!follow}">${tr('All records','全部记录')}</a><a href="#visits/pending" aria-pressed="${follow}">${tr('Follow-ups','待跟进')}</a></div>`:''}
@@ -149,7 +149,7 @@ function phList(db){
   const term=f.q.toLowerCase().trim();
   const list=source.filter(v=>{
    const date=bill?v.issuedOn:v.day;
-   return (!f.from||date>=f.from)&&(!f.to||date<=f.to)&&(!f.states.length||f.states.includes(bill?invoiceStatus(v):stageOf(v)))&&
+   return (!f.from||date>=f.from)&&(!f.to||date<=f.to)&&(!f.states.length||f.states.includes(bill?invoiceStatus(v):serviceFilterState(v)))&&
     [owner(db,v),v.place,v.code,v.invoiceNo,v.pest,fieldPest(v.pest),v.issue,v.plan,v.billTo,v.time,v.legacyInvoiceNo,orderLabels()[v.management],v.cents/100].join(' ').toLowerCase().includes(term);
   });
   $('.ph-filter summary span').textContent=(f.states.length+Number(!!f.from)+Number(!!f.to)||'')+'  ·  '+list.length+tr(list.length===1?' result':' results',' 条');
