@@ -360,8 +360,8 @@
         "Company and invoicing"
       ],
       [
-        "核对公司名称、ABN、电话、邮箱和开票条款，保存后检查官网联系方式及下一张新发票。已签报告和已开票据保留当时信息。",
-        "Check the company name, ABN, phone, email and invoice terms. Save and verify the website contacts and next new invoice. Signed reports and issued invoices retain their original details."
+        "管理员在公司信息维护公司执照号。技师在账号设置填写本人的执照号。新报价和发票使用订单技师的号码，未填写时显示未提供。支持现金、转账和现场刷卡，开票时可改选。核对公司名称、ABN、电话、邮箱和开票条款，保存后检查官网联系方式及下一张新发票。已签报告和已开票据保留当时信息。",
+        "Admins update the controller license here. Enter your technician license in Account settings. New quotes and invoices show the assigned technician’s number or Not provided. Choose cash, transfer or card on the day. You can change the method when issuing an invoice. Check the company name, ABN, phone, email and invoice terms. Save and verify the website contacts and next new invoice. Signed reports and issued invoices retain their original details."
       ],
       [
         "改电话或邮箱后，用手机打开官网，核对拨号按钮和邮箱链接。若要更改接收官网留言的地址，还要去邮件设置修改内部收件地址。",

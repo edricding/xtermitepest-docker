@@ -72,7 +72,7 @@ def journal(cur, args):
 def record(cur, actor, data):
     number = text(data.get('number'), 64)
     kind, method = data.get('kind'), data.get('method')
-    if kind not in ('receipt','refund') or method not in ('cash','transfer'):
+    if kind not in ('receipt','refund') or method not in ('cash','transfer','card'):
         abort(400)
     amount = money(data.get('amount'))
     if amount <= 0:

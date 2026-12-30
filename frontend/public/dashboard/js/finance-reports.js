@@ -24,7 +24,7 @@ const FINANCE_SOURCE_DEFS={
  expense:['Operating expense','日常经营费用'], expensePayment:['Expense payment','支出付款'],
  payroll:['Payroll cost','工资费用'], reversal:['Payroll reversal','工资冲销'], payrollPayment:['Payroll payment','工资实际支付']
 };
-const FINANCE_PAYMENT_METHODS={cash:['Cash','现金'],transfer:['Bank transfer','银行转账']};
+const FINANCE_PAYMENT_METHODS={card:['Card','刷卡'],cash:['Cash','现金'],transfer:['Bank transfer','银行转账']};
 const FINANCE_TIME_ZONE='Australia/Adelaide';
 let financeViewsToken=0,financeViewsCleanup=null,financeCharts=[],financeApexPromise=null;
 let financeOverviewState=null,financeReportsState=null;

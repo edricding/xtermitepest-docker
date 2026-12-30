@@ -37,6 +37,7 @@ function quoteScreen(v){
  <p>${esc(r.customer)} · ${esc(r.place)}</p></div>
  <div class="ledger-total"><span>${tr('Quoted total · AUD','报价合计 · 澳元')}</span><strong>${total}</strong></div></header>
  <section class="card ledger-lines"><h3>${tr('Quote items','报价明细')}</h3>
+ ${documentLicenses(r.company)}
  <dl class="ledger-info">${pair(tr('Quote date','报价日期'),fmt(r.quoteDate))}${pair(tr('Valid until','有效期至'),fmt(r.validUntil))}${pair(tr('Payment method','付款方式'),methods[r.payment])}</dl>
  <table><thead><tr>${[...itemLabels,tr('Amount','金额')].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead>
  <tbody>${r.items.map(x=>`<tr><td>${esc(x.description)}</td><td>${esc(x.qty)}</td><td>${money(Math.round(x.unit*100))}</td><td>${money(itemAmount(x))}</td></tr>`).join('')}</tbody></table>

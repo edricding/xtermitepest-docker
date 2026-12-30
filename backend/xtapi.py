@@ -201,6 +201,7 @@ def directory():
         result=dict(me=uid,field=field_session(),canManage=False,accounts=[dict(id=i,name=n,role=role if i==uid else r,avatar=a,
                     employeeNo=(no or '').removeprefix('XT'),active='yes' if active else 'no',
                     email=email or '') for i,n,r,a,no,active,email in cur.fetchall() if not field_session() or role=="admin" or i==uid])
+        result['technicianLicense']=site_config.technician(cur,uid)
         if field_session():
             cur.execute("SELECT role FROM users WHERE id=%s",(uid,))
             result['canManage']=cur.fetchone()[0]=='admin'
@@ -240,6 +241,16 @@ def manage(action):
     with db() as conn, conn.cursor() as cur:
         conn.begin()
         uid, role = identity(cur,allow_password_change=action=='complete-reset')
+        if action=='license':
+            if role not in ('admin','staff') or data.get('id',uid)!=uid: abort(403)
+            number=site_config.license_number(data.get('number'))
+            prior=site_config.technician(cur,uid,True)
+            cur.execute('INSERT INTO technician_licenses(user_id,license_no) VALUES(%s,%s) ON DUPLICATE KEY UPDATE license_no=%s',(uid,number,number))
+            audit.record(cur,uid,'accounts','updated','user',uid,uid,
+                         'Updated own technician license','更新本人技师执照',
+                         before={'license_no':prior},after={'license_no':number})
+            conn.commit()
+            return '',204
         if action=='complete-reset':
             cur.execute('SELECT must_change_password,password_hash FROM users WHERE id=%s FOR UPDATE',(uid,))
             row=cur.fetchone()
@@ -956,7 +967,7 @@ def report_snapshot(cur,service,data):
         r=json.loads(data['report'])
         if not isinstance(r,dict) or not isinstance(r['items'],list) or not r['items']: abort(400)
         if r.get('quoteMode') not in ('onsite','remote'): abort(400)
-        if r['payment'] not in ('transfer','cash'): abort(400)
+        if r['payment'] not in ('transfer','cash','card'): abort(400)
         r.update(diagnosis='',work='')
         fields=[*(r['company'][k] for k in ('name','phone','email'))]
         if not all(isinstance(x,str) and x.strip() for x in fields): abort(400)
@@ -980,6 +991,7 @@ def report_snapshot(cur,service,data):
     report={k:service[k] for k in ('code','day','time','place','pest')}
     report.update({k:r[k] for k in ('diagnosis','work','payment','items','company','quoteMode')})
     report.update(site_visit.quote_meta(cur,service,r))
+    report['company']=site_config.issuer(cur,service,report['company'])
     report.update(termsVersion=2,discount=f'{discount/100:.2f}',discountReason=reason,
                   customer=customer,technician=tech,created=datetime.utcnow().isoformat()+'Z',
                   revision=uuid.uuid4().hex,quote=f'{cents/100:.2f}')
@@ -1770,10 +1782,10 @@ def update_settings(section):
                              f"官网模块 {key}：{'显示' if new else '隐藏'}",
                              before={'module':key,'enabled':old},after={'module':key,'enabled':new})
         elif section=='company':
-            old={'name':before.get('company',{}).get('name'),'abn':before.get('company',{}).get('abn'),
+            old={'license_no':before['company']['controllerLicense'],'name':before.get('company',{}).get('name'),'abn':before.get('company',{}).get('abn'),
                  'phone':before.get('company',{}).get('phone'),'email':before.get('company',{}).get('email'),
                  'invoice_terms':before.get('invoiceTerms')}
-            new={'name':cfg.get('company',{}).get('name'),'abn':cfg.get('company',{}).get('abn'),
+            new={'license_no':cfg['company']['controllerLicense'],'name':cfg.get('company',{}).get('name'),'abn':cfg.get('company',{}).get('abn'),
                  'phone':cfg.get('company',{}).get('phone'),'email':cfg.get('company',{}).get('email'),
                  'invoice_terms':cfg.get('invoiceTerms')}
             audit.record(cur,actor,'settings','company_updated','settings','company','company',
@@ -1818,6 +1830,7 @@ def invoice_settings(service_id):
         if actor!=service['staff'] and role!='admin': abort(403)
         if not service.get('pdfUrl'): abort(409)
         cfg=site_config.read(cur)
+        cfg['company']=site_config.issuer(cur,service,cfg['company'])
         cfg.pop('emailSettings',None)
         return cfg,{'Cache-Control':'private, no-store'}
 
@@ -2191,7 +2204,7 @@ def sign_by_link(action):
             public.update(discount=r.get('discount','0.00'),discountReason=r.get('discountReason',''))
             public['items']=[{k:i[k] for k in ('description','qty','unit')} for i in r['items']]
             public.update(photos=len(keys),pricingNotice=[remote_sign.pricing_notice(r,z) for z in (False,True)],terms=[remote_sign.consent(r,z) for z in (False,True)],
-                          company={k:r['company'][k] for k in ('name','phone','email')})
+                          company={k:r['company'][k] for k in ('name','phone','email','controllerLicense','technicianLicense') if k in r['company']})
             return public,200,headers
         if action=='photo':
             index=request.form.get('index',type=int)

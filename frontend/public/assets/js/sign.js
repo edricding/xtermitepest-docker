@@ -47,8 +47,8 @@ function render(){
  <section><h2>${t('Quote','报价')}</h2>${r.items.map(i=>`<div class="row"><span>${esc(i.description)}<small>${esc(i.qty)} × $${Number(i.unit).toFixed(2)}</small></span><span>$${(i.qty*i.unit).toFixed(2)}</span></div>`).join('')}
  ${Number(r.discount)>0?`<div class="row"><span>${t('Subtotal','小计')}</span><span>$${((Math.round(r.quote*100)+Math.round(r.discount*100))/100).toFixed(2)}</span></div>
  <div class="row"><span style="overflow-wrap:anywhere">${t('Discount','折扣')}<small>${esc(r.discountReason)}</small></span><strong style="white-space:nowrap">−$${esc(r.discount)}</strong></div>`:''}
- <div class="row"><span>${t('Payment method','付款方式')}</span><span>${r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账')}</span></div></section>
- <section class="muted">${r.gstNote?esc(r.gstNote)+'<br>':''}${esc(r.company.name)}${r.abn?' · ABN '+esc(r.abn):''}<br>${esc(r.company.phone)} · ${esc(r.company.email)}</section>
+ <div class="row"><span>${t('Payment method','付款方式')}</span><span>${r.payment==='card'?t('Card (pay on the day)','现场刷卡'):r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账')}</span></div></section>
+ <section class="muted">${r.gstNote?esc(r.gstNote)+'<br>':''}${esc(r.company.name)}${r.abn?' · ABN '+esc(r.abn):''}<br>${esc(r.company.phone)} · ${esc(r.company.email)}${r.company.controllerLicense?`<br>${t("SA Pest Controller's License No.",'南澳公司虫害防治执照号')} <strong>${esc(r.company.controllerLicense)}</strong><br>${t("SA Pest Management Technician's License No.",'南澳虫害管理技师执照号')} <strong>${esc(r.company.technicianLicense||t('Not provided','未填写'))}</strong>`:''}</section>
  <section class="quote-notice"><p>${r.termsVersion===2&&r.quoteMode==='remote'?'<strong>'+t('Remote quote','远程报价')+'</strong><br>':''}${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="agree"><input id="price-ack" type="checkbox">${t('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></section>
  <footer><div><span><small>${t('TOTAL · AUD','总计 · 澳元')}</small><strong>$${esc(r.quote)}</strong></span>

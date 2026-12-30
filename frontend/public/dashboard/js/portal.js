@@ -301,11 +301,11 @@ function quickbar(db,user){
  ${isAdmin()?`<div class="topbar-item"><a class="topbar-link ${outline} btn-icon" href="#document" aria-label="${labels.document}" title="${labels.document}">${icon('book')}</a></div>`:''}
  <div class="topbar-item"><button type="button" class="topbar-link ${outline} btn-icon" id="install-field" title="${tr('Install XTERMITE','安装 XTERMITE')}" aria-label="${tr('Install XTERMITE','安装 XTERMITE')}">${icon('download')}</button></div>
  ${window.xtNotifications.bell()}
- ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),actions+pages.map(([id,i])=>item('#'+id,id==='personal'?changeLabel:labels[id],i)).join(''))}
+ ${drop('shortcuts',tr('Shortcuts','快捷操作'),icon('apps'),actions+pages.map(([id,i])=>item('#'+id,id==='personal'?accountLabel:labels[id],i)).join(''))}
  ${isAdmin()?drop('settingsQuick',labels.settings,icon('settings'),
    item('#settings/home',settingsPages.home,'home')+
    item('#settings/company',settingsPages.company,'building')+
-   item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')+item('#personal',changeLabel,'key')):''}
+   item('#settings/bank',settingsPages.bank,'building-bank')+item('#settings/email',settingsPages.email,'mail')+item('#personal',accountLabel,'key')):''}
  ${drop('profileMenu',esc(user.name),`<img src="${avatarUrl(user?.avatar)}" width="24" height="24" class="rounded-circle" alt=""><span>${esc(user.name)}</span>${icon('chevron-down')}`,item(site,tr('Website','官网'),'external-link')+item('../'+(zh?'login-zh':'login')+'.html',tr('Log out','退出登录'),'logout'),true)}
  </div>`;
 }
@@ -753,7 +753,7 @@ function bookingPestText(keys,custom,original){
  return keys.map(key=>key==='other'?custom:pestChoices[key]).join(' · ');
 }
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
-const methods={cash:tr('Cash','现金'),card:tr('Card','刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
+const methods={cash:tr('Cash','现金'),card:tr('Card (pay on the day)','现场刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
 const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting quote','待报价'),inspected:tr('Awaiting review','待验收'),...outcomes};
 const stageOf=v=>v.inspectionReport&&!v.inspectionReport.approval?'unsigned':v.stage||(v.done==='yes'?'closed':'followup');
@@ -865,7 +865,12 @@ const money=cents=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD
 const invoiceLabel=tr('Invoice ID','发票编号'),issuedLabel=tr('Issue date','开票日期'),dueLabel=tr('Due date','付款截止日');
 const register=()=>tr('Create invoice','开具发票');
 const originalIssuer={name:'X Termite & Pest Control',abn:'38144022175',phone:'0433458491',email:'xtermiteandpest@gmail.com'};
-const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email};
+function documentLicenses(company,print=false){
+ if(!company?.controllerLicense)return '';
+ return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px 18px;background:#f1f5f8;color:#51647a;padding:10px 16px;font-size:${print?'12':'14'}px;line-height:1.45;break-inside:avoid">
+ ${[["SA Pest Controller's License No.","南澳公司虫害防治执照号",company.controllerLicense],["SA Pest Management Technician's License No.","南澳虫害管理技师执照号",company.technicianLicense]].map(([en,cn,no])=>`<div>${print?en:tr(en,cn)}<br><strong style="color:#16283b;font-size:1.14em">${esc(no||(print?'Not provided':tr('Not provided','未填写')))}</strong></div>`).join('')}</div>`;
+}
+const companyFields={name:tr('Company name','公司名称'),abn:'ABN',phone,email,controllerLicense:tr("SA Pest Controller's License No.",'南澳公司虫害防治执照号')};
 const settingsPages={
  home:tr('Homepage','首页设置'),
  company:tr('Company details','公司资料'),
@@ -926,7 +931,7 @@ function inventoryMenu(){
 }
 function settingsMenu(){
  const open=page==='personal'||page==='settings';
- const sections={...(isAdmin()?settingsPages:{}),personal:changeLabel};
+ const sections={...(isAdmin()?settingsPages:{}),personal:accountLabel};
  const items=Object.entries(sections).map(([id,label])=>{
   const current=id==='personal'?page==='personal':page==='settings'&&id===settingsSection();
   return `<li class="side-nav-item ${current?'active':''}">
@@ -989,7 +994,7 @@ function companySettings(db){
  const company=db.company||originalIssuer;
  const inputs=Object.entries(companyFields).map(([k,label])=>`<div class="col-sm-6">
  <label class="form-label" for="company-${k}">${label} <span class="text-danger">*</span></label>
- <input required class="form-control" type="${k==='email'?'email':k==='phone'?'tel':'text'}" id="company-${k}" name="${k}" value="${esc(company[k])}"></div>`).join('');
+ <input required class="form-control" type="${k==='email'?'email':k==='phone'?'tel':'text'}" id="company-${k}" ${k==='controllerLicense'?'maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\/\\-]{0,23}"':''} name="${k}" value="${esc(company[k])}"></div>`).join('');
  return card(tr('Invoice issuer','开票公司'),`<form id="company-form" class="row g-3" autocomplete="off" novalidate>
  <p class="col-12 text-muted mb-0">${tr('New invoices use these details. Existing invoices keep the original issuer.','新发票自动使用以下资料。已开具的发票保留原开票资料。')}</p>
  ${inputs}
@@ -1004,7 +1009,7 @@ function companySettings(db){
 }
 const bankFields={bankName:tr('Account name','银行账户名'),bsb:'BSB',bankNumber:tr('Account number','银行账号')};
 const validBank=b=>!!b?.bankName?.trim()&&/^[0-9]{6}$/.test(b.bsb)&&/^[0-9]{5,12}$/.test(b.bankNumber);
-const paymentNames={cash:'Cash',card:'Card',transfer:'Bank transfer',other:'Other'};
+const paymentNames={cash:'Cash',card:'Card (pay on the day)',transfer:'Bank transfer',other:'Other'};
 const billMethod=v=>v.invoicePayment||v.payment||(v.invoiceNo&&validBank(v)?'transfer':'');
 const bankPrompt=tr('Set up the bank account under Settings → Bank account details before issuing this invoice.','请先在设置中的银行收款账户中配置银行账户，再开具转账发票。');
 function bankSettings(db){
@@ -1026,7 +1031,7 @@ async function saveSettings(e){
   if(!form.elements.terms.validity.valid){alert.textContent=tr('Enter 0 to 365 whole days.','请输入 0 到 365 之间的整数天数。');return}
   values.abn=values.abn.replace(/\s/g,'');
   if(!values.name||!/^\d{11}$/.test(values.abn)||!/^\+?[0-9 ()-]+$/.test(values.phone)||values.phone.replace(/\D/g,'').length<8||!form.checkValidity()){
-   alert.textContent=tr('Check the company name, 11-digit ABN, phone and email.','请核对公司名称、11 位 ABN、电话和邮箱。');
+   alert.textContent=tr('Check the company details, license number and 11-digit ABN.','请核对公司资料、执照号及 11 位 ABN。');
    return;
   }
 
@@ -1072,6 +1077,7 @@ function invoicePage(v,back){
  <div class="ledger-total"><span>${tr('Original invoice total · AUD','原开票金额 · 澳元')}</span><strong>${money(v.cents)}</strong></div></header>`;
  const line=(key,val)=>`<div><dt>${key}</dt><dd>${val}</dd></div>`;
  const items=`<section class="card ledger-lines"><h3>${tr('Invoice items','开票明细')}</h3>
+ ${documentLicenses(v.issuer)}
  <dl class="ledger-info">${line(issuedLabel,fmt(v.issuedOn))}${line(dueLabel,fmt(v.payBy))}${line(tr('Invoice payment method','开票付款方式'),methods[billMethod(v)]||'—')}</dl>
  <table><thead><tr>${[...itemLabels,tr('Amount','金额')].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead>
  <tbody>${invoiceItems(v).map(item=>`<tr><td>${esc(item.description)}</td><td>${esc(item.qty)}</td><td>${money(Math.round(item.unit*100))}</td><td>${money(itemAmount(item))}</td></tr>`).join('')}</tbody></table>
@@ -1107,6 +1113,7 @@ function invoiceSheet(v){
  return `<article class="bill" lang="en">
  <header><div class="bill-brand"><img src="../assets/images/brand/logo-dark.svg" alt="X"><b>TERMITE<small>&amp; PEST CONTROL</small></b></div>
  <div class="bill-title">Invoice <b>${esc(v.invoiceNo)}</b></div></header>
+ ${documentLicenses(issuer,true)}
  <section class="bill-meta">
  <div><small>Invoice from</small><b>${companyName}</b>ABN ${abn}<br>${companyPhone}<br>${companyEmail}</div>
  <div><small>Bill to</small><b>${esc(v.billTo)}</b>Job location<br>${esc(v.jobLocation)}</div>
@@ -1119,11 +1126,11 @@ function invoiceSheet(v){
  <section class="bill-breakdown">
  <div class="bill-transfer">
  <small>Payment methods</small>
- ${['cash','transfer'].map(key=>`<section class="bill-option${method===key?' preferred':''}">
+ ${['cash','transfer','card'].map(key=>`<section class="bill-option${method===key?' preferred':''}">
  <div><strong>${paymentNames[key]}</strong>${method===key?'<span>Preferred</span>':''}</div>
- ${key==='cash'?'':validBank(v)?`${line('Account name',esc(v.bankName))}${line('BSB',esc(v.bsb))}${line('Account no.',esc(v.bankNumber))}
+ ${key!=='transfer'?'':validBank(v)?`${line('Account name',esc(v.bankName))}${line('BSB',esc(v.bsb))}${line('Account no.',esc(v.bankNumber))}
  ${line('Reference',esc(v.invoiceNo))}`:'<p>Contact us for bank details.</p>'}</section>`).join('')}
- ${cancelled?'This invoice has been cancelled.':paid?'Payment received.':!['cash','transfer'].includes(method)?paymentNames[method]:''}
+ ${cancelled?'This invoice has been cancelled.':paid?'Payment received.':!['cash','transfer','card'].includes(method)?paymentNames[method]:''}
  </div>
  <div class="bill-totals">${line('Subtotal',money(subtotal))}${discount?line('Discount ('+esc(v.reason)+')','−'+money(discount)):''}
  ${line('Total',money(v.cents))}${line('Amount paid',money(v.paidCents))}
@@ -1502,7 +1509,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
  if(kind==='accounts')return accountDialog(id?'edit':'create',id);
  const db=read(),data=prefill||db[kind].find(v=>v.id===id)||{};
  if(kind==='visits'&&orderLocked(data))return notify(orderLabels()[data.management]);
- const canReceive=isAdmin()&&['cash','transfer'].includes(data.inspectionReport?.payment||billMethod(data));
+ const canReceive=isAdmin()&&['cash','transfer','card'].includes(data.inspectionReport?.payment||billMethod(data));
  if(stage==='invoice'){
   const hash=location.hash;
   try{Object.assign(db,await fetchSettings('/api/services/'+encodeURIComponent(id)+'/invoice-settings'))}
@@ -1530,6 +1537,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('issuedOn',issuedLabel,'date',true,today())+field('payBy',dueLabel,'date',true,plus(today(),db.invoiceTerms??7))+
    field('billTo',tr('Bill to','付款方'),'text',true,report?.customer||db.customers.find(c=>c.id===data.customer)?.name||'')+
    field('jobLocation',tr('Job location','上门地址'),'text',true,report?.place||data.place||'')+
+   field('invoicePayment',tr('Payment method','付款方式'),{cash:methods.cash,transfer:methods.transfer,card:methods.card},true,billMethod(data))+
    itemEditor(db,report?.items|| (data.invoiceItems?.length?data.invoiceItems:data.quoteItems?.length?data.quoteItems:[{
     description:data.description??data.pest??data.issue,qty:data.qty??1,
     unit:data.unit??(data.cents!=null?data.cents/100:data.quote)
@@ -1543,7 +1551,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('reason',tr('Discount reason','折扣原因'),'text',false,report?.discountReason||'')+
    field('received',tr('Amount paid (AUD)','实收金额'),'number',true,data.paymentState==='paid'?data.cents/100:'0')+
    '<div class="col-sm-6 align-self-end"><output class="fw-bold" id="balance"></output></div>'+
-   `<div class="col-12"><div class="bg-light rounded p-3">${paymentPreview(data,db)}</div></div>`;
+   `<div class="col-12" id="transfer-info" ${billMethod(data)==="transfer"?"":"hidden"}><div class="bg-light rounded p-3">${paymentPreview({...data,invoicePayment:"transfer"},db)}</div></div>`;
  }else if(stage==='inspection'){
   if(approved(data))return;
   body=field('quoteMode',tr('Quote type','报价方式'),{'':tr('Choose quote type','请选择报价方式'),onsite:tr('On-site quote','现场勘探报价'),remote:tr('Remote quote','远程报价')})+field('validUntil',tr('Valid until','报价有效期至'),'date',true,plus(today(),db.company?.quoteDays??14))+
@@ -1553,7 +1561,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('discountReason',tr('Discount reason (shown to customer)','折扣原因（客户可见）'),'text',false)+
 
    field('quote',tr('Quote (AUD)','报价（澳元）'),'number')+
-   field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),cash:methods.cash,transfer:methods.transfer});
+   field('payment',tr('Payment method','收费方式'),{'':tr('Choose payment method','选择收费方式'),cash:methods.cash,transfer:methods.transfer,card:methods.card});
  }else if(stage==='summary'){
   if(!canReview(data))return;
   const notes=data.survey||{};
@@ -1590,6 +1598,9 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   booking.replaceWith(template.content.querySelector('form'));
  }else editor.innerHTML=markup;
  const form=editor.querySelector('form');
+ if(stage==='invoice')form.elements.invoicePayment.addEventListener('change',()=>{
+  form.querySelector('#transfer-info').hidden=form.elements.invoicePayment.value!=='transfer';
+ });
  function restoreBooking(saved){
   editor.removeEventListener('hide.bs.modal',back);
   duplicateUI?.destroy();
@@ -1850,7 +1861,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    if(invoiceNumber(current)!==v.invoiceNo)return refreshNumber(current);
    v.invoiceCreatedAt=new Date().toISOString();
    v.issuer=db.company;
-   v.invoicePayment=billMethod(record);
+   v.invoicePayment=form.elements.invoicePayment.value;
    if(!methods[v.invoicePayment])return error(tr('Choose a payment method in the Service Quote.','请先在服务报价单中选择付款方式。'));
    if(v.invoicePayment==='transfer'||validBank(db.bank)){
     const account=db.bank;
@@ -2236,7 +2247,7 @@ function drawPortal(db){
  }
  if(staffPhone()&&page==='home')view=phHome(db);
  else if(page==='home'){view=dashboard(db,state);if(isAdmin())action=`<div class="tools">${create('customers')}${create('visits')}</div>`}
- else if(page==='personal')view='<div id="personal-password"></div>'+(staffPhone()?`<div class="ph-settings"><a href="../${zh?'login-zh':'login'}.html">${icon('logout')} ${tr('Log out','退出登录')}</a></div>`:'');
+ else if(page==='personal')view=licenseForm()+'<div id="personal-password"></div>'+(staffPhone()?`<div class="ph-settings"><a href="../${zh?'login-zh':'login'}.html">${icon('logout')} ${tr('Log out','退出登录')}</a></div>`:'');
  else if(page==='calendar'||(['tasks','visits','invoices'].includes(page)&&location.hash.split('/')[1]==='detail')){
    const record=location.hash.split('/')[2];
    if(record){
@@ -2275,6 +2286,7 @@ function drawPortal(db){
  }
  const heading=page==='invoices'&&location.hash.split('/')[2]?tr('Invoice details','发票详情'):page==='inventory'&&location.hash.split('/')[1]==='item'?tr('Inventory item','库存商品'):location.hash.split('/')[2]?tr('Service details','服务详情'):page==='customers'&&filter?tr('Customer profile','客户档案'):pageTitle;
  $('#content').innerHTML=staffPhone()&&page==='home'?view:`<div class="heading"><h1>${heading}</h1>${action}</div>${view}`;
+ if(page==='personal')$('#tech-license').onsubmit=saveLicense;
  if(page==='personal')accountDialog('change',directory.me,$('#personal-password'));
  if($('#mail-test'))$('#mail-test').onclick=sendMailTest;
  for(const form of document.querySelectorAll('#bank-form,#company-form,#email-form'))form.onsubmit=saveSettings;
@@ -2366,6 +2378,28 @@ $('#content').onclick=e=>{
 };
 const myAccount=()=>directory.accounts.find(a=>a.id===directory.me);
 const isAdmin=()=>myAccount()?.role==='admin';
+const accountLabel=tr('Account settings','账号设置');
+function licenseForm(){
+ return card(tr('Technician license','技师执照'),`<form id="tech-license" class="row g-2 align-items-end">
+ <div class="col-sm-8"><label for="license-number" class="form-label">${tr("SA Pest Management Technician's License No.",'南澳虫害管理技师执照号')}</label>
+ <input class="form-control" id="license-number" required maxlength="24" value="${esc(directory.technicianLicense||'')}"></div>
+ <div class="col-sm-4"><button class="btn btn-secondary w-100">${icon('check')} ${save}</button></div>
+ <small role="status" class="col-12">${tr('Used on new quotes and invoices for services assigned to you.','用于指派给你的订单新出的报价单和发票。')}</small></form>`);
+}
+async function saveLicense(event){
+ event.preventDefault();
+ const form=event.currentTarget, status=form.querySelector('small'), button=form.querySelector('button');
+ const number=form.querySelector('input').value.trim();
+ if(!/^[A-Za-z0-9][A-Za-z0-9/-]{0,23}$/.test(number)){
+  status.textContent=tr('Use letters, numbers, slashes or hyphens. Start with a letter or number.','请以字母或数字开头，仅使用字母、数字、斜杠或连字符。');return;
+ }
+ button.disabled=true;
+ try{
+  await accountRequest('license',{number,id:directory.me});
+  directory.technicianLicense=number;
+  status.textContent=tr('License saved.','执照号已保存。');
+ }catch(e){status.textContent=e.message}finally{button.disabled=false}
+}
 const changeLabel=tr('Change password','修改密码');
 const resetLabel=tr('Reset password','重置密码');
 const deleteLabel=tr('Delete account','删除账号');

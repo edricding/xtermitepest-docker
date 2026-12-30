@@ -126,7 +126,7 @@ def build(report, keys, signer, terms, signed_at):
             from decimal import Decimal
             line(f"Subtotal AUD ${Decimal(report['quote'])+Decimal(report['discount']):.2f}")
             line('Discount -AUD $'+report['discount']+'   '+report['discountReason'])
-        line('Total AUD $'+report['quote']+'   /   '+('Cash' if report['payment']=='cash' else 'Bank transfer'),True)
+        line('Total AUD $'+report['quote']+'   /   '+('Card (pay on the day)' if report['payment']=='card' else 'Cash' if report['payment']=='cash' else 'Bank transfer'),True)
         for key in keys:
             with Image.open(io.BytesIO(archive.get(key))) as pic:
                 pic.thumbnail((1030,480))

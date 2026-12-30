@@ -65,7 +65,7 @@ def _project(value, schema):
 # no password/hash/token/secret/file/signature/bank-account-full fields in these schemas.
 SCHEMAS = {
     'accounts': {
-        'login_name': None, 'name': None, 'email': None, 'role': None, 'employee_no': None,
+        'license_no': None, 'login_name': None, 'name': None, 'email': None, 'role': None, 'employee_no': None,
         'active': None, 'deleted': None, 'avatar': None, 'password_mode': None, 'password_changed': None,
         'must_change_password': None, 'sessions_revoked': None, 'target_name': None,
         'target_role': None, 'target_employee_no': None, 'password_email_sent': None,
@@ -125,7 +125,7 @@ SCHEMAS = {
         'voucher_present': None, 'adjustment_amount_cents': None, 'reversed_reason': None,
     },
     'settings': {
-        'module': None, 'enabled': None, 'name': None, 'abn': None, 'phone': None,
+        'module': None, 'enabled': None, 'name': None, 'license_no': None, 'abn': None, 'phone': None,
         'email': None, 'invoice_terms': None, 'bank_name': None, 'bsb': None,
         'bank_number_last4': None, 'bank_account_changed': None, 'smtp_name': None, 'smtp_reply': None, 'smtp_recipient': None,
         'smtp_host': None, 'smtp_port': None, 'smtp_username': None, 'smtp_sender': None,

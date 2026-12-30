@@ -12,7 +12,20 @@ def read(cur,lock=False):
     if not row: abort(503)
     cfg=json.loads(row[0])
     cfg['modules'].setdefault('enquiries',True)
+    cfg['company'].setdefault('controllerLicense','89232')
     return cfg
+
+def license_number(value):
+    if not isinstance(value,str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9/-]{0,23}',value.strip()): abort(400)
+    return value.strip()
+
+def technician(cur,uid,lock=False):
+    cur.execute('SELECT license_no FROM technician_licenses WHERE user_id=%s'+(' FOR UPDATE' if lock else ''),(uid,))
+    return (cur.fetchone() or ('',))[0]
+
+def issuer(cur,service,company,lock=False):
+    number=technician(cur,service['staff'],lock)
+    return dict(company,technicianLicense=number) if number else company
 
 def write(cur,section,data):
     cfg=read(cur,True)
@@ -23,6 +36,7 @@ def write(cur,section,data):
         cfg['modules'][key]=data['active']=='yes'
     elif section=='company':
         company={k:data.get(k,'').strip() for k in ('name','abn','phone','email')}
+        company['controllerLicense']=license_number(data.get('controllerLicense',cfg['company']['controllerLicense']))
         phone=company['phone']
         if not 1<=len(company['name'])<=160 or not re.fullmatch('[0-9]{11}',company['abn']): abort(400)
         if not re.fullmatch(r'\+?[0-9 ()-]{8,32}',phone) or not 8<=len(re.sub('[^0-9]','',phone))<=15: abort(400)
@@ -59,9 +73,10 @@ def write(cur,section,data):
 def apply_invoice(cur,service,invoice,revision,lock=False):
     cfg=read(cur,lock)
     if not isinstance(invoice,dict): abort(400)
+    cfg['company']=issuer(cur,service,cfg['company'],lock)
     if cfg['revision']!=revision or invoice.get('issuer')!=cfg['company']: abort(409)
     invoice['issuer']=cfg['company']
     bank=cfg.get('bank')
-    if bank or service['inspectionReport']['payment']=='transfer' or any(k in invoice for k in ('bankName','bsb','bankNumber')):
+    if bank or invoice.get('invoicePayment',service['inspectionReport']['payment'])=='transfer' or any(k in invoice for k in ('bankName','bsb','bankNumber')):
         if not bank or any(invoice.get(k)!=v for k,v in bank.items()): abort(409)
         invoice.update(bank)

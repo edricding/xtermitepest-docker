@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS technician_licenses (
+ user_id VARCHAR(64) PRIMARY KEY,
+ license_no VARCHAR(24) NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

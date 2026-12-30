@@ -101,7 +101,7 @@ function cashForm(v,kind){
  <p class="text-muted mt-1">${tip}</p><div class="row g-3">
  <div class="col-sm-6"><label class="form-label" for="cash-amount">${tr('Amount (AUD)','金额（澳元）')} *</label><input required class="form-control" type="text" inputmode="decimal" name="amount" id="cash-amount" placeholder="0.00" maxlength="11"></div>
  <div class="col-sm-6"><label class="form-label" for="cash-date">${tr('Transaction date','交易日期')} *</label><input class="form-control" type="date" id="cash-date" name="date" required value="${today()}"></div>
- <div class="col-sm-6"><label class="form-label" for="cash-method">${tr('Method','方式')} *</label><select class="form-select" name="method" id="cash-method">${['cash','transfer'].map(m=>`<option value="${m}" ${m===billMethod(v)?'selected':''}>${methods[m]}</option>`).join('')}</select></div>
+ <div class="col-sm-6"><label class="form-label" for="cash-method">${tr('Method','方式')} *</label><select class="form-select" name="method" id="cash-method">${['cash','transfer','card'].map(m=>`<option value="${m}" ${m===billMethod(v)?'selected':''}>${methods[m]}</option>`).join('')}</select></div>
  <div class="col-sm-6"><label class="form-label" for="cash-reference">${tr('Reference','交易参考号')}</label><input class="form-control" id="cash-reference" name="reference" maxlength="160"></div>
  <div class="col-12"><label class="form-label" for="cash-memo">${refund?tr('Refund reason *','退款原因 *'):tr('Notes','备注')}</label><textarea class="form-control" id="cash-memo" name="memo" maxlength="500" rows="2" ${refund?'required':''}></textarea></div></div>
  <div class="text-danger mt-2" role="alert"></div><div data-review class="fw-semibold"></div></div>

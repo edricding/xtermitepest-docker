@@ -44,7 +44,7 @@ def paper(r,keys=(),approval=None):
         text(1168,120,'Quote no.  '+r['quoteNo'] if quote else r['number'],23,True,MUTE,True)
         draw.rectangle((72,166,1168,170),ACCENT)
         draw.line((72,1640,1168,1640),ACCENT,3)
-        text(72,1661,company['name']+'   /   ABN '+company.get('abn',''),19,True,width=850)
+        text(72,1661,company['name']+'   /   ABN '+company.get('abn','')+("   /   SA Pest Controller's License No. "+company['controllerLicense'] if quote and company.get('controllerLicense') else ''),19,True,width=940)
         text(72,1692,company['phone']+'   /   '+company['email'],19,color=MUTE,width=900)
         text(1168,1663,'PAGE  '+str(len(pages)).zfill(2),19,True,MUTE,True)
         y=207
@@ -73,8 +73,12 @@ def paper(r,keys=(),approval=None):
         y+=49
     def pair(a,b,c,d):
         nonlocal y
-        left=list(wrap(b,600));right=list(wrap(d,435))
+        left=list(wrap(b,600));licensed=quote and c=='Technician' and company.get('controllerLicense')
+        right=list(wrap(d,176 if licensed else 435))
         room(50+36*max(len(left),len(right)))
+        if licensed:
+            text(920,y,"SA TECHNICIAN LICENSE NO.",19,True,MUTE,width=248)
+            text(920,y+33,company.get('technicianLicense') or 'Not provided',25,width=248)
         for x,label,lines in [(72,a,left),(730,c,right)]:
             text(x,y,label.upper(),19,True,MUTE)
             for i,line in enumerate(lines): text(x,y+33+i*36,line,25)
@@ -115,7 +119,7 @@ def paper(r,keys=(),approval=None):
         gst_lines=list(wrap(r.get('gstNote') or company.get('gstNote',''),470,23))
         lines=list(wrap('Discount: '+r['discountReason'],580,22)) if discount else []
         room(40+34*len(lines)+86+34*len(gst_lines))
-        text(72,y,'Payment: cash' if r['payment']=='cash' else 'Payment: bank transfer',23,True)
+        text(72,y,'Payment: Card (pay on the day)' if r['payment']=='card' else 'Payment: cash' if r['payment']=='cash' else 'Payment: bank transfer',23,True)
         text(724,y,'Subtotal',23,color=MUTE)
         text(1148,y,f'${gross:,.2f}',24,right=True)
         y+=40

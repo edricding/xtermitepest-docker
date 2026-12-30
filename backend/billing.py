@@ -170,12 +170,15 @@ def invoice_data(service,d):
     report=service['inspectionReport']
     if not isinstance(d,dict) or not isinstance(d.get('issuer'),dict): abort(400)
     issuer={k:text(d['issuer'].get(k)) for k in ('name','phone','email','abn')}
+    for key in ('controllerLicense','technicianLicense'):
+        if d['issuer'].get(key): issuer[key]=text(d['issuer'][key],24)
     if d['issuer'].get('gstNote'): issuer['gstNote']=text(d['issuer']['gstNote'],120)
     b={k:text(d.get(k),2000) for k in ('billTo','jobLocation','issuedOn','payBy','invoiceNo')}
     b.update(id=service['id'],customer=service['customer'],code=service['code'],invoiceId=uuid.uuid4().hex,
-             staff=service['staff'],technician=report['technician'],invoicePayment=report['payment'],
+             staff=service['staff'],technician=report['technician'],invoicePayment=d.get('invoicePayment',report['payment']),
              invoiceCreatedAt=now(),issuer=issuer)
-    if report['payment']=='transfer' or 'bankName' in d:
+    if b['invoicePayment'] not in ('cash','transfer','card'): abort(400)
+    if b['invoicePayment']=='transfer' or 'bankName' in d:
         for k in ('bankName','bsb','bankNumber'): b[k]=text(d.get(k))
         if not re.fullmatch('[0-9]{6}',b['bsb']) or not re.fullmatch('[0-9]{5,12}',b['bankNumber']): abort(400)
     today=datetime.now(ZoneInfo('Australia/Adelaide')).date()
@@ -201,7 +204,7 @@ def invoice_data(service,d):
     discount=money(d.get('discount'))
     paid=money(d.get('received'))
     total=gross-discount
-    if paid and report["payment"] not in ("cash","transfer"): abort(400)
+    if paid and b["invoicePayment"] not in ("cash","transfer","card"): abort(400)
     if paid>total or gross>9007199254740991: abort(400)
     b.update(invoiceItems=lines,cents=total,paidCents=paid,discount=d['discount'],received=d['received'],
              reason=text(d.get('reason',''),1000,not discount),paymentState='paid' if paid==total else 'open')
@@ -295,7 +298,7 @@ def change_status(cur,actor,role,d):
     refunded=int(cur.fetchone()[0])
     if d.get('expectedPaid','0')!=str(paid) or d.get('expectedRefunded','0')!=str(refunded): abort(409)
     if d.get('state')=='paid' and status=='open':
-        if b['invoicePayment'] not in ('cash','transfer'): abort(400)
+        if b['invoicePayment'] not in ('cash','transfer','card'): abort(400)
         payment(cur,b,actor,b['cents']-paid)
         cur.execute("UPDATE invoices SET status='paid',paid_at=UTC_TIMESTAMP(),paid_cents=total_cents WHERE id=%s",(b['invoiceId'],))
         audit.record(cur,actor,'invoices','payment_received','invoice',b['invoiceId'],b['invoiceNo'],
