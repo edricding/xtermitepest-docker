@@ -22,6 +22,8 @@ html[data-field] body:not(.staff-phone) .app-topbar{visibility:hidden}
  margin:0 0 12px;min-height:46px;display:flex;align-items:center;
 }
 .staff-phone #content>h1,.staff-phone #content>.heading h1{line-height:32px;min-height:46px;display:flex;align-items:center}
+.staff-phone #content .heading:has(>.invoice-actions){margin:0 0 14px;row-gap:14px}
+.staff-phone #content .heading:has(>.invoice-actions)>h1{min-height:0;line-height:32px}
 .staff-phone :is(input:not([type=checkbox],[type=radio]),textarea,select,.select2-selection,.select2-search__field){font-size:16px!important}
 .staff-phone :is(.btn,.form-control,.form-select,.select2-selection--single,.btn-close,.dropdown-item){min-height:46px;box-shadow:none!important}
 .staff-phone :is(.btn-icon,.btn-close){min-width:44px}
