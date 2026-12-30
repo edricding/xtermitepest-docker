@@ -133,17 +133,13 @@ body.staff-phone .quote-modal textarea{font-size:16px}
 
 .sv-panel > .sv-task{grid-column:1/-1}
 
-.quote-screen .quote-back{display:inline-flex;align-items:center;gap:8px}
 .quote-screen .heading{justify-content:space-between}
 .quote-screen .ledger-lines{grid-row:auto}
 .quote-screen .ledger-account{grid-row:auto}
-.quote-proof,.quote-files{display:grid;gap:10px;padding:16px 22px;overflow-wrap:anywhere}
+.quote-proof{display:grid;gap:10px;padding:16px 22px;overflow-wrap:anywhere}
 .quote-proof small,.quote-proof details{color:#53657a}
 .quote-proof summary{color:#172638;font-weight:600;padding-block:8px}
 .quote-proof img{height:85px;object-fit:contain;object-position:left}
-.quote-files{border-top:1px solid #dde4ed}
-.quote-files .btn{flex:1;min-height:44px}
-.staff-phone .quote-files{padding:12px}
 .staff-phone .quote-screen .ledger-head{box-shadow:none;border-radius:16px}
 .staff-phone .quote-screen .ledger-info{display:grid;grid-template-columns:1fr 1fr;overflow-wrap:anywhere}
 .staff-phone .quote-screen .ledger-info{column-gap:10px;grid-template-columns:1.05fr 1fr}

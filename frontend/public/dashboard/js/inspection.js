@@ -23,10 +23,15 @@ function quoteScreen(v){
  if(!a||!r.quoteNo||!v.pdfUrl)return inspectionView(v);
  const sub=itemSubtotal(r.items),discount=Math.round((r.discount||0)*100),total=money(sub-discount);
  const pair=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`;
- const back=`<a class="quote-back btn btn-outline-primary" aria-label="${tr('Back','返回')}" href="#visits/detail/${encodeURIComponent(v.id)}">${icon('arrow-left')}${staffPhone()?'':tr('Back','返回')}</a>`;
  const stamp=new Date(a.at).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'});
+ const service='#visits/detail/'+encodeURIComponent(v.id);
+ const from=fieldOrigins.get(reportLink(v))?.from||service;
+ const label=from===service?tr('Service details','服务详情'):from.startsWith('#visits/documents/')?documentsTitle():tr('Back','返回');
+ const back=`<a class="quote-back btn btn-outline-primary" href="${esc(from)}">${icon('arrow-left')} ${label}</a>`;
  return `<div class="quote-screen">
- <div class="heading"><h1>${inspectionTitle()}</h1>${back}</div>
+ <div class="heading"><h1>${inspectionTitle()}</h1>
+ <div class="tools invoice-actions"><a class="btn btn-outline-primary" href="${service}">${icon('clipboard-check')} ${esc(v.code)}</a>
+ ${staffPhone()?phDocument(v,'inspection'):`<button id="print-inspection" class="btn btn-secondary">${icon('printer')}${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>${desktopPdfDelivery(v,'inspection')}`}${back}</div></div>
  <div class="invoice-ledger">
  <header class="ledger-head"><div><div class="ledger-id"><h2>${esc(r.quoteNo)}</h2>${approvalStatus(v)}</div>
  <p>${esc(r.customer)} · ${esc(r.place)}</p></div>
@@ -43,7 +48,6 @@ function quoteScreen(v){
  <div class="quote-proof"><strong>${esc(a.name)}</strong><small>${stamp} · ${tr('Adelaide time','阿德莱德时间')}</small>
  <img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <details><summary>${tr('Signed terms','签署条款')}</summary>${esc(a.consent)}</details></div>
- <div class="quote-files invoice-actions">${staffPhone()?phDocument(v,'inspection'):`<button id="print-inspection" class="btn btn-secondary">${icon('printer')}${tr('Print / Save PDF','打印 / 另存为 PDF')}</button>${desktopPdfDelivery(v,'inspection')}`}</div>
  ${quoteControls(v)}</aside></div></div>`;
 }
 function inspectionView(v){
