@@ -647,11 +647,20 @@ def availability():
             days.setdefault(day.isoformat(),dict(am=True,pm=True))['am' if morning else 'pm'] = False
         return days
 
-SERVICE_SELECT = """SELECT s.id,s.code,s.customer_id,s.technician_id,s.parent_id,s.appointment,
+SERVICE_FIELDS = """SELECT s.id,s.code,s.customer_id,s.technician_id,s.parent_id,s.appointment,
     s.location,s.pest,s.notes,s.stage,f.result,f.next_steps,
-    (SELECT COUNT(*) FROM quote_voids q WHERE q.service_id=s.id),sa.management,sa.id FROM services s
+    (SELECT COUNT(*) FROM quote_voids q WHERE q.service_id=s.id),sa.management,sa.id"""
+SERVICE_FROM = """ FROM services s
     LEFT JOIN service_actions sa ON sa.id=(SELECT MAX(sa2.id) FROM service_actions sa2 WHERE sa2.service_id=s.id)
     LEFT JOIN final_reviews f ON s.id=f.service_id"""
+
+SERVICE_SELECT = SERVICE_FIELDS + SERVICE_FROM
+# Resume restores an earlier change. Keep display names out of the revision hash.
+SERVICE_DISPLAY = SERVICE_FIELDS + """, (SELECT u.name FROM users u WHERE u.id=(
+    SELECT a.actor_id FROM service_actions a WHERE a.service_id=s.id AND a.id<=sa.id
+    AND a.operation=CASE sa.management WHEN 'rescheduled' THEN 'reschedule'
+        WHEN 'held' THEN 'hold' WHEN 'cancelled' THEN 'cancel' END
+    ORDER BY a.id DESC LIMIT 1))""" + SERVICE_FROM
 
 def service_row(row):
     uid,code,customer,staff,parent,at,place,pest,issue,stage,result,plan,voids,management,event = row
@@ -699,9 +708,14 @@ def services():
     with db() as conn, conn.cursor() as cur:
         actor,role=identity(cur)
         scope,args=('',()) if role=='admin' else (' WHERE s.technician_id=%s',(actor,))
-        cur.execute(SERVICE_SELECT+scope+' ORDER BY s.appointment DESC,s.code DESC',args)
+        cur.execute(SERVICE_DISPLAY+scope+' ORDER BY s.appointment DESC,s.code DESC',args)
         rows = cur.fetchall()
-        result=[with_media(cur,service_row(row)) for row in rows]
+        result=[]
+        for row in rows:
+            service=with_media(cur,service_row(row[:-1]))
+            name=(row[-1] or '').strip()
+            if name: service['managementActor']=name
+            result.append(service)
         if role!='admin':
             cur.execute('''SELECT DISTINCT c.id,c.name,c.phone,c.email,c.address,c.avatar
                 FROM customers c JOIN services s ON s.customer_id=c.id WHERE s.technician_id=%s''',(actor,))

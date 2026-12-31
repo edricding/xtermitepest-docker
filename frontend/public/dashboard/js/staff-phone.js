@@ -190,7 +190,7 @@ function phService(db,v,c,button,history){
  const next=!r?button('inspection','Create quote','plus',true):!signed||!canReview(v)?'':!done?button('summary',summary,'checklist',true):canInvoice(v)?button('invoice','Create invoice','file-invoice',true):'';
  return `<article class="order-detail ph-service">
  <div class="ph-hero"><div class="job-date">${icon('calendar-event')}${fmt(v.day)} · ${esc(v.time)}${orderMenu(v,true)}</div>
- <div class="job-status">${visitStageLabels(v)[stageOf(v)]}</div> ${orderBadge(v)}
+ <div class="job-status">${visitStageLabels(v)[stageOf(v)]}</div> ${detailOrderBadge(v)}
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}<div class="visit-ref">Reference · ${esc(v.code)}<br>Technician · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</div></div>
  ${quote||invoice||final?`<section class="job-docs" aria-label="Service documents">${quote}${invoice}${final}</section>`:''}

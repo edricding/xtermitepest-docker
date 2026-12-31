@@ -846,7 +846,7 @@ function orderDetails(db,v,c){
  const link=`<a href="#visits/documents/${encodeURIComponent(v.id)}" class="sd-link">${tr('All documents','全部文档')} ${icon('arrow-up-right')}</a>`;
  return `<div class="order-detail sd-desktop">
  <section class="card sd-overview">
- <div class="sd-banner"><div><div class="sd-ref">${esc(v.code)} <span>${visitStageLabels(v)[stageOf(v)]}</span>${orderBadge(v)}</div><h2>${esc(c.name)}</h2></div>
+ <div class="sd-banner"><div><div class="sd-ref">${esc(v.code)} <span>${visitStageLabels(v)[stageOf(v)]}</span>${detailOrderBadge(v)}</div><h2>${esc(c.name)}</h2></div>
  <div class="tools">${history?`<button class="btn btn-light" type="button" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}
  ${isAdmin()&&!report&&!v.surveyPdf?button('booking',edit,'pencil'):''}${next}${orderMenu(v,true)}</div></div>
  <dl class="visit-facts">${detail(dateLabel,fmt(v.day)+' · '+(v.time||'—'),'calendar-event')}
@@ -2928,6 +2928,12 @@ async function renderEnquiries(selected){
 }
 const orderLocked=v=>['held','cancelled'].includes(v.management);
 const orderLabels=()=>({held:tr('On hold','已锁定'),cancelled:tr('Cancelled','已取消'),rescheduled:tr('Rescheduled','已改期')});
+function detailOrderBadge(v){
+ const name=v.managementActor?.trim();
+ if(!v.management||!name)return orderBadge(v);
+ const label=orderLabels()[v.management];
+ return `<span class="order-flag" data-state="${esc(v.management)}">${esc(tr(label+' by '+name,label+' · '+name))}</span>`;
+}
 function orderBadge(v){
  return v.management?`<span class="order-flag" data-state="${v.management}">${orderLabels()[v.management]}</span>`:'';
 }

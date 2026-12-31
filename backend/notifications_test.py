@@ -249,7 +249,15 @@ def check_management(manager,staff,other,customer,technician,day):
     change(manager,v,'cancel',400,confirmed='no')
     moved=change(staff,v,'reschedule',204,day=str(day),time='14:30')
     assert moved['time']=='14:30' and moved['code']==v['code']
-    held=change(staff,moved,'hold',204)
+    with db() as conn,conn.cursor() as cur:
+        cur.execute('SELECT id,name FROM users WHERE id IN (%s,%s)',(technician,who(manager)))
+        names=dict(cur.fetchall())
+    assert moved['managementActor']==names[technician]
+    first_hold=change(staff,moved,'hold',204)
+    assert first_hold['managementActor']==names[technician]
+    restored=change(manager,first_hold,'resume',204)
+    held=change(manager,restored,'hold',204)
+    assert held['managementActor']==names[who(manager)]
     change(staff,held,'resume',403)
     change(manager,moved,'cancel',409)
     change(manager,held,'reschedule',409,day=str(day),time='12:30')
@@ -257,12 +265,14 @@ def check_management(manager,staff,other,customer,technician,day):
     ok(manager.put(url,json=dict(action='booking',revision=held['revision'])),409)
     resumed=change(manager,held,'resume',204)
     assert resumed['management']=='rescheduled' and resumed['stage']==v['stage']
+    assert resumed['managementActor']==names[technician]
     cancelled=change(staff,resumed,'cancel',204)
+    assert cancelled['managementActor']==names[technician]
     with db() as conn,conn.cursor() as cur:
         cur.execute("SELECT operation,actor_id,reason,before_at,after_at,created_at FROM service_actions WHERE service_id=%s ORDER BY id",(v['id'],))
         events=cur.fetchall()
-        assert [e[0] for e in events]==['reschedule','hold','resume','cancel']
-        assert [e[1] for e in events]==[technician,technician,who(manager),technician]
+        assert [e[0] for e in events]==['reschedule','hold','resume','hold','resume','cancel']
+        assert [e[1] for e in events]==[technician,technician,who(manager),who(manager),who(manager),technician]
         assert all(e[2]=='Schedule test' and all(e[3:]) for e in events)
         assert events[0][3]!=events[0][4]
     assert cancelled['management']=='cancelled'

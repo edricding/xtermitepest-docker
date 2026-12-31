@@ -1290,6 +1290,8 @@ body.staff-phone #editor .booking-pests{min-height:46px}
 .order-more,.order-manager button{display:inline-flex;align-items:center;justify-content:center;color:#162b41;background:white;border:1px solid #d9e1eb;min-width:44px;min-height:44px;border-radius:12px;font-weight:600}
 .order-more{border:0;background:#eff3f8;font-size:21px}
 .order-flag{display:inline-block;width:max-content;font-size:12px;line-height:20px;font-weight:700;background:#e8effa;color:#1b508a;border-radius:6px;padding:2px 8px}
+.sd-ref .order-flag,.ph-service .ph-hero>.order-flag{max-width:100%;overflow-wrap:anywhere;white-space:normal;letter-spacing:normal;vertical-align:middle;padding:4px 9px;font-size:13px}
+.ph-service .ph-hero>.order-flag{margin-block:4px}
 .order-flag[data-state=held]{background:#fff1ce;color:#764600}
 .order-flag[data-state=cancelled]{background:#ffebeb;color:#9d2825}
 .order-manager{width:min(440px,96vw);max-height:92dvh;padding:20px;background:#fff;color:#162b41;border:0;border-radius:18px;overscroll-behavior:contain;scrollbar-color:#efa234 #182c40;scrollbar-width:thin}
