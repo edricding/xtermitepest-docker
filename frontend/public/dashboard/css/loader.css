@@ -6,26 +6,26 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #000;
+  background: #fff;
   backdrop-filter: blur(3px);
-  color: #fff;
+  color: #16283e;
   font: 600 13px/1.5 var(--bs-body-font-family, sans-serif);
   letter-spacing: .025em;
   transition: opacity .2s ease-out;
 }
 .portal-busy.in-dialog { z-index: 1060 }
 .portal-busy img {
-  width: 80px;
+  width: 76px;
   mask-image: radial-gradient(circle,#000 60%,transparent 72%);
 }
 #portal-loader {
   inset: 0;
   z-index: 10000;
-  background: #000;
+  background: #fff;
   backdrop-filter: none;
   font-size: 14px;
 }
-#portal-loader img { width: clamp(120px,13vw,148px) }
+#portal-loader img { width: clamp(108px,12vw,132px) }
 .portal-busy span::after {
   content: "";
   display: block;

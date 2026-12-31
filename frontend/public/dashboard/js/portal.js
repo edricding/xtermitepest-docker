@@ -1579,7 +1579,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('plan',tr('Next steps','后续安排'),'area',false)+(data.surveyPdf||data.legacyCombined?'':photoFields('before'))+photoFields('after');
  }else if(kind==='customers'){
-  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone+tr(' (optional)','（选填）'),'tel',false)+field('email',email,'email',false)+
+  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',false)+field('email',email,'email',false)+
    `<div class="col-12" id="customer-duplicate-check" aria-live="polite"></div>`+
    field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
@@ -2932,7 +2932,7 @@ function orderBadge(v){
  return v.management?`<span class="order-flag" data-state="${v.management}">${orderLabels()[v.management]}</span>`:'';
 }
 function orderMenu(v,detail=false){
- const manage=isAdmin()&&!outcomes[v.stage]&&!v.invoiceNo&&v.management!=='cancelled';
+ const manage=(isAdmin()||(v.staff===directory.me&&v.management!=='held'))&&!outcomes[v.stage]&&!v.invoiceNo&&v.management!=='cancelled';
  if(!manage&&!(detail&&quoteControls(v,true)))return '';
  return `<button type="button" class="order-more" ${detail?'data-detail-menu':''} data-order-menu="${esc(v.id)}" aria-label="${tr('Manage service','管理订单')} ${esc(v.code)}" aria-haspopup="dialog">${icon('dots')}</button>`;
 }

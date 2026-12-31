@@ -124,8 +124,8 @@
         "Find a job by code, date and status. Use the eye for details and the pencil to edit. Only admins can create and edit bookings. Void any current Service Quote before editing or reassigning the booking."
       ],
       [
-        "服务记录中，锁定（浅黄）或取消（浅红）会替代流程状态，电脑端整行、手机端整张卡片变色。可单独筛选已锁定或已取消的订单，两者均不计入待报价。管理员在服务记录点订单右上角的 …。未报价时可改期。验收前可锁定或取消，已有发票时不可操作。每次都要填原因。锁定保留时段并暂停签署，点 … 选择解冻继续。取消不可撤销，保留原件，释放预约时段。请自行通知客户。",
-        "On hold (pale yellow) or Cancelled (pale red) replaces the workflow status and highlights the row or mobile card. Filter by On hold or Cancelled separately. Neither appears under Awaiting quote. In Service records, admins open … on a booking. Reschedule before quoting. Hold or cancel before Final review if there is no invoice. Enter a reason each time. Hold reserves the slot and pauses signing. Choose Resume to continue. Cancellation is permanent and frees the slot. Records and files stay available. Notify the customer separately."
+        "服务记录中，锁定（浅黄）或取消（浅红）会替代流程状态，电脑端整行、手机端整张卡片变色。可单独筛选已锁定或已取消的订单，两者均不计入待报价。管理员可管理所有订单，员工只能管理分配给自己的订单。点击订单的 …，填写原因并确认。未报价时可改期。验收前可锁定或取消，已有发票时不可操作。每次都要填原因。锁定保留时段并暂停签署，请管理员点 … 选择解冻继续。取消不可撤销，保留原件，释放预约时段。请自行通知客户。",
+        "On hold (pale yellow) or Cancelled (pale red) replaces the workflow status and highlights the row or mobile card. Filter by On hold or Cancelled separately. Neither appears under Awaiting quote. In Service records, admins can manage all bookings. Staff can open … on their own assignments to reschedule, hold or cancel. Reschedule before quoting. Hold or cancel before Final review if there is no invoice. Enter a reason each time. Hold reserves the slot and pauses signing. Only admins can choose Resume. Cancellation is permanent and frees the slot. Records and files stay available. Notify the customer separately."
       ],
       [
         "预约时，验收为待跟进的选后续订单，需再次上门的选再次上门。前序订单只列出对应状态且尚未安排下次服务的记录。选择后核对客户、地点、虫害和后续安排，再填比前次更晚的时间。日期选择器用黄色圆圈标出该客户已有服务报价单或后续记录的日期，深色描边标出所选前序订单，深色实心圆表示本次选择。连续跟进时每次选最近需跟进的一单，从详情回看整条记录。",

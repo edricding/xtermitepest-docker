@@ -22,7 +22,7 @@
 .fm-head,.fm footer{justify-content:space-between;flex-wrap:wrap}
 .fm button,.fm footer a{border:none;border-radius:12px;min-height:44px;min-width:44px;padding:8px 11px;justify-content:center;color:#162b41;background:#edf3f8;font-size:14px;font-weight:650}
 .fm-quick button{flex:1;flex-direction:row;background:white;padding:16px 3px;gap:7px;white-space:nowrap;font-size:clamp(12px,3.6vw,15px)}
-.fm-quick button:first-child,.fm-head button,.fm footer button:first-child{background:#ffb040}
+.fm-quick button:first-child,.fm-head button,.fm footer button:first-child:not(.no-call){background:#ffb040}
 .fm nav,.fm article{border:1px solid #dee5eb;border-radius:17px;background:white;padding:0 15px}
 .fm a{color:inherit}
 .fm nav a{min-height:66px;gap:12px;font-size:16px}
@@ -80,7 +80,8 @@
 .fm-hub nav a>i:first-child{font-size:20px}
 .fm-hub nav:not(.fm-pair) a{min-height:60px}
 .fm .fm-client p{display:flex;align-items:baseline;gap:8px;font-size:14px;margin:12px 0}
-.fm-client footer a{flex:1}
+.fm-client footer a,.fm-client footer button.no-call:disabled{flex:1}
+.fm-client footer button.no-call:disabled{background:#eff0f2;color:#626870;border-radius:12px;opacity:1}
 .fm-client footer button[data-customer]{flex:1.45;white-space:nowrap}
 .fm-client .fm-product a{display:block}
 @media(max-width:355px){.fm-client footer button[data-customer]{font-size:12px;padding-inline:6px}}

@@ -377,8 +377,8 @@ body.staff-phone #editor.show .modal-body{min-height:0;overflow-y:auto;scroll-be
 body.staff-phone #editor.show.compact-editor :is(.modal-header,.modal-footer){padding-block:4px}
 body.staff-phone .modal-backdrop.show{opacity:1;background:#16283b;inset:-100vh 0;height:300vh;touch-action:none}
 
-html[data-field] body>.field-busy{gap:10px;background:#000;color:white;transition:none;font-size:14px;font-weight:600}
-html[data-field] body>.field-busy .launch-mark{position:static;transform:none;width:84px;height:84px}
+html[data-field] body>.field-busy{gap:10px;background:#fff;color:#16283e;transition:none;font-size:14px;font-weight:600}
+html[data-field] body>.field-busy .launch-mark{position:static;transform:none;width:76px;height:76px}
 .field-busy .field-track{width:116px;height:5px;overflow:hidden;border-radius:5px;background:#dae3ee}
 @media(prefers-reduced-motion:no-preference){
  .field-busy .field-track::before{content:"";display:block;width:40%;height:100%;border-radius:inherit;background:#f49b26}
@@ -390,7 +390,7 @@ html[data-field] body>.field-busy .launch-mark{position:static;transform:none;wi
 @media(prefers-reduced-motion:reduce){.field-busy .field-track{display:none}}
 
 .reader-wait{display:grid;justify-items:center;align-content:center;gap:12px;height:100%;font-weight:600;color:#152a41;background:white}
-.reader-wait .launch-mark{position:static;transform:none;width:84px;height:84px}
+.reader-wait .launch-mark{position:static;transform:none;width:76px;height:76px}
 .reader-wait progress{width:116px;height:5px;accent-color:#f49b26}
 @media(prefers-reduced-motion:reduce){.reader-wait progress{display:none}}
 
@@ -416,4 +416,4 @@ html[data-field] body>.field-busy .launch-mark{position:static;transform:none;wi
 .ph-service .ph-sheet .ph-line h2{margin:0}
 .ph-service .ph-sheet .ph-line button{display:inline-flex;align-items:center;gap:7px;min-height:44px}
 
-.reader-wait{background:#000;color:#fff}
+.reader-wait{background:#fff;color:#16283e}

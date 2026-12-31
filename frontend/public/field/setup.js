@@ -24,11 +24,11 @@
   }catch{return '1'}
  };
  document.documentElement.setAttribute('data-field','');
- document.documentElement.style.backgroundColor='#000000';
- for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=glass205'],['manifest','/field/app.webmanifest']]){
+ document.documentElement.style.backgroundColor='#ffffff';
+ for(const [rel,href] of [['apple-touch-icon','/field/icon-180.png?v=glass206'],['manifest','/field/app.webmanifest']]){
   document.head.append(Object.assign(document.createElement('link'),{rel,href}));
  }
- for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#000000']]){
+ for(const [name,content] of [['apple-mobile-web-app-capable','yes'],['apple-mobile-web-app-title','XTERMITE'],['theme-color','#ffffff']]){
   document.head.append(Object.assign(document.createElement('meta'),{name,content}));
  }
  for(const type of ['gesturestart','touchmove'])document.addEventListener(type,e=>{
@@ -50,7 +50,7 @@
  if(!reduced.matches){
   const sheet=new Image();
   sheet.onerror=()=>document.documentElement.classList.add('glass-fallback');
-  sheet.src='/field/x-liquid.webp?v=205';
+  sheet.src='/field/x-liquid.webp?v=206';
  }
  window.fieldConnectionError=()=>{
   const layer=document.getElementById('launch');

@@ -6,7 +6,7 @@
   <img src="design/brand/images/pwa-liquid.webp" alt="XTERMITE PWA loader" width="88" height="88">
 </p>
 
-The dashboard and PWA show the orange and white X on black. Reduced motion uses a static mark.
+The dashboard and PWA show the orange and black X on white. Reduced motion uses a static mark.
 
 # X Termite & Pest Control
 
@@ -16,7 +16,9 @@ X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual 
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
-## XTERMITE for iPhone · v2.0.5
+## XTERMITE for iPhone · v2.0.6
+
+Staff can reschedule, hold or cancel assigned services from the … menu. Each change requires a reason and confirmation. Only admins can resume a held service.
 
 Filter Service records by On hold or Cancelled. Neither status appears under Awaiting quote. On mobile, tap Confirm to apply your selection.
 
@@ -26,7 +28,7 @@ Book the service and get the Service Quote signed. After treatment, open Final r
 
 Cancelled follow-ups and return visits can be booked again. If an invoice number changes, review the new number and total before confirming. After an interrupted final report upload, the app checks for a saved copy before retrying.
 
-[v2.0.5 release notes](docs/releases/v2.0.5.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
+[v2.0.6 release notes](docs/releases/v2.0.6.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
 
 Open **Service records → …** as an administrator to reschedule, hold, resume or cancel an eligible booking. In **Final report**, use **Void report** to retain the original and issue a replacement. Old links stop working.
 

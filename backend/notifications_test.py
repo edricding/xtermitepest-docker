@@ -234,26 +234,37 @@ def check_rebook(manager,staff,customer,technician,other,day):
         ok(manager.post('/api/services',json=body),409)
 
 
-def check_management(manager,staff,customer,technician,day):
+def check_management(manager,staff,other,customer,technician,day):
     v=create_booking(manager,customer,technician,day)
     url='/api/services/'+v['id']
     def change(client,row,op,status,**extra):
         body=dict(operation=op,revision=row['revision'],confirmed='yes',reason='Schedule test')
         ok(client.post(url+'/manage',json={**body,**extra}),status)
         return get_service(manager,v['id'])
-    change(staff,v,'hold',403)
+    for action in ('reschedule','hold','cancel'):
+        change(other,v,action,403)
+        change(staff,v,action,400,reason=' ')
+        change(staff,v,action,400,confirmed='no')
     change(manager,v,'cancel',400,reason='  ')
     change(manager,v,'cancel',400,confirmed='no')
-    moved=change(manager,v,'reschedule',204,day=str(day),time='14:30')
+    moved=change(staff,v,'reschedule',204,day=str(day),time='14:30')
     assert moved['time']=='14:30' and moved['code']==v['code']
-    held=change(manager,moved,'hold',204)
+    held=change(staff,moved,'hold',204)
+    change(staff,held,'resume',403)
     change(manager,moved,'cancel',409)
     change(manager,held,'reschedule',409,day=str(day),time='12:30')
     ok(staff.post(url+'/archive/inspection',data=dict(revision=held['revision'])),409)
     ok(manager.put(url,json=dict(action='booking',revision=held['revision'])),409)
     resumed=change(manager,held,'resume',204)
     assert resumed['management']=='rescheduled' and resumed['stage']==v['stage']
-    cancelled=change(manager,resumed,'cancel',204)
+    cancelled=change(staff,resumed,'cancel',204)
+    with db() as conn,conn.cursor() as cur:
+        cur.execute("SELECT operation,actor_id,reason,before_at,after_at,created_at FROM service_actions WHERE service_id=%s ORDER BY id",(v['id'],))
+        events=cur.fetchall()
+        assert [e[0] for e in events]==['reschedule','hold','resume','cancel']
+        assert [e[1] for e in events]==[technician,technician,who(manager),technician]
+        assert all(e[2]=='Schedule test' and all(e[3:]) for e in events)
+        assert events[0][3]!=events[0][4]
     assert cancelled['management']=='cancelled'
     change(manager,cancelled,'resume',409)
 
@@ -297,7 +308,7 @@ def main():
     assert len({a_id, b_id, c_id, admin_id, second_admin_id}) == 5
 
     customer = ok(manager.post('/api/customers', json=dict(
-        name=f'Notification Customer {run}', phone='0412345678',
+        name=f'Notification Customer {run}', phone=f'04{int(run,16)%100000000:08d}',
         address=f'{run} Test Street, Adelaide', notes='Notification test customer')), 201).json
     customer_id = customer['id']
     future = today + timedelta(days=30)
@@ -885,7 +896,7 @@ def main():
     assert staff_ledger['movements'] == []
     assert all(set(row) == {'id', 'name', 'brand', 'type', 'unit', 'qty', 'price'}
                for row in staff_ledger['inventory'])
-    check_management(manager,a,customer_id,a_id,future)
+    check_management(manager,a,b,customer_id,a_id,future)
     check_rebook(manager,a,customer_id,a_id,b_id,future)
     print(f'PASS notification integration tests ({run}): assignment, signed, follow-up, overdue, '
           'low stock, read state, filters, permissions, idempotency and rollback')

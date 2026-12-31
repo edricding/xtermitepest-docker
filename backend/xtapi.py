@@ -736,10 +736,11 @@ def manage_service(service_id):
     with db() as conn,conn.cursor() as cur:
         conn.begin()
         actor,role=identity(cur)
-        if role!='admin': abort(403)
+        if role!='admin' and op=='resume': abort(403)
         cur.execute(SERVICE_SELECT+' WHERE s.id=%s FOR UPDATE',(uid,))
         row=cur.fetchone()
         if not row: abort(404)
+        if role!='admin' and row[3]!=actor: abort(403)
         v=with_media(cur,service_row(row))
         if data.get('revision')!=v['revision'] or v['stage'] not in ('booked','unsigned','inspected'): abort(409)
         if v['management']=='cancelled' or (v['management']=='held')!=(op=='resume'): abort(409)

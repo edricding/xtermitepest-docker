@@ -1374,4 +1374,4 @@ body.staff-phone #editor .booking-pests{min-height:46px}
 .service-card .card-footer .btn{display:inline-flex;align-items:center;gap:7px;min-height:42px}
 
 button.no-call:disabled{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:#57677a;background:#edf1f5;border:0;border-radius:10px;cursor:not-allowed;box-shadow:none}
-.ph-contact button.no-call:disabled{flex:1;color:#b6c2d1;background:#ffffff12;font-size:15px;font-weight:650;border-radius:12px}
+.ph-contact button.no-call:disabled{flex:1;min-height:46px;padding:0;color:#d3d6db;background:#ffffff12;font-size:15px;font-weight:650;border-radius:12px}
