@@ -21,8 +21,9 @@ def quote_meta(cur,service,r):
     try: end=datetime.strptime(until,'%Y-%m-%d').date()
     except (ValueError,TypeError): abort(400)
     if not 0<=(end-day).days<=365: abort(400)
-    cur.execute('SELECT email FROM customers WHERE id=%s',(service['customer'],))
-    return dict(customerEmail=cur.fetchone()[0] or '',quoteDate=day.isoformat(),
+    cur.execute('SELECT email,phone FROM customers WHERE id=%s',(service['customer'],))
+    email,phone=cur.fetchone()
+    return dict(customerEmail=email or '',customerPhone=phone or '',quoteDate=day.isoformat(),
                 validUntil=end.isoformat(),company=cfg['company'],
                 gstNote=cfg['company'].get('gstNote') or 'No GST has been charged.')
 

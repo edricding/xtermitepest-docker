@@ -45,7 +45,7 @@ function quoteScreen(v){
  <small class="text-end px-3 pb-3">${esc(r.gstNote||r.company.gstNote||'')}</small>
  <h3>${tr('Service details','服务详情')}</h3>
  <dl class="ledger-info">${pair(tr('Reference','服务编号'),r.code)}${pair(tr('Service date','服务日期'),fmt(r.day)+' · '+r.time)}${pair(tr('Technician','技师'),r.technician)}${pair(tr('Pest type','虫害类型'),r.pest)}</dl></section>
- <aside class="card ledger-account"><h3>${tr('Customer approval','客户确认')}</h3>
+ <aside class="card ledger-account"><h3>${a?tr('Customer approval','客户确认'):tr('About this quote','报价说明')}</h3>
  <div class="quote-proof"><strong>${esc(a.name)}</strong><small>${stamp} · ${tr('Adelaide time','阿德莱德时间')}</small>
  <img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <details><summary>${tr('Signed terms','签署条款')}</summary>${esc(a.consent)}</details></div>
@@ -54,7 +54,7 @@ function quoteScreen(v){
 function inspectionView(v){
  const r=v.inspectionReport,a=r.approval;
  const stamp=time=>new Date(time).toLocaleString(lang,{timeZone:'Australia/Adelaide',dateStyle:'medium',timeStyle:'short'});
- const info=(label,text)=>`<div><small>${label}</small><div>${esc(text||'—')}</div></div>`;
+ const details=quoteDetails(r,tr,esc,fmt(r.day)+' '+(r.time||''),methods[r.payment]);
  const rows=r.items.map((x,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${esc(x.description)}</td><td>${esc(x.qty)}</td><td>${money(Math.round(x.unit*100))}</td><td>${money(itemAmount(x))}</td></tr>`).join('');
  return `<div class="report-shell">
  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
@@ -72,13 +72,13 @@ function inspectionView(v){
  </aside>`}
  <article class="inspection-paper">
  <header class="d-flex align-items-center gap-2"><img width="38" height="38" alt="" src="../assets/images/brand/logo-dark.svg">
- <div><strong>${esc(r.company.name)}</strong><div class="text-muted fs-13">${esc(r.company.phone)} · ${esc(r.company.email)}</div></div>${documentQR(v.inspectionQr,v.capturing)}</header>
+ <div><strong>${esc(r.company.name)}</strong>${details.header}</div>${documentQR(v.inspectionQr,v.capturing)}</header>
  <div class="report-heading"><div><h1>${inspectionTitle()}</h1>
  <strong>${esc(r.quoteNo||r.code)}</strong>
- <time datetime="${esc(r.created)}">${stamp(r.created)}</time></div>
+ <time datetime="${esc(r.created)}">${stamp(r.created)}${r.validUntil?' · '+tr('Valid until','有效期至')+' '+fmt(r.validUntil):''}</time></div>
  <div class="report-value"><small>${tr('Quoted total · AUD','报价合计 · 澳元')}</small><b>${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</b></div></div>
- <section class="inspection-meta">${info(client,r.customer)}${info(technician,r.technician)}${info(dateLabel,fmt(r.day)+' '+(r.time||''))}${info(address,r.place)}${info(pestLabel,r.pest)}${info(tr('Payment method','付款方式'),methods[r.payment])}</section>
- ${r.quoteNo?`<section class="inspection-meta">${info(tr('Service ID','服务编号'),r.code)}${info(tr('Customer email','客户邮箱'),r.customerEmail)}${info(tr('Valid until','有效期至'),fmt(r.validUntil))}${info('ABN',r.company.abn)}</section>`:`<section class="findings"><h2>${tr('Pest issues','虫害问题')}</h2><p>${esc(r.diagnosis)}</p>
+ ${details.fields}
+ ${r.quoteNo?'':`<section class="findings"><h2>${tr('Pest issues','虫害问题')}</h2><p>${esc(r.diagnosis)}</p>
  <h2>${tr('Proposed treatment','建议处理方案')}</h2><p>${esc(r.work)}</p>
  <div class="photo-list" data-set="${esc(v.photoSet)}" data-group="before"></div></section>`}
  <section><h2>${tr('Quote','报价')}</h2>
@@ -87,10 +87,10 @@ function inspectionView(v){
  <div class="d-flex justify-content-between gap-2 pb-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(r.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(r.discount*100))}</strong></div>`:''}
  <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong></div></section>
  ${r.quoteNo&&(r.gstNote||r.company.gstNote)?`<p class="quote-gst">${esc(r.gstNote||r.company.gstNote)}</p>`:''}
- <section><h2>${tr('Customer approval','客户确认')}</h2>
+ <section><h2>${a?tr('Customer approval','客户确认'):tr('About this quote','报价说明')}</h2>
  ${a?`<p>${esc(a.consent)}</p>`:r.expired?'':orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">
- <p class="mb-2">${r.termsVersion===2&&r.quoteMode==='remote'?'<strong>'+tr('Remote quote','远程报价')+'</strong><br>':''}${esc(r.pricingNotice[Number(zh)])}</p>
- <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${tr('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></div>`}
+ <p class="mb-2">${esc(r.pricingNotice[Number(zh)])}</p>
+ <label class="d-flex align-items-center gap-2 py-2 fw-semibold"><input class="form-check-input flex-shrink-0 m-0" type="checkbox" id="price-ack">${esc(consentText(r))}</label></div>`}
  ${a?`<img class="signed-mark" src="${esc(a.image)}" alt="${tr('Customer signature','客户签名')}">
  <strong>${esc(a.name)}</strong><div class="text-muted">${stamp(a.at)} · ${tr('Adelaide time','阿德莱德时间')}</div>`:
  orderLocked(v)||r.expired?'':`<button id="sign-report" disabled class="btn btn-secondary px-4">${icon('writing-sign')} ${tr('Sign Service Quote','电子签名')}</button>`}</section>

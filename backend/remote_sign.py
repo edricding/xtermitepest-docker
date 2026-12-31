@@ -35,7 +35,7 @@ def consent(r, zh):
     if r.get('termsVersion') == 2:
         if zh:
             return f'我已接受此报价，并授权按上列内容施工，总计 {total} 澳元。'
-        return f'I accept this quote and authorise the work listed above for a total of AUD ${total}.'
+        return f'I accept this quote and authorize the work listed above for a total of AUD ${total}.'
     if zh:
         return f"我已知晓并理解以上报价说明。我同意按所述方案开始作业，预估费用为 {total} 澳元。"
     return f"I understand the pricing notice and authorise the proposed work at an estimated cost of AUD ${total}."

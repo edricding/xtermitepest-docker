@@ -35,22 +35,25 @@ function render(){
   return;
  }
  const section=(title,text)=>`<section><h2>${title}</h2><p>${esc(text)}</p></section>`;
+ const date=new Date(r.day+'T12:00').toLocaleDateString(zh?'zh-CN':'en-AU',{year:'numeric',month:'short',day:'numeric'})+' '+r.time;
+ const payment=r.payment==='card'?t('Card (pay on the day)','现场刷卡'):r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账');
+ const details=quoteDetails(r,t,esc,date,payment);
  main.innerHTML=`<div class="kicker">${t('Awaiting signature','待您签署')}</div>
  <h1>${t('Service Quote','服务报价单')}</h1>
- <div class="muted">${esc(r.code)} · ${new Date(r.day+'T12:00').toLocaleDateString(zh?'zh-CN':'en-AU',{year:'numeric',month:'short',day:'numeric'})} · ${esc(r.time)}</div>
- <section class="summary"><small>${t('Customer','客户')}</small><strong>${esc(r.customer)}</strong><p>${esc(r.place)}</p>
- <div class="row"><div><small>${t('Technician','技术员')}</small>${esc(r.technician)}</div><div><small>${t('Pest type','虫害类型')}</small><b>${esc(r.pest)}</b></div></div></section>
- ${r.quoteNo?`<section><h2>${esc(r.quoteNo)}</h2><p>${t('Quote date','报价日期')} · ${esc(r.quoteDate)}<br>${t('Valid until','有效期至')} · ${esc(r.validUntil)}<br>${esc(r.customerEmail||'')}</p></section>`:`
+ ${r.quoteNo?`<div class="muted"><b>${esc(r.quoteNo)}</b> · ${t('Quote date','报价日期')} ${esc(r.quoteDate)}<br>${t('Valid until','有效期至')} ${esc(r.validUntil)}</div>`:''}
+ <div class="sq-issuer">${esc(r.company.name)}${details.header}</div>
+ ${details.fields}
+ ${r.quoteNo?'':`
  ${section(t('Pest issues','虫害问题'),r.diagnosis)}
  ${section(t('Proposed treatment','处理方案'),r.work)}`}
  ${r.photos?`<section><h2>${t('Before treatment','处理前照片')}</h2><div class="photos">${photos.map(src=>`<img alt="${t('Before treatment','处理前照片')}" src="${src}">`).join('')}</div></section>`:''}
  <section><h2>${t('Quote','报价')}</h2>${r.items.map(i=>`<div class="row"><span>${esc(i.description)}<small>${esc(i.qty)} × $${Number(i.unit).toFixed(2)}</small></span><span>$${(i.qty*i.unit).toFixed(2)}</span></div>`).join('')}
  ${Number(r.discount)>0?`<div class="row"><span>${t('Subtotal','小计')}</span><span>$${((Math.round(r.quote*100)+Math.round(r.discount*100))/100).toFixed(2)}</span></div>
  <div class="row"><span style="overflow-wrap:anywhere">${t('Discount','折扣')}<small>${esc(r.discountReason)}</small></span><strong style="white-space:nowrap">−$${esc(r.discount)}</strong></div>`:''}
- <div class="row"><span>${t('Payment method','付款方式')}</span><span>${r.payment==='card'?t('Card (pay on the day)','现场刷卡'):r.payment==='cash'?t('Cash','现金'):t('Bank transfer','银行转账')}</span></div></section>
- <section class="muted">${r.gstNote?esc(r.gstNote)+'<br>':''}${esc(r.company.name)}${r.abn?' · ABN '+esc(r.abn):''}<br>${esc(r.company.phone)} · ${esc(r.company.email)}${r.company.controllerLicense?`<br>${t("SA Pest Controller's License No.",'南澳公司虫害防治执照号')} <strong>${esc(r.company.controllerLicense)}</strong><br>${t("SA Pest Management Technician's License No.",'南澳虫害管理技师执照号')} <strong>${esc(r.company.technicianLicense||t('Not provided','未填写'))}</strong>`:''}</section>
- <section class="quote-notice"><p>${r.termsVersion===2&&r.quoteMode==='remote'?'<strong>'+t('Remote quote','远程报价')+'</strong><br>':''}${esc(r.pricingNotice[Number(zh)])}</p>
- <label class="agree"><input id="price-ack" type="checkbox">${t('I understand how the final price is determined.','我已知晓并理解以上报价说明。')}</label></section>
+ </section>
+ <section class="muted">${esc(r.gstNote||'')}${r.company.controllerLicense?`<br>${t("SA Pest Controller's License No.",'南澳公司虫害防治执照号')} <strong>${esc(r.company.controllerLicense)}</strong>`:''}</section>
+ <section class="quote-notice"><h2>${t('About this quote','报价说明')}</h2><p>${esc(r.pricingNotice[Number(zh)])}</p>
+ <label class="agree"><input id="price-ack" type="checkbox">${esc(r.terms[Number(zh)])}</label></section>
  <footer><div><span><small>${t('TOTAL · AUD','总计 · 澳元')}</small><strong>$${esc(r.quote)}</strong></span>
  <button class="primary" id="sign" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 17l1-4L16 2l4 4L9 17l-5 1zM13 5l4 4M3 21h18"/></svg>${t('eSign','电子签署')}</button></div></footer>`;
  $('#price-ack').onchange=e=>{$('#sign').disabled=!e.target.checked};

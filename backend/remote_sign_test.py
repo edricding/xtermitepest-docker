@@ -39,9 +39,12 @@ def main():
         token=ok(manager.post(url+'/invite',json=dict(revision=draft['revision'],email=True,recipient=recipient)),200).json['url'].split('#')[1]
         ok(call('view',old),404)
         data=ok(call('view',token),200).json
+        assert data['customerPhone']==draft['inspectionReport']['customerPhone']==customer['phone']
+        assert data['customerEmail']==customer['email']
+        assert data['company'].get('technicianLicense')==draft['inspectionReport']['company'].get('technicianLicense')
         assert data['termsVersion']==2 and data['quoteMode']=='remote'
         assert data['pricingNotice'][0]=='This price covers the services listed above. Any extra work will be quoted separately and needs your approval before we start.'
-        assert data['terms'][0]=='I accept this quote and authorise the work listed above for a total of AUD $237.65.'
+        assert data['terms'][0]=='I accept this quote and authorize the work listed above for a total of AUD $237.65.'
         assert data['pricingNotice']==draft['inspectionReport']['pricingNotice']
         assert data['terms']==draft['inspectionReport']['terms']
         ok(call('sign',token,name='Taylor West',agree='yes'),400)
