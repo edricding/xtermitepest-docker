@@ -2,7 +2,7 @@
 .sq-contact span{display:block;max-width:100%}
 @media(min-width:900px){
  .sq-contact span{display:inline-block}
- .sq-contact span::before{content:"· "}
+ .sq-contact span::before{content:"路 "}
 }
 .sq-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 22px;margin:22px 0 0;padding-top:21px;border-top:1px dashed #afb9c6;overflow-wrap:anywhere}
 .sq-grid dt{font-size:11px;line-height:1.45;letter-spacing:.08em;text-transform:uppercase;color:#526076;font-weight:700;margin-bottom:5px}
@@ -15,6 +15,6 @@
 @media(max-width:740px){
  .sq-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 12px;margin-top:18px;padding-top:17px}
  .sq-email,.sq-address,.sq-order>:first-child,.sq-order>:last-child{grid-column:1/-1}
- .sq-customer>:last-child{grid-column:1/-1}
+ .sq-payment{grid-column:1/-1}
  .sq-grid dt{letter-spacing:.045em}
 }

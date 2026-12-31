@@ -10,8 +10,8 @@ function quoteDetails(r, t, esc, date, payment) {
   ${field(t('Customer','客户'),r.customer)}
   ${field(t('Phone','电话'),r.customerPhone)}
   ${field(t('Email','邮箱'),r.customerEmail,'sq-email')}
+  ${field(t('Payment method','付款方式'),payment,'sq-payment')}
   ${field(t('Address','地址'),r.place,'sq-address')}
-  ${field(t('Payment method','付款方式'),payment)}
  </dl><dl class="sq-grid sq-order">
   ${field(t('Service ID','服务编号'),r.code)}
   ${field(t('Service date','服务时间'),date)}
