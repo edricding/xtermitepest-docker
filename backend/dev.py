@@ -257,9 +257,9 @@ if os.environ['XT_ENV']=='ci':
                     check(post(dict(data,memo='changed')),409)
                 check(client.get('/api/payments'),401)
                 check(staff.get('/api/payments'),403)
-                partial=transaction('receipt','5.10')
+                partial=dict(transaction('receipt','5.10'),method='card')
                 check(staff.post('/api/payments',json=partial),403)
-                for method in ('card','other'):
+                for method in ('unsupported','other'):
                     check(post(dict(partial,method=method)),400)
                 for invalid in ('0','-1','1.001','1e2'):
                     check(post(dict(partial,amount=invalid)),400)
