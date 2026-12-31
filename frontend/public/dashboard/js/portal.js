@@ -1120,9 +1120,8 @@ function invoiceSheet(v){
  return `<article class="bill" lang="en">
  <header><div class="bill-brand"><img src="../assets/images/brand/logo-dark.svg" alt="X"><b>TERMITE<small>&amp; PEST CONTROL</small></b></div>
  <div class="bill-title">Invoice <b>${esc(v.invoiceNo)}</b></div></header>
- ${documentLicenses(issuer,true)}
  <section class="bill-meta">
- <div><small>Invoice from</small><b>${companyName}</b>ABN ${abn}<br>${companyPhone}<br>${companyEmail}</div>
+ <div><small>Invoice from</small><b>${companyName}</b>ABN ${abn}<br>${companyPhone}<br>${companyEmail}${issuer.controllerLicense?`<br>SA Pest Controller's License No. <span style="white-space:nowrap">${esc(issuer.controllerLicense)}</span>`:''}</div>
  <div><small>Bill to</small><b>${esc(v.billTo)}</b>Job location<br>${esc(v.jobLocation)}</div>
  <div class="bill-due"><small>${cancelled?'Cancelled':paid?'Paid in full':'Amount due · AUD'}</small><strong>${balance}</strong></div>
  <div><small>Invoice date</small><b>${date(v.issuedOn)}</b></div>
