@@ -18,3 +18,5 @@
  .sq-payment{grid-column:1/-1}
  .sq-grid dt{letter-spacing:.045em}
 }
+.sq-total{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-top:14px;padding-top:14px;border-top:1px solid #d2d9e1;color:#182537;font-size:16px;font-weight:700}
+.sq-total strong{margin-left:auto;font-size:19px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}

@@ -85,7 +85,7 @@ function inspectionView(v){
  <table class="inspection-lines"><thead><tr><th>#</th><th>${itemLabels[0]}</th><th>${itemLabels[1]}</th><th>${tr('Unit price','单价')}</th><th>${tr('Amount','金额')}</th></tr></thead><tbody>${rows}</tbody></table>
  ${Number(r.discount)>0?`<div class="d-flex justify-content-between py-2"><span>${tr('Subtotal','小计')}</span><span>${money(itemSubtotal(r.items))}</span></div>
  <div class="d-flex justify-content-between gap-2 pb-2"><span class="text-break">${tr('Discount','折扣')} · ${esc(r.discountReason)}</span><strong class="text-nowrap">−${money(Math.round(r.discount*100))}</strong></div>`:''}
- <div class="quote-total"><span>${tr('Quoted total','报价合计')}</span><strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong></div></section>
+ <div class="sq-total"><span>${tr('Total AUD','总计 · 澳元')}</span><strong>${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong></div></section>
  ${r.quoteNo&&(r.gstNote||r.company.gstNote)?`<p class="quote-gst">${esc(r.gstNote||r.company.gstNote)}</p>`:''}
  <section><h2>${a?tr('Customer approval','客户确认'):tr('About this quote','报价说明')}</h2>
  ${a?`<p>${esc(a.consent)}</p>`:r.expired?'':orderLocked(v)?orderBadge(v):`<div class="p-3 mb-3 rounded bg-warning-subtle text-dark">

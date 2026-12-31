@@ -50,6 +50,7 @@ function render(){
  <section><h2>${t('Quote','报价')}</h2>${r.items.map(i=>`<div class="row"><span>${esc(i.description)}<small>${esc(i.qty)} × $${Number(i.unit).toFixed(2)}</small></span><span>$${(i.qty*i.unit).toFixed(2)}</span></div>`).join('')}
  ${Number(r.discount)>0?`<div class="row"><span>${t('Subtotal','小计')}</span><span>$${((Math.round(r.quote*100)+Math.round(r.discount*100))/100).toFixed(2)}</span></div>
  <div class="row"><span style="overflow-wrap:anywhere">${t('Discount','折扣')}<small>${esc(r.discountReason)}</small></span><strong style="white-space:nowrap">−$${esc(r.discount)}</strong></div>`:''}
+ <div class="sq-total"><span>${t('Total AUD','总计 · 澳元')}</span><strong>$${esc(r.quote)}</strong></div>
  </section>
  ${r.gstNote?`<section class="muted">${esc(r.gstNote)}</section>`:''}
  <section class="quote-notice"><h2>${t('About this quote','报价说明')}</h2><p>${esc(r.pricingNotice[Number(zh)])}</p>
