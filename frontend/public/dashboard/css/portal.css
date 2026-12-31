@@ -1290,8 +1290,6 @@ body.staff-phone #editor .booking-pests{min-height:46px}
 .order-more,.order-manager button{display:inline-flex;align-items:center;justify-content:center;color:#162b41;background:white;border:1px solid #d9e1eb;min-width:44px;min-height:44px;border-radius:12px;font-weight:600}
 .order-more{border:0;background:#eff3f8;font-size:21px}
 .order-flag{display:inline-block;width:max-content;font-size:12px;line-height:20px;font-weight:700;background:#e8effa;color:#1b508a;border-radius:6px;padding:2px 8px}
-.sd-ref .order-flag,.ph-service .ph-hero>.order-flag{max-width:100%;overflow-wrap:anywhere;white-space:normal;letter-spacing:normal;vertical-align:middle;padding:4px 9px;font-size:13px}
-.ph-service .ph-hero>.order-flag{margin-block:4px}
 .order-flag[data-state=held]{background:#fff1ce;color:#764600}
 .order-flag[data-state=cancelled]{background:#ffebeb;color:#9d2825}
 .order-manager{width:min(440px,96vw);max-height:92dvh;padding:20px;background:#fff;color:#162b41;border:0;border-radius:18px;overscroll-behavior:contain;scrollbar-color:#efa234 #182c40;scrollbar-width:thin}
@@ -1325,7 +1323,8 @@ body.staff-phone #editor .booking-pests{min-height:46px}
 .sd-banner>div,.sd-columns>*{min-width:0;overflow-wrap:anywhere}
 .sd-banner h2{color:#fff;margin:8px 0 0;font-size:25px;font-weight:700}
 .sd-ref{flex-wrap:wrap;gap:12px;color:#dce5f0;letter-spacing:.35px;font-size:14px}
-.sd-ref>span:first-child{background:#ffffff12;color:#ffca80;padding:4px 10px;border-radius:5px;font-weight:600;letter-spacing:normal}
+.sd-ref>span{max-width:100%;overflow-wrap:anywhere;padding:4px 10px;border-radius:5px;font-size:inherit;line-height:inherit;font-weight:600;letter-spacing:normal}
+.sd-ref>span:first-child{background:#ffffff12;color:#ffca80}
 .sd-banner .btn-outline-primary,.sd-banner .order-more{background:#fff;color:#19283a}
 .sd-banner .order-more{border-radius:5px;min-height:42px;min-width:42px}
 .sd-banner .order-more:hover,.sd-banner .btn-outline-primary:hover{background:#ffdfa8}

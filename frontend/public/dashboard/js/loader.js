@@ -4,7 +4,7 @@ const portalBusy = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const active = new WeakMap();
   const filters = new WeakMap();
-  const gif = 'images/glass205.webp?v=206';
+  const gif = 'images/glass205.webp?v=whiteTile1';
 
   function layer(label, boot = false) {
     const node = document.createElement('div');

@@ -1,7 +1,7 @@
 // Only public, credential-free launch assets. Bump the cache when changing the launcher.
-const cacheName='xt-field-launch-glass206';
-const assets=['/field/','/field/setup.js?v=glass206','/field/login.js?v=glass206',
- '/field/launch.css?v=glass206','/field/login.css?v=184','/field/x-liquid.webp?v=206','/field/x-still.svg?v=206'];
+const cacheName='xt-field-launch-whiteTile1';
+const assets=['/field/','/field/setup.js?v=whiteTile1','/field/login.js?v=glass206',
+ '/field/launch.css?v=whiteTile1','/field/login.css?v=184','/field/x-liquid.webp?v=whiteTile1','/field/x-still.svg?v=206'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const store=await caches.open(cacheName);
  await store.addAll(assets.map(path=>new Request(path,{credentials:'omit',cache:'reload',redirect:'error'})));

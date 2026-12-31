@@ -50,7 +50,7 @@
  if(!reduced.matches){
   const sheet=new Image();
   sheet.onerror=()=>document.documentElement.classList.add('glass-fallback');
-  sheet.src='/field/x-liquid.webp?v=206';
+  sheet.src='/field/x-liquid.webp?v=whiteTile1';
  }
  window.fieldConnectionError=()=>{
   const layer=document.getElementById('launch');

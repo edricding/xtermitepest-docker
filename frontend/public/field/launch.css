@@ -8,7 +8,7 @@ html[data-field]:has(#launch:not([hidden])){overflow:hidden!important;scrollbar-
 .launch-mark{
  position:absolute;top:calc(50% - var(--launch-offset,0px));left:50vw;
  transform:translate(-50%,-50%);width:min(216px,65vmin);aspect-ratio:1;
- background:url(/field/x-still.svg?v=205) center/36% no-repeat;
+ background:url(/field/x-still.svg?v=206) center/36% no-repeat;
 }
 #launch > [role=status]:empty:not(.launch-mark),#launch[hidden],#launch [hidden],#launch.failed .launch-mark{display:none!important}
 #launch [role=status]{max-width:290px}
@@ -21,67 +21,67 @@ body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner
 }
 @media(prefers-reduced-motion:no-preference){
  html:not(.glass-fallback) .launch-mark{
-  background-image:url(/field/x-liquid.webp?v=205);background-size:700% 700%;background-position:0 0;
-  animation:glass-cycle 2.633333s step-end infinite;
+  background-image:url(/field/x-liquid.webp?v=whiteTile1);background-size:700% 700%;background-position:0 0;
+  animation:glass-cycle 3.4s step-end infinite;
  }
  html:not(.glass-fallback) .field-busy .launch-mark{animation-play-state:paused}
  html:not(.glass-fallback) body:not(:has(#launch)):has(.portal-busy:not(.leaving),[aria-busy=true]>.spinner-border,button .spinner-border,.notification-loading)>.field-busy .launch-mark{
   animation-play-state:running;
  }
- html:not(.glass-fallback) #launch:not(.switching) .launch-mark{animation:glass-cycle 2.633333s step-end infinite,glass-enter .2s ease-out}
+ html:not(.glass-fallback) #launch:not(.switching) .launch-mark{animation:glass-cycle 3.4s step-end infinite,glass-enter .2s ease-out}
  #launch.switching{animation:glass-enter .18s ease-out}
  @keyframes glass-enter{from{opacity:0}to{opacity:1}}
- /* 7 x 7 sprite at 30 fps, then hold the last frame for one second. */
+ /* 7 x 7 sprite over 1.8s, then hold the logo for 1.6s. */
  @keyframes glass-cycle{
   0.00000%{background-position:0.00000% 0.00000%}
-  1.26582%{background-position:16.66667% 0.00000%}
-  2.53165%{background-position:33.33333% 0.00000%}
-  3.79747%{background-position:50.00000% 0.00000%}
-  5.06329%{background-position:66.66667% 0.00000%}
-  6.32911%{background-position:83.33333% 0.00000%}
-  7.59494%{background-position:100.00000% 0.00000%}
-  8.86076%{background-position:0.00000% 16.66667%}
-  10.12658%{background-position:16.66667% 16.66667%}
-  11.39241%{background-position:33.33333% 16.66667%}
-  12.65823%{background-position:50.00000% 16.66667%}
-  13.92405%{background-position:66.66667% 16.66667%}
-  15.18987%{background-position:83.33333% 16.66667%}
-  16.45570%{background-position:100.00000% 16.66667%}
-  17.72152%{background-position:0.00000% 33.33333%}
-  18.98734%{background-position:16.66667% 33.33333%}
-  20.25316%{background-position:33.33333% 33.33333%}
-  21.51899%{background-position:50.00000% 33.33333%}
-  22.78481%{background-position:66.66667% 33.33333%}
-  24.05063%{background-position:83.33333% 33.33333%}
-  25.31646%{background-position:100.00000% 33.33333%}
-  26.58228%{background-position:0.00000% 50.00000%}
-  27.84810%{background-position:16.66667% 50.00000%}
-  29.11392%{background-position:33.33333% 50.00000%}
-  30.37975%{background-position:50.00000% 50.00000%}
-  31.64557%{background-position:66.66667% 50.00000%}
-  32.91139%{background-position:83.33333% 50.00000%}
-  34.17722%{background-position:100.00000% 50.00000%}
-  35.44304%{background-position:0.00000% 66.66667%}
-  36.70886%{background-position:16.66667% 66.66667%}
-  37.97468%{background-position:33.33333% 66.66667%}
-  39.24051%{background-position:50.00000% 66.66667%}
-  40.50633%{background-position:66.66667% 66.66667%}
-  41.77215%{background-position:83.33333% 66.66667%}
-  43.03797%{background-position:100.00000% 66.66667%}
-  44.30380%{background-position:0.00000% 83.33333%}
-  45.56962%{background-position:16.66667% 83.33333%}
-  46.83544%{background-position:33.33333% 83.33333%}
-  48.10127%{background-position:50.00000% 83.33333%}
-  49.36709%{background-position:66.66667% 83.33333%}
-  50.63291%{background-position:83.33333% 83.33333%}
-  51.89873%{background-position:100.00000% 83.33333%}
-  53.16456%{background-position:0.00000% 100.00000%}
-  54.43038%{background-position:16.66667% 100.00000%}
-  55.69620%{background-position:33.33333% 100.00000%}
-  56.96203%{background-position:50.00000% 100.00000%}
-  58.22785%{background-position:66.66667% 100.00000%}
-  59.49367%{background-position:83.33333% 100.00000%}
-  60.75949%{background-position:100.00000% 100.00000%}
+  1.10294%{background-position:16.66667% 0.00000%}
+  2.20588%{background-position:33.33333% 0.00000%}
+  3.30882%{background-position:50.00000% 0.00000%}
+  4.41176%{background-position:66.66667% 0.00000%}
+  5.51471%{background-position:83.33333% 0.00000%}
+  6.61765%{background-position:100.00000% 0.00000%}
+  7.72059%{background-position:0.00000% 16.66667%}
+  8.82353%{background-position:16.66667% 16.66667%}
+  9.92647%{background-position:33.33333% 16.66667%}
+  11.02941%{background-position:50.00000% 16.66667%}
+  12.13235%{background-position:66.66667% 16.66667%}
+  13.23529%{background-position:83.33333% 16.66667%}
+  14.33824%{background-position:100.00000% 16.66667%}
+  15.44118%{background-position:0.00000% 33.33333%}
+  16.54412%{background-position:16.66667% 33.33333%}
+  17.64706%{background-position:33.33333% 33.33333%}
+  18.75000%{background-position:50.00000% 33.33333%}
+  19.85294%{background-position:66.66667% 33.33333%}
+  20.95588%{background-position:83.33333% 33.33333%}
+  22.05882%{background-position:100.00000% 33.33333%}
+  23.16176%{background-position:0.00000% 50.00000%}
+  24.26471%{background-position:16.66667% 50.00000%}
+  25.36765%{background-position:33.33333% 50.00000%}
+  26.47059%{background-position:50.00000% 50.00000%}
+  27.57353%{background-position:66.66667% 50.00000%}
+  28.67647%{background-position:83.33333% 50.00000%}
+  29.77941%{background-position:100.00000% 50.00000%}
+  30.88235%{background-position:0.00000% 66.66667%}
+  31.98529%{background-position:16.66667% 66.66667%}
+  33.08824%{background-position:33.33333% 66.66667%}
+  34.19118%{background-position:50.00000% 66.66667%}
+  35.29412%{background-position:66.66667% 66.66667%}
+  36.39706%{background-position:83.33333% 66.66667%}
+  37.50000%{background-position:100.00000% 66.66667%}
+  38.60294%{background-position:0.00000% 83.33333%}
+  39.70588%{background-position:16.66667% 83.33333%}
+  40.80882%{background-position:33.33333% 83.33333%}
+  41.91176%{background-position:50.00000% 83.33333%}
+  43.01471%{background-position:66.66667% 83.33333%}
+  44.11765%{background-position:83.33333% 83.33333%}
+  45.22059%{background-position:100.00000% 83.33333%}
+  46.32353%{background-position:0.00000% 100.00000%}
+  47.42647%{background-position:16.66667% 100.00000%}
+  48.52941%{background-position:33.33333% 100.00000%}
+  49.63235%{background-position:50.00000% 100.00000%}
+  50.73529%{background-position:66.66667% 100.00000%}
+  51.83824%{background-position:83.33333% 100.00000%}
+  52.94118%{background-position:100.00000% 100.00000%}
  }
 }
 @media(prefers-reduced-motion:reduce){.field-busy{transition:none}}
