@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="frontend/public/assets/images/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
+  <img src="frontend/public/assets/images/brand/logo-dark.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
   &nbsp;&nbsp;
   <img src="frontend/public/assets/images/animations/intro-pickup.svg" alt="X Termite service pickup" height="88">
   &nbsp;&nbsp;
-  <img src="frontend/public/dashboard/images/bug-loop-04b500a.gif" alt="X Termite" width="88" height="88">
-  &nbsp;&nbsp;
   <img src="design/brand/images/pwa-liquid.webp" alt="XTERMITE PWA loader" width="88" height="88">
 </p>
+
+The dashboard and PWA show the orange and white X on black. Reduced motion uses a static mark.
 
 # X Termite & Pest Control
 
@@ -16,7 +16,7 @@ X Termite & Pest Control serves homes and businesses in Adelaide. The bilingual 
 
 Application records use MySQL, including accounts, customers, bookings, inspection and invoice snapshots, inventory, finance and settings. Uploaded files use a private archive. Start Docker Desktop and run `pwsh -File dev.ps1 up` from the repository root to use the local stack with synthetic test data. Open [local login](http://localhost:8080/login.html).
 
-## XTERMITE for iPhone · v2.0.4
+## XTERMITE for iPhone · v2.0.5
 
 Filter Service records by On hold or Cancelled. Neither status appears under Awaiting quote. On mobile, tap Confirm to apply your selection.
 
@@ -26,7 +26,7 @@ Book the service and get the Service Quote signed. After treatment, open Final r
 
 Cancelled follow-ups and return visits can be booked again. If an invoice number changes, review the new number and total before confirming. After an interrupted final report upload, the app checks for a saved copy before retrying.
 
-[v2.0.4 release notes](docs/releases/v2.0.4.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
+[v2.0.5 release notes](docs/releases/v2.0.5.md) · [Report plugin integration](docs/api.md#claude-code-report-change-log)
 
 Open **Service records → …** as an administrator to reschedule, hold, resume or cancel an eligible booking. In **Final report**, use **Void report** to retain the original and issue a replacement. Old links stop working.
 
@@ -62,3 +62,5 @@ Switching keeps the page open. The liquid glass X fades in immediately, holds fo
 All application records use MySQL. Photos, signed reports, invoice PDFs and private payment or expense vouchers use a private archive: local development can use a directory, while production uses private object storage. Do not put customer files or environment configuration in the repository.
 
 [architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [customer duplicates](docs/customer-duplicates.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 frontend acceptance](docs/v1.0-frontend-acceptance.md)
+
+Customer phone numbers are optional. Add a number in the customer profile to enable Call in service details.

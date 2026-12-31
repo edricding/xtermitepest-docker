@@ -42,9 +42,9 @@ function phEmpty(text){
  return `<p class="ph-empty">${icon('clipboard-check')} ${text}</p>`;
 }
 function phContact(v,c){
- const number=String(c?.phone||'').replace(/[^+0-9]/g,'');
+ const number=dialNumber(c?.phone);
  return `<div class="ph-contact">
- ${number?`<a href="tel:${esc(number)}">${icon('phone')} ${tr('Call','致电')}</a>`:''}
+ ${number?`<a href="tel:${esc(number)}">${icon('phone')} ${tr('Call','致电')}</a>`:disabledCall()}
  ${v.place?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(v.place)}" target="_blank" rel="noopener noreferrer">${icon('map-pin')} ${tr('Directions','导航')}</a>`:''}</div>`;
 }
 function phRow(db,v,kind){
@@ -197,7 +197,7 @@ function phService(db,v,c,button,history){
  ${next||createFinal?`<div class="ph-actions">${next}${createFinal}</div>`:''}
  ${surveyHistory(v)}
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
- ${c.phone?`<a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
+ ${dialNumber(c.phone)?`<a href="tel:${esc(dialNumber(c.phone))}">${icon('phone')} ${esc(c.phone)}</a>`:''}
  ${c.email?`<a href="mailto:${esc(c.email)}">${icon('mail')} ${esc(c.email)}</a>`:''}
  <p>${esc(v.issue||'—')}</p>
  ${history?`<button class="btn btn-light" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}</section>
@@ -351,7 +351,7 @@ function fieldProfile(db,c){
  return `<div class="heading fd-heading"><h1>Customer profile</h1><a href="#customers">${icon('arrow-left')} Clients</a></div>
  <section class="fp-contact">
  <header><h2>${esc(c.name)}</h2>${c.archived?'<span class="fm-archived">Archived</span>':''}</header>
- ${contact('phone',c.phone,'tel:'+String(c.phone).replace(/[^+0-9]/g,''))}
+ ${contact('phone',dialNumber(c.phone)&&c.phone,'tel:'+dialNumber(c.phone))}
  ${contact('mail',c.email,'mailto:'+c.email)}
  ${contact('map-pin',c.address,'https://maps.apple.com/?q='+encodeURIComponent(c.address))}
  <footer><button data-kind="customers" data-id="${esc(c.id)}">${icon('pencil')} Edit</button>

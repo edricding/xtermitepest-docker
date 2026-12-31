@@ -6,9 +6,9 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: rgba(251,250,247,.92);
+  background: #000;
   backdrop-filter: blur(3px);
-  color: #192333;
+  color: #fff;
   font: 600 13px/1.5 var(--bs-body-font-family, sans-serif);
   letter-spacing: .025em;
   transition: opacity .2s ease-out;
@@ -21,7 +21,7 @@
 #portal-loader {
   inset: 0;
   z-index: 10000;
-  background: #fbfaf7;
+  background: #000;
   backdrop-filter: none;
   font-size: 14px;
 }
@@ -51,6 +51,8 @@
 .portal-busy.leaving { opacity:0; pointer-events:none }
 @media (prefers-reduced-motion:reduce) {
   .portal-busy { transition:none }
-  .portal-busy img, .portal-busy span::after { display:none }
+  .portal-busy span::after { display:none }
 }
 @media print { .portal-busy { display:none } }
+
+.portal-busy img.still{padding:0;object-fit:contain;clip-path:none;transform:scale(.36)}

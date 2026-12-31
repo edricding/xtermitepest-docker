@@ -1372,3 +1372,6 @@ body.staff-phone #editor .booking-pests{min-height:46px}
 .fv-card .visit-recap dl>div{grid-template-columns:38% 1fr}
 @media(max-width:900px){.service-card .visit-recap:not(:empty){grid-template-columns:1fr}}
 .service-card .card-footer .btn{display:inline-flex;align-items:center;gap:7px;min-height:42px}
+
+button.no-call:disabled{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:#57677a;background:#edf1f5;border:0;border-radius:10px;cursor:not-allowed;box-shadow:none}
+.ph-contact button.no-call:disabled{flex:1;color:#b6c2d1;background:#ffffff12;font-size:15px;font-weight:650;border-radius:12px}

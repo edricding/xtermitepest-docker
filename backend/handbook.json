@@ -74,8 +74,8 @@
         "Customer records and duplicates"
       ],
       [
-        "在工作台点新建客户，或在客户管理先搜索电话和邮箱。填姓名、电话、地址，按需补邮箱、头像和备注。保存后点眼睛查看档案、备注和历次服务。按上门时间查找记录，浅橙色区域显示跟进计划。点击服务编号查看详情。",
-        "Search Customers by phone and email first. Choose New customer here or on the dashboard. Enter name, phone and address. Email, avatar and notes are optional. Save and use the eye to see the profile and service history. Find a visit by date and time. Follow-up plans appear in orange. Select the service code to open the details."
+        "在工作台点新建客户，或在客户管理先搜索电话和邮箱。填写姓名和地址，电话、邮箱、头像和备注选填。没有电话时，服务详情中的致电按钮不可用。保存后点眼睛查看档案、备注和历次服务。按上门时间查找记录，浅橙色区域显示跟进计划。点击服务编号查看详情。",
+        "Search Customers by phone and email first. Choose New customer here or on the dashboard. Enter a name and address. Phone, email, avatar and notes are optional. Call is disabled when no number is available. Save and use the eye to see the profile and service history. Find a visit by date and time. Follow-up plans appear in orange. Select the service code to open the details."
       ],
       [
         "管理员在客户管理中点击归档图标，核对姓名和电话后确认两次。找不到客户时，在状态筛选中勾选归档客户。两项都选时，归档客户排在最后。预约仍可搜索，原订单和发票照常打开。",

@@ -112,7 +112,7 @@ function fieldManager(db){
     <button data-client-menu="${id}" aria-haspopup="dialog" aria-label="More actions for ${esc(x.name)}">${icon('dots')}</button></div>
     <p>${icon('map-pin')} <span>${esc(x.address||'No address')}</span></p>
     <footer>${x.archived?`<span class="fm-archived">Archived</span><button data-restore-customer="${id}">${icon('arrow-back-up')} Unarchive</button>`:`
-    <a href="tel:${esc((x.phone||'').replace(/[^+0-9]/g,''))}">${icon('phone')} Call</a>
+    ${dialNumber(x.phone)?`<a href="tel:${esc(dialNumber(x.phone))}">${icon('phone')} Call</a>`:disabledCall()}
     <button data-kind="visits" data-customer="${id}">${icon('calendar-plus')} Book service</button>`}</footer></article>`;
    return `<article><small>${x.finalReview?'FINAL REVIEW':'SERVICE QUOTE'} · ${esc(x.day)}</small><b>${esc(owner(db,x))}</b><p>${esc(x.code||'')} · ${esc(x.place)}</p>${x.finalReview?pestButton(x):''}<footer>${x.finalReview?`<details><summary>View results</summary><p>${esc(x.result||x.work||'—')}</p><p>${esc(x.plan)}</p></details>`:x.pdfUrl?`<a href="${esc(x.pdfUrl)}" target="_blank" rel="noopener">Open PDF ${icon('external-link')}</a>`:`<a href="#visits/inspection/${id}">View report</a>`}<a href="#visits/detail/${id}">Service details</a></footer></article>`;
   }).join('')||`<p class="text-center py-4">${clients?'No matching customers':!stock?'No matching records':input.value.trim()?'No matching products':secondaryTab?'No low-stock products':'Add your first product to start tracking stock.'}</p>`;

@@ -123,6 +123,12 @@ def main():
     a_phone, b_phone = mobile(1), mobile(2)
     a_email = f'Case.A-{run}@Example.Invalid'
     b_email = f'case.b-{run}@example.invalid'
+    blank = save_new(admin, 'No phone', '   ')
+    assert blank['phone']==''
+    save_edit(admin,blank,mobile(71),'')
+    assert blank['phone']==mobile(71)
+    save_edit(admin,blank,'','')
+    assert blank['phone']==''
     a = save_new(admin2, 'A Original', a_phone, a_email)
     with db() as conn, conn.cursor() as cur:
         cur.execute('SELECT phone,email,phone_normalized,email_normalized FROM customers WHERE id=%s', (a['id'],))

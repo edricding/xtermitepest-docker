@@ -52,12 +52,17 @@ root.querySelector("img").alt = t("Loading", "加载中");
 const phoneReport=window.parent!==window && parent.document.documentElement.hasAttribute('data-field');
 const loader = phoneReport?'':root.innerHTML;
 let indicator;
-if(phoneReport){
- const css=document.createElement('link');css.rel='stylesheet';css.href='/field/launch.css?v=cycle190';document.head.append(css);
+{
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/field/launch.css?v=glass205';document.head.append(css);
  indicator=document.createElement('div');indicator.setAttribute('role','status');
- indicator.style.cssText='position:fixed;inset:60px 0 0;z-index:120;background:#fff;display:grid;place-content:center;justify-items:center;gap:12px';
+ indicator.style.cssText='position:fixed;inset:60px 0 0;z-index:120;background:#000;color:white;display:grid;place-content:center;justify-items:center;gap:12px';
  indicator.innerHTML='<div class="launch-mark" style="width:84px;height:84px;position:static;transform:none"></div><progress aria-label="Working" style="width:116px;height:5px;accent-color:#f49b26"></progress><b></b>';
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)indicator.querySelector('progress').remove();
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  const sheet=new Image();
+  sheet.onerror=()=>document.documentElement.classList.add('glass-fallback');
+  sheet.src='/field/x-liquid.webp?v=205';
+ }
  document.body.append(indicator);
 }
 function reportProgress(label){

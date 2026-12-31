@@ -4,7 +4,7 @@ const portalBusy = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const active = new WeakMap();
   const filters = new WeakMap();
-  const gif = 'images/bug-loop-04b500a.gif';
+  const gif = 'images/glass205.webp';
 
   function layer(label, boot = false) {
     const node = document.createElement('div');
@@ -12,9 +12,10 @@ const portalBusy = (() => {
     node.setAttribute('role', 'status');
     const image = new Image();
     image.alt = '';
-    image.onerror = () => image.hidden = true;
+    const still=()=>{image.onerror=null;image.className='still';image.src='/field/x-still.svg?v=205'};
+    image.onerror = still;
     if (!field && !reduced.matches) image.src = gif;
-    else image.hidden = true;
+    else if(!field) still(); else image.hidden = true;
     const text = document.createElement('span');
     text.textContent = label;
     node.append(image, text);

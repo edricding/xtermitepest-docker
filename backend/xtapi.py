@@ -124,9 +124,19 @@ def web_entry():
   row=c.fetchone()
  return ({'avatar':row[0] or 'default'} if row else {}),200,headers
 
+def auth_connection():
+ # Parallel static files each make an auth subrequest. Retry only a refused
+ # connection, before any SQL runs. Sustained saturation still fails closed.
+ for delay in (0.05,0.12,0.25,None):
+  try:
+   return db()
+  except pymysql.err.OperationalError as exc:
+   if exc.args[0]!=1040 or delay is None: raise
+   time.sleep(delay)
+
 @app.get('/api/auth')
 def auth():
- with db() as conn,conn.cursor() as c:
+ with auth_connection() as conn,conn.cursor() as c:
   c.execute("SELECT u.must_change_password FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=%s AND expires_at>UTC_TIMESTAMP() AND u.active=1 AND u.role IN ('admin','staff')",(digest(request.cookies.get('__Host-xt','')),))
   row=c.fetchone()
   if not row:abort(401)
@@ -524,10 +534,11 @@ def save_customer(customer_id=None):
                     conn.rollback()
                     return {'error':'enquiry_already_linked','customerId':linked[0]},409,CUSTOMER_NO_STORE
             limits = dict(name=160,phone=50,email=254,address=500,notes=2000,avatar=32)
+            if not isinstance(data.get('phone',''),str): abort(400)
             values = {k:data.get(k,'').strip() for k in limits}
             if any(len(values[k])>limit for k,limit in limits.items()):
                 abort(422)
-            if not all(values[k] for k in ('name','phone','address')):
+            if not all(values[k] for k in ('name','address')):
                 abort(400)
             if len(values['email'].lower()) > 254:
                 abort(422)

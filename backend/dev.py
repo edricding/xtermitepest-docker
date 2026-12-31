@@ -12,6 +12,14 @@ if os.environ['XT_ENV']=='ci':
     def check(response, expected):
         if response.status_code!=expected:
             raise RuntimeError((response.status_code,expected))
+    from unittest.mock import patch
+    from pymysql.err import OperationalError
+    with patch('xtapi.db',side_effect=[OperationalError(1040,'busy'),db()]) as connect:
+        check(client.get('/api/auth'),401)
+        assert connect.call_count==2
+    with patch('xtapi.db',side_effect=OperationalError(1040,'busy')) as connect:
+        check(client.get('/api/auth'),503)
+        assert connect.call_count==4
     check(client.get('/api/auth'),401)
     check(client.post('/api/login',json=dict(email='admin@example.invalid',password=password)),204)
     check(client.get('/api/auth'),204)
@@ -60,7 +68,7 @@ if os.environ['XT_ENV']=='ci':
     check(staff.get('/api/customers'),403)
     check(staff.post('/api/customers',json=sample),403)
     check(staff.post('/api/customers/duplicate-check',json=sample),403)
-    for key in ('name','phone','address'):
+    for key in ('name','address'):
         check(booking_admin.post('/api/customers',json={**sample,key:' '}),400)
     check(booking_admin.post('/api/customers',json={**sample,'avatar':'boar'}),400)
     created = booking_admin.post('/api/customers',json=sample)

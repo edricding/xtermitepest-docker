@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="frontend/public/assets/images/icons/favicon.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
+  <img src="frontend/public/assets/images/brand/logo-dark.svg" alt="X Termite &amp; Pest Control" width="88" height="88">
   &nbsp;&nbsp;
   <img src="frontend/public/assets/images/animations/intro-pickup.svg" alt="X Termite 除虫服务皮卡" height="88">
   &nbsp;&nbsp;
-  <img src="frontend/public/dashboard/images/bug-loop-04b500a.gif" alt="X Termite" width="88" height="88">
-  &nbsp;&nbsp;
   <img src="design/brand/images/pwa-liquid.webp" alt="XTERMITE PWA 加载动画" width="88" height="88">
 </p>
+
+后台和 PWA 使用黑底橙白液态 X。开启减少动态效果时显示静态标志。
 
 # X Termite & Pest Control
 
@@ -62,3 +62,5 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 全部业务记录使用 MySQL。照片、已签署报告、发票 PDF、私有收付款与支出凭证使用私有归档：本地开发可使用目录，生产使用私有对象存储。不要把客户文件或环境配置提交到仓库。
 
 [architecture](docs/architecture.md) · [operations](docs/operations.md) · [database](docs/database.md) · [api](docs/api.md) · [permissions](docs/permissions.md) · [business-rules](docs/business-rules.md) · [客户重复建档](docs/customer-duplicates.md) · [development-progress](docs/development-progress.md) · [TODO](docs/TODO.md) · [V1.0 前端验收](docs/v1.0-frontend-acceptance.md)
+
+客户电话选填。没有电话时，服务详情中的致电按钮不可用。补填号码后即可拨打。

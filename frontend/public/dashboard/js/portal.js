@@ -822,7 +822,7 @@ function orderDetails(db,v,c){
   signed&&!reviewed&&canReview(v)?button('summary',summary,'checklist',true):
   canInvoice(v)&&reviewed?button('invoice',register(v),'file-invoice',true):'';
  const contact=(label,glyph,text,href)=>text?`<div>${icon(glyph)}<span class="visually-hidden">${label}</span>${href?`<a href="${esc(href)}">${esc(text)}</a>`:esc(text)}</div>`:'';
- const contacts=contact(phone,'phone',c.phone,'tel:'+String(c.phone||'').replace(/[^+0-9]/g,''))+
+ const contacts=(dialNumber(c.phone)?contact(phone,'phone',c.phone,'tel:'+dialNumber(c.phone)):disabledCall())+
   contact(email,'mail',c.email,'mailto:'+c.email)+contact(address,'map-pin',c.address!==v.place?c.address:'');
  const row=(glyph,title,note,status,amount)=>`${icon(glyph)}<span class="sd-name">${title}<small>${esc(note)}</small></span><span class="sd-state">${status}</span><strong>${amount}</strong>${icon('chevron-right')}`;
  const docs=[
@@ -1009,6 +1009,13 @@ function companySettings(db){
 }
 const bankFields={bankName:tr('Account name','银行账户名'),bsb:'BSB',bankNumber:tr('Account number','银行账号')};
 const validBank=b=>!!b?.bankName?.trim()&&/^[0-9]{6}$/.test(b.bsb)&&/^[0-9]{5,12}$/.test(b.bankNumber);
+function dialNumber(raw){
+ const number=String(raw||'').replace(/[.()\s-]/g,'');
+ return /^(?:\+?[0-9]{8,15}|13[0-9]{4}|0061[0-9]{9,10})$/.test(number)?number:'';
+}
+function disabledCall(){
+ return `<button type="button" disabled class="no-call" title="${tr('No phone number','暂无电话')}">${icon('phone')} ${tr('Call','致电')}</button>`;
+}
 const paymentNames={cash:'Cash',card:'Card (pay on the day)',transfer:'Bank transfer',other:'Other'};
 const billMethod=v=>v.invoicePayment||v.payment||(v.invoiceNo&&validBank(v)?'transfer':'');
 const bankPrompt=tr('Set up the bank account under Settings → Bank account details before issuing this invoice.','请先在设置中的银行收款账户中配置银行账户，再开具转账发票。');
@@ -1269,7 +1276,7 @@ function archiveAction(c){
 async function archiveCustomer(id,restore=false){
  const c=customerList.find(item=>item.id===id);
  if(!isAdmin()||!c||Boolean(c.archived)!==restore)return;
- const who=c.name+' · '+c.phone;
+ const who=c.name+(c.phone?' · '+c.phone:'');
  if(restore){
   if(!window.confirm(tr('Unarchive '+who+'?', '取消归档 '+who+'？')))return;
  }else{
@@ -1572,7 +1579,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
    field('resolution',tr('Outcome','是否完结'),{'':tr('Choose outcome','选择处理结果'),...outcomes},true,data.stage)+
    field('plan',tr('Next steps','后续安排'),'area',false)+(data.surveyPdf||data.legacyCombined?'':photoFields('before'))+photoFields('after');
  }else if(kind==='customers'){
-  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone,'tel',true)+field('email',email,'email',false)+
+  body=avatarPicker(data.avatar)+field('name',nameLabel)+field('phone',phone+tr(' (optional)','（选填）'),'tel',false)+field('email',email,'email',false)+
    `<div class="col-12" id="customer-duplicate-check" aria-live="polite"></div>`+
    field('address',address,'text',true)+field('notes',tr('Notes','备注'),'area',false);
  }else{
