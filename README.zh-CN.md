@@ -16,7 +16,7 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 
 登录、账号、客户、预约、初检与发票快照、库存、财务和设置均使用 MySQL，上传文件使用私有归档。启动 Docker Desktop 后，在项目根目录运行 `pwsh -File dev.ps1 up`，即可使用带合成测试数据的本地栈，打开[本地登录页](http://localhost:8080/login.html)。
 
-## XTERMITE 外勤版 · v2.0.9
+## XTERMITE 外勤版 · v2.0.10
 
 员工可从订单的 … 菜单改期、锁定或取消分配给自己的订单。每次操作都需填写原因并确认。只有管理员可解冻订单。
 
@@ -28,7 +28,7 @@ X Termite & Pest Control 面向阿德莱德的家庭和商户提供除虫服务�
 
 取消跟进或再次上门预约后，可从原单重新预约。开票遇到编号冲突时，核对新编号与总额后再次确认。终报上传中断后，系统会先检查是否已归档。
 
-[v2.0.9 发布说明](docs/releases/v2.0.9.md) · [除虫报告插件协作](docs/api.md#claude-code-report-change-log)
+[v2.0.10 发布说明](docs/releases/v2.0.10.md) · [除虫报告插件协作](docs/api.md#claude-code-report-change-log)
 
 管理员在**服务记录 → …** 可改期、锁定、解冻或取消符合条件的订单。打开最终报告，选择**作废报告**后可重新上传或生成。旧分享链接失效，原件仍可从作废记录中下载。
 

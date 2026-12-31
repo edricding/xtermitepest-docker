@@ -1084,7 +1084,6 @@ function invoicePage(v,back){
  <div class="ledger-total"><span>${tr('Original invoice total · AUD','原开票金额 · 澳元')}</span><strong>${money(v.cents)}</strong></div></header>`;
  const line=(key,val)=>`<div><dt>${key}</dt><dd>${val}</dd></div>`;
  const items=`<section class="card ledger-lines"><h3>${tr('Invoice items','开票明细')}</h3>
- ${documentLicenses(v.issuer)}
  <dl class="ledger-info">${line(issuedLabel,fmt(v.issuedOn))}${line(dueLabel,fmt(v.payBy))}${line(tr('Invoice payment method','开票付款方式'),methods[billMethod(v)]||'—')}</dl>
  <table><thead><tr>${[...itemLabels,tr('Amount','金额')].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead>
  <tbody>${invoiceItems(v).map(item=>`<tr><td>${esc(item.description)}</td><td>${esc(item.qty)}</td><td>${money(Math.round(item.unit*100))}</td><td>${money(itemAmount(item))}</td></tr>`).join('')}</tbody></table>

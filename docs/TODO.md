@@ -268,3 +268,7 @@ ReactDrops 使用原色 X，tileColor 和 background 均为 #ffffff，loop 开�
 ## v2.0.9 · Invoice PDF
 
 新发票仅在公司邮箱下显示公司执照，移除顶部执照栏。报价单和归档原件不变。 README 动画留出玻璃展开空间，应用加载尺寸不变。
+
+## v2.0.10 · Invoice details
+
+电脑端和 PWA 的内部发票详情不再显示公司及技师执照号。客户 PDF 仍在公司邮箱下方显示公司执照号，历史文件保持原样。
