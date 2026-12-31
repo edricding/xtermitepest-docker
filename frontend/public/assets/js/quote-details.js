@@ -2,9 +2,11 @@
 // Both signing surfaces use the quote snapshot, never the signed-in account.
 function quoteDetails(r, t, esc, date, payment) {
  const license=r.company.technicianLicense||'—';
- const contact=[r.company.phone,r.company.email].filter(Boolean).map(esc).join(' · ');
- const credential=t("SA Pest Management Technician's License No.",'南澳虫害管理技师执照号 ');
- const header=`<div class="sq-contact">${contact} <span>${credential}${esc(license)}</span></div>`;
+ const contact=[r.company.phone,r.company.email].filter(Boolean).map(esc).join(' &middot; ');
+ const controller=r.company.controllerLicense?.trim();
+ const credential=t("SA Pest Controller's License No.",'南澳公司虫害防治执照号');
+ const line=controller?`<span class="${contact?'sq-separated':''}">${credential} ${esc(controller)}</span>`:'';
+ const header=`<div class="sq-contact">${contact}${contact&&line?' ':''}${line}</div>`;
  const field=(label,value,cls='')=>`<div class="${cls}"><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`;
  const fields=`<dl class="sq-grid sq-customer">
   ${field(t('Customer','客户'),r.customer)}

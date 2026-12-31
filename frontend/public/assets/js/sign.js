@@ -51,7 +51,7 @@ function render(){
  ${Number(r.discount)>0?`<div class="row"><span>${t('Subtotal','小计')}</span><span>$${((Math.round(r.quote*100)+Math.round(r.discount*100))/100).toFixed(2)}</span></div>
  <div class="row"><span style="overflow-wrap:anywhere">${t('Discount','折扣')}<small>${esc(r.discountReason)}</small></span><strong style="white-space:nowrap">−$${esc(r.discount)}</strong></div>`:''}
  </section>
- <section class="muted">${esc(r.gstNote||'')}${r.company.controllerLicense?`<br>${t("SA Pest Controller's License No.",'南澳公司虫害防治执照号')} <strong>${esc(r.company.controllerLicense)}</strong>`:''}</section>
+ ${r.gstNote?`<section class="muted">${esc(r.gstNote)}</section>`:''}
  <section class="quote-notice"><h2>${t('About this quote','报价说明')}</h2><p>${esc(r.pricingNotice[Number(zh)])}</p>
  <label class="agree"><input id="price-ack" type="checkbox">${esc(r.terms[Number(zh)])}</label></section>
  <footer><div><span><small>${t('TOTAL · AUD','总计 · 澳元')}</small><strong>$${esc(r.quote)}</strong></span>
