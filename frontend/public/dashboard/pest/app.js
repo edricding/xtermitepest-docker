@@ -182,7 +182,7 @@ async function start() {
     if (!res.ok)
       throw Error(
         res.status === 409
-          ? t("Complete Final review first.", "请先完成验收。")
+          ? t("Check the signed quote and refresh the service.", "请核对报价签署状态并刷新订单。")
           : t("Could not open this report.", "无法打开报告。"),
       );
     job = await res.json();
@@ -401,7 +401,7 @@ function aftercare() {
     ) +
     card(
       t("Follow-up", "后续跟进"),
-      field("followUp", t("Plan from Final review", "验收跟进计划"), true) +
+      field("followUp", t("Follow-up plan", "跟进计划"), true) +
         field("nextService", t("Recommended next visit", "建议下次服务日期")),
     )
   );
@@ -618,8 +618,8 @@ function validate() {
     render();
     throw Error(
       t(
-        "Check the treatment outcome and product names.",
-        "请检查验收结果和产品名称。",
+        "In Treatment, enter the work and outcome, and name each product.",
+        "请在施工步骤填写处理结果和每项产品名称。",
       ),
     );
   }

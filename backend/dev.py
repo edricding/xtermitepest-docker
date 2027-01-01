@@ -164,7 +164,7 @@ if os.environ['XT_ENV']=='ci':
             check(client.get('/api/pdf/'+secrets.token_urlsafe(24)),404)
             assert staff.get(approved.json['pdfUrl']).data.startswith(b'%PDF')
             check(staff.get(approved.json['inspectionReport']['approval']['image']),200)
-            check(staff.post(url+'/invoice',data=dict(revision=approved.json['revision'])),409)
+            check(staff.post(url+'/invoice',data=dict(revision=approved.json['revision'])),400)
             check(staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done')),400)
             original=staff.get(approved.json['pdfUrl']).data
             approved=staff.post(url+'/archive/summary',data=dict(revision=approved.json['revision'],stage='closed',result='Done',

@@ -162,7 +162,7 @@ async function openServicePdf(v,type,capturing=false){
 
 function pestButton(v){
  if(!approved(v))return '';
- const locked=!outcomes[v.stage]&&!v.pestIssuedAt;
+ const locked=(!approved(v)||orderLocked(v))&&!v.pestIssuedAt;
  return `<button type="button" ${locked?'disabled':''} class="btn btn-light d-inline-flex gap-2 align-items-center my-2" style="min-height:44px" data-pest-report="${esc(v.id)}">${icon('file-text')} ${tr('General pest report','一般除虫报告')} ${icon('chevron-right')}</button>`;
 }
 // Keep the existing history entry. A cancelled swipe must not add a route.

@@ -625,3 +625,7 @@ ReactDrops 使用原色 X，tileColor 和 background 均为 #ffffff，loop 开�
 ## v2.0.10 · Invoice details
 
 电脑端和 PWA 的内部发票详情不再显示公司及技师执照号。客户 PDF 仍在公司邮箱下方显示公司执照号，历史文件保持原样。
+
+## v3.0.0 · Signed quote
+
+签署后可直接开票及出终报，服务结果独立可选。见 [版本对照](version-history/feature-matrix.md)。

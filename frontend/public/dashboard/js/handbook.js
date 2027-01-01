@@ -56,7 +56,7 @@ async function showHandbook(){
    0:tr('New customer → Book service. For a returning customer, start with Book service.','新客户先建档再预约。老客户直接预约，选择已有档案。'),
    2:tr('Check the phone number before creating a record. Mark the enquiry as handled after you follow up.','建档前先查电话。回电或安排下一步后，再标记已处理。'),
    5:tr('Choose Follow-up when booking the next visit. Link the previous job to keep the full history.','再次上门时选择跟进订单，关联前序订单，保留完整记录。'),
-   6:tr('Wait for the customer to sign before starting treatment. To change a signed quote, void it before Final review and ask the customer to sign again.','客户签字后才能开始处理。如需更改已签报价，请在验收前作废并重新签署。'),
+   6:tr('Wait for the customer to sign before starting treatment. To change a signed quote, void it before recording an outcome or issuing documents and ask the customer to sign again.','客户签字后才能开始处理。如需更改已签报价，请在记录结果或出单前作废并重新签署。'),
    7:tr('Anyone with the QR code can open the PDF. Check the recipient before sharing.','拿到二维码的人都可以查看 PDF。分享前请核对收件人。'),
    8:tr('An overdue invoice does not return stock. Only restock unused items when voiding.','逾期不会自动回补库存。作废前先确认耗材是否已使用。'),
    12:tr('Keep wages, refunds and inventory purchases out of daily expenses to avoid double counting.','工资、退款、已入库采购分别记账，避免重复计入支出。'),

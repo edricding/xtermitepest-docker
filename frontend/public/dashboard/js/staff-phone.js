@@ -186,15 +186,15 @@ function phService(db,v,c,button,history){
  const quote=r?`<a class="job-row" href="${reportLink(v)}">${row('file-text','Service Quote',[status,methods[v.payment]].filter(Boolean).join(' · '),money(Math.round(Number(v.quote??r.quote)*100)))}</a>`:'';
  const invoice=v.invoiceNo?`<a class="job-row" href="${invoiceLink(v)}">${row('file-invoice','Invoice',billingStates[invoiceStatus(v)]+' · '+dueLabel+' '+fmt(v.payBy),money(v.cents))}</a>`:'';
  const final=v.pestIssuedAt?`<button class="job-row" type="button" data-pest-report="${esc(v.id)}">${row('clipboard-check','Final pest report','Issued')}</button>`:'';
- const createFinal=done&&!v.pestIssuedAt&&!orderLocked(v)?`<button type="button" class="btn btn-secondary" data-pest-report="${esc(v.id)}">${icon('clipboard-check')} Create final report</button>`:'';
- const next=!r?button('inspection','Create quote','plus',true):!signed||!canReview(v)?'':!done?button('summary',summary,'checklist',true):canInvoice(v)?button('invoice','Create invoice','file-invoice',true):'';
+ const createFinal=signed&&!v.pestIssuedAt&&!orderLocked(v)?`<button type="button" class="btn btn-secondary" data-pest-report="${esc(v.id)}">${icon('clipboard-check')} Create final report</button>`:'';
+ const next=!r?button('inspection','Create quote','plus',true):!signed||!canReview(v)?'':canInvoice(v)?button('invoice','Create invoice','file-invoice',true):'';
  return `<article class="order-detail ph-service">
  <div class="ph-hero"><div class="job-date">${icon('calendar-event')}${fmt(v.day)} · ${esc(v.time)}${orderMenu(v,true)}</div>
  <div class="job-statuses"><span class="job-status">${visitStageLabels(v)[stageOf(v)]}</span>${detailOrderBadge(v)}</div>
  <h2>${esc(c.name)}</h2><p>${esc(fieldPest(v.pest)||v.issue)}</p><small>${esc(v.place)}</small>
  ${phContact(v,c)}<div class="visit-ref">Reference · ${esc(v.code)}<br>Technician · ${esc(window.fieldManagement?db.accounts.find(a=>a.id===v.staff)?.name||'—':myAccount().name)}</div></div>
  ${quote||invoice||final?`<section class="job-docs" aria-label="Service documents">${quote}${invoice}${final}</section>`:''}
- ${next||createFinal?`<div class="ph-actions">${next}${createFinal}</div>`:''}
+ ${next||createFinal||(!done&&canReview(v))?`<div class="ph-actions">${next}${createFinal}${!done&&canReview(v)?button('summary','Visit outcome (optional)','checklist'):''}</div>`:''}
  ${surveyHistory(v)}
  <section class="ph-sheet"><h2>${tr('Visit notes','上门信息')}</h2>
  ${dialNumber(c.phone)?`<a href="tel:${esc(dialNumber(c.phone))}">${icon('phone')} ${esc(c.phone)}</a>`:''}

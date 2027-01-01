@@ -720,7 +720,7 @@ function viewCustomer(id,inTable=false){
 function detail(label,value,symbol=''){
  return `<div><dt>${symbol?icon(symbol):''}${label}</dt><dd>${esc(value||'—')}</dd></div>`;
 }
-const inspection=tr('Service Quote','服务报价单'),summary=tr('Final review','验收与总结');
+const inspection=tr('Service Quote','服务报价单'),summary=tr('Visit outcome','服务结果');
 const pestTypes=[
  ['Termites','白蚁','termite'],['Spiders','蜘蛛','spider'],
  ['Rodents (rats and mice)','鼠类（大鼠和小鼠）','老鼠','鼠类','rodents','rats','mice'],
@@ -755,7 +755,7 @@ function bookingPestText(keys,custom,original){
 const pestLabel=tr('Pest type','虫害类型'),technician=tr('Technician','技术人员');
 const methods={cash:tr('Cash','现金'),card:tr('Card (pay on the day)','现场刷卡'),transfer:tr('Bank transfer','银行转账'),other:tr('Other','其他')};
 const outcomes={closed:tr('Completed','已完结'),followup:tr('Follow-up needed','待跟进'),revisit:tr('Return visit needed','需再次上门')};
-const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting quote','待报价'),inspected:tr('Awaiting review','待验收'),...outcomes};
+const stages={unsigned:tr('Awaiting signature','待客户签署'),booked:tr('Awaiting quote','待报价'),inspected:tr('Quote signed','报价已签署'),...outcomes};
 const stageOf=v=>v.inspectionReport&&!v.inspectionReport.approval?'unsigned':v.stage||(v.done==='yes'?'closed':'followup');
 function serviceFilterLabels(){
  if(page!=='visits')return stages;
@@ -819,8 +819,7 @@ function orderDetails(db,v,c){
  if(staffPhone())return phService(db,v,c,button,history);
  const quote=report&&v.quote!=null?money(Math.round(Number(v.quote)*100)):'';
  const next=!report?button('inspection',tr('Create quote','创建报价'),'plus',true):
-  signed&&!reviewed&&canReview(v)?button('summary',summary,'checklist',true):
-  canInvoice(v)&&reviewed?button('invoice',register(v),'file-invoice',true):'';
+  canInvoice(v)?button('invoice',register(v),'file-invoice',true):'';
  const contact=(label,glyph,text,href)=>text?`<div>${icon(glyph)}<span class="visually-hidden">${label}</span>${href?`<a href="${esc(href)}">${esc(text)}</a>`:esc(text)}</div>`:'';
  const contacts=(dialNumber(c.phone)?contact(phone,'phone',c.phone,'tel:'+dialNumber(c.phone)):disabledCall())+
   contact(email,'mail',c.email,'mailto:'+c.email)+contact(address,'map-pin',c.address!==v.place?c.address:'');
@@ -829,7 +828,7 @@ function orderDetails(db,v,c){
   report?`<a href="${reportLink(v)}" class="sd-file">${row('file-text',inspection,[report.quoteNo,methods[v.payment]].filter(Boolean).join(' · '),report.expired?tr('Expired','已过期'):approvalStatus(v),quote)}</a>`:'',
   v.surveyPdf?`<a class="sd-file" href="${esc(v.surveyPdf)}" target="_blank" rel="noopener">${row('clipboard-search',surveyTitle(),v.survey.number,tr('Archived','已归档'),'')}</a>`:'',
   v.invoiceNo?`<a class="sd-file" href="${invoiceLink(v)}">${row('file-invoice',tr('Invoice','发票'),v.invoiceNo+' · '+dueLabel+' '+fmt(v.payBy),statusDot(invoiceStatus(v),billingStates),money(v.cents))}</a>`:'',
-  signed&&reviewed?`<button type="button" class="sd-file" data-pest-report="${esc(v.id)}">${row('clipboard-check',v.pestIssuedAt?tr('Final pest report','最终除虫报告'):tr('Create final report','创建最终报告'),v.pestIssuedAt?'GP-'+v.code:tr('Upload a PDF or use the report editor','上传 PDF 或在线填写'),v.pestIssuedAt?tr('Issued','已出具'):'','')}</button>`:''
+  signed&&(!orderLocked(v)||v.pestIssuedAt)?`<button type="button" class="sd-file" data-pest-report="${esc(v.id)}">${row('clipboard-check',v.pestIssuedAt?tr('Final pest report','最终除虫报告'):tr('Create final report','创建最终报告'),v.pestIssuedAt?'GP-'+v.code:tr('Upload a PDF or use the report editor','上传 PDF 或在线填写'),v.pestIssuedAt?tr('Issued','已出具'):'','')}</button>`:''
  ].join('');
  const breakdown=report&&v.quoteItems?.length?`<details class="sd-items"><summary>${tr('Quote breakdown','报价明细')}${Number(report.discount)>0?' · '+tr('Discount','折扣')+' '+money(Math.round(report.discount*100)):''}</summary>
  ${quoteSummary(v)}${Number(report.discount)>0?`<div class="d-flex justify-content-between gap-2 py-2">${esc(report.discountReason)}<strong>−${money(Math.round(report.discount*100))}</strong></div>`:''}</details>`:'';
@@ -848,7 +847,7 @@ function orderDetails(db,v,c){
  <section class="card sd-overview">
  <div class="sd-banner"><div><div class="sd-ref">${esc(v.code)} <span>${visitStageLabels(v)[stageOf(v)]}</span>${detailOrderBadge(v)}</div><h2>${esc(c.name)}</h2></div>
  <div class="tools">${history?`<button class="btn btn-light" type="button" data-visit-history>${icon('history')} ${tr('Service history','跟进记录')}</button>`:''}
- ${isAdmin()&&!report&&!v.surveyPdf?button('booking',edit,'pencil'):''}${next}${orderMenu(v,true)}</div></div>
+ ${isAdmin()&&!report&&!v.surveyPdf?button('booking',edit,'pencil'):''}${next}${!reviewed&&canReview(v)?button('summary',tr('Visit outcome (optional)','服务结果（选填）'),'checklist'):''}${orderMenu(v,true)}</div></div>
  <dl class="visit-facts">${detail(dateLabel,fmt(v.day)+' · '+(v.time||'—'),'calendar-event')}
  ${detail(tr('Service location','上门地址'),v.place,'map-pin')}${detail(technician,tech?.name,'user')}${detail(pestLabel,v.pest||v.issue,'bug')}</dl></section>
  <div class="sd-columns"><div>
@@ -1171,7 +1170,7 @@ function invoiceRow(db,v,headers){
 }
 // Keep legacy invoices accessible even if the original inspection was not imported.
 const approved=v=>Boolean(v?.stage!=='booked'&&v?.inspectionReport?.approval);
-const canInvoice=v=>Boolean(v&&!v.invoiceNo&&approved(v)&&v.pdfUrl&&outcomes[v.stage]);
+const canInvoice=v=>Boolean(v&&!v.invoiceNo&&approved(v)&&v.pdfUrl&&!orderLocked(v)&&(v.stage==='inspected'||outcomes[v.stage]));
 function activityLabels(){return {'':'—','None observed':tr('None observed','未发现'),Low:tr('Low','轻微'),Moderate:tr('Moderate','中等'),High:tr('High','严重'),Severe:tr('Severe','非常严重')}}
 function activityText(v){
  const value=v.reviewDetails?.activity;
@@ -1196,7 +1195,7 @@ function workflow(v){
  ${v.inspectionReport?`<a class="btn btn-sm btn-outline-primary" href="${reportLink(v)}">${icon('eye')} ${tr('View quote','查看报价')}</a>`:action('inspection',tr('Create quote','创建报价'))}
  ${canReview(v)?action('summary',summary):''}
  ${v.invoiceNo?`<a class="btn btn-sm btn-outline-primary" href="${invoiceLink(v)}">${tr('View invoice','查看发票')}</a>`:canInvoice(v)?action('invoice',register(v)):''}
- ${v.pestIssuedAt||(!orderLocked(v)&&outcomes[v.stage])?pestButton(v):''}
+ ${v.pestIssuedAt||(!orderLocked(v)&&approved(v))?pestButton(v):''}
  <a class="btn btn-sm btn-light ms-auto" href="#visits/documents/${encodeURIComponent(v.id)}">${icon('file-text')} ${documentsTitle()}</a>
  </footer>`;
 }
@@ -1323,7 +1322,7 @@ function table(db){
  ${statusFilter()}
  <div class="input-group"><span class="input-group-text">${icon('calendar-event')}</span><input id="range" class="form-control" aria-label="${billing?issuedLabel:dateLabel}" placeholder="${billing?tr('Issue date range','开票日期范围'):tr('Service date range','服务日期范围')}"></div>
  <button id="reset-filters" class="btn btn-outline-primary btn-icon" title="${tr('Reset filters','重置筛选')}" aria-label="${tr('Reset filters','重置筛选')}">${icon('refresh')}</button></div>`:''}</div>
- <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!invoices(db).length?`<p class="text-muted my-3">${tr('Complete Final review, then select Create invoice in the service record.','完成验收后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
+ <div class="card-body"><div class="table-responsive"><table class="table table-nowrap table-hover mb-0"><thead class="bg-light-subtle"><tr>${cols[page].map(c=>'<th scope="col">'+c+'</th>').join('')}<th>${tr('Actions','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div><div id="empty" class="text-center">${billing&&!invoices(db).length?`<p class="text-muted my-3">${tr('Get the quote signed, then select Create invoice in the service record.','报价签署后，在服务详情中点击「开具发票」。')}</p>${go('visits',labels.visits)}`:empty()}</div></div></div>`;
 }
 function search(){
  const empty=$('#empty'),term=query.trim().toLowerCase();
@@ -1522,7 +1521,7 @@ async function openForm(kind,id,customer,stage='booking',prefill=null,resume=nul
   if(location.hash!==hash||editor.classList.contains('show'))return;
  }
  if(kind==='visits'&&id&&['booking','inspection'].includes(stage)&&data.stage!=='booked')
-  return notify(tr('Void the current Service Quote before making changes. Final reviews are locked.','请先作废当前服务报价单。已验收的订单无法修改。'));
+  return notify(tr('Void the current Service Quote before making changes. Recorded outcomes are locked for booking changes.','请先作废当前服务报价单。已验收的订单无法修改。'));
  const field=(k,title,type='text',required=true,initial='')=>{
   const attrs=`id="field-${k}" name="${k}" ${required?'required':''}`,value=esc(data[k]??initial);
   const prefix={name:'user',email:'mail',phone:'phone',address:'map-pin',place:'map-pin'}[k];
@@ -2936,7 +2935,7 @@ function orderBadge(v){
  return v.management?`<span class="order-flag" data-state="${v.management}">${orderLabels()[v.management]}</span>`:'';
 }
 function orderMenu(v,detail=false){
- const manage=(isAdmin()||(v.staff===directory.me&&v.management!=='held'))&&!outcomes[v.stage]&&!v.invoiceNo&&v.management!=='cancelled';
+ const manage=(isAdmin()||(v.staff===directory.me&&v.management!=='held'))&&!outcomes[v.stage]&&!v.invoiceNo&&!v.pestIssuedAt&&v.management!=='cancelled';
  if(!manage&&!(detail&&quoteControls(v,true)))return '';
  return `<button type="button" class="order-more" ${detail?'data-detail-menu':''} data-order-menu="${esc(v.id)}" aria-label="${tr('Manage service','管理订单')} ${esc(v.code)}" aria-haspopup="dialog">${icon('dots')}</button>`;
 }

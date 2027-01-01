@@ -175,7 +175,7 @@ function signReport(visit){
 }
 
 function quoteControls(v,menu=false){
- const active=!orderLocked(v)&&v.inspectionReport&&['unsigned','inspected'].includes(v.stage);
+ const active=!v.invoiceNo&&!v.pestIssuedAt&&!orderLocked(v)&&v.inspectionReport&&['unsigned','inspected'].includes(v.stage);
  if(!active&&!v.voidCount)return '';
  return `<div class="${menu?'sv-quote-items':'quote-tools d-print-none'}">
  ${v.voidCount?`<button type="button" class="${menu?'dropdown-item':'btn btn-outline-primary'}" data-quote-history="${esc(v.id)}">${icon('history')} ${tr('Voided quotes','作废记录')} (${v.voidCount})</button>`:''}
@@ -197,7 +197,7 @@ document.addEventListener('click',async event=>{
  <div class="modal-body">
  <div class="quote-who"><div><strong>${esc(owner(read(),v))}</strong><small>${esc(v.code)}</small></div>${history?'':`<strong>AUD ${money(itemSubtotal(r.items)-Math.round((r.discount||0)*100))}</strong>`}</div>
  ${history?`<div class="quote-list" role="status">${tr('Loading…','加载中…')}</div>`:`
- <p class="quote-impact">${tr('The current signing and sharing links will stop working. The original stays in the archive. Issue a new quote and get a fresh signature before Final review.','当前签署和分享链接将失效，原件保留在作废记录中。请重新出具报价单并让客户签字，再进行验收。')}
+ <p class="quote-impact">${tr('The current signing and sharing links will stop working. The original stays in the archive. Issue a new quote and get a fresh signature.','当前签署和分享链接将失效，原件保留在作废记录中。请重新出具报价单并让客户签字。')}
  ${v.invoiceNo?tr('The existing invoice will not change.','已开发票不受影响。'):''}</p>
  <label class="form-label" for="quote-reason">${tr('Reason for voiding','作废原因')} <span class="text-danger">*</span></label>
  <textarea id="quote-reason" class="form-control" rows="3" required maxlength="500" placeholder="${tr('For example, the treatment area changed on site.','例如：现场确认的施工范围有变化。')}"></textarea>

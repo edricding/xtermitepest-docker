@@ -124,9 +124,6 @@ def create_signed(manager, tech_client, customer, staff, day, time='09:00',
 def issue_invoice(manager, signed, items=None, issued_on=None, pay_by=None,
                   received='0', discount='0', reason=''):
     url = f"/api/services/{signed['id']}"
-    if signed['stage']=='inspected':
-        set_summary(manager,signed,'closed','Completed')
-        signed=get_service(manager,signed['id'])
     settings = ok(manager.get(url + '/invoice-settings'), 200).json
     ledger = ok(manager.get('/api/ledger'), 200).json
     lines = [dict(item) for item in (items or signed['inspectionReport']['items'])]
@@ -421,6 +418,8 @@ def main():
     assert for_subject(a, 'inspection.signed', 'serviceId', s1_id) == []
     assert for_subject(manager, 'inspection.signed', 'serviceId', s1_id) == []
     assert get_service(a, s1_id)['stage'] == 'unsigned'
+    ok(a.get(f'/api/services/{s1_id}/pest-report'),409)
+    ok(a.post(f'/api/services/{s1_id}/invoice',data=dict(revision=get_service(a,s1_id)['revision'])),409)
 
     signed_a = ok(a.post(f'/api/services/{s1_id}/archive/approve',
                          data=dict(sign, signature=picture(), page=picture('JPEG'))), 200).json
@@ -442,11 +441,11 @@ def main():
     assert for_subject(a, 'inspection.signed', 'serviceId', dedupe_signed['id']) == []
 
     # C. Follow-up notifications, text edits, closure, a new round and a child order.
-    ok(a.get('/api/services/'+signed_a['id']+'/pest-report'),409)
+    ok(a.get('/api/services/'+signed_a['id']+'/pest-report'),200)
     mobile = app.test_client()
     ok(mobile.post('/api/login',json=dict(email=staff['a']['email'],password=password,mode='field')),204)
     mobile_path = '/api/services/'+signed_a['id']+'/pest-report'
-    ok(mobile.get(mobile_path),409)
+    ok(mobile.get(mobile_path),200)
     ok(mobile.post(mobile_path,data={'action':'upload'}),409)
     ok(mobile.post(mobile_path,data={'action':'draft'}),409)
     before_admin2 = summary(second_admin)['unread']
@@ -523,7 +522,6 @@ def main():
     child_signed = ok(a.post(f'/api/services/{child["id"]}/archive/approve', data=dict(
         qrBox='[20,10,160]', revision=child_draft['revision'], name='Child Signer',
         pricingAccepted='yes',consent='I agree', signature=picture(), page=picture('JPEG'))), 200).json
-    set_summary(a, child_signed, 'followup', 'Child needs follow-up', 'Child follow-up plan')
     path = '/api/services/'+child_signed['id']+'/pest-report'
     meta = ok(mobile.get(path),200).json
     def upload(client,raw,name='final.pdf'):
@@ -552,6 +550,7 @@ def main():
     assert ok(manager.get(path+'?pdf=1'),200).data == raw
     assert ok(mobile.get(path),200).json['issued']
     ok(upload(manager,raw),409)
+    set_summary(a, child_signed, 'followup', 'Child needs follow-up', 'Child follow-up plan')
 
     for client in (a, manager, second_admin):
         rows = pending_for(client, 'followup.required', 'serviceId', child['id'])

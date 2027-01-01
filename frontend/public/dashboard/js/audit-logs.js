@@ -9,7 +9,7 @@ const auditActionDefs={
  accounts:{logged_in:['Signed in','登录'],logged_out:['Signed out','退出登录'],created:['Created','创建'],updated:['Updated','修改'],enabled:['Enabled','启用'],disabled:['Disabled','停用'],deleted:['Deleted','删除'],password_reset:['Password reset','重置密码'],password_changed:['Password changed','修改密码']},
  customers:{unarchived:['Unarchived','取消归档'],archived:['Archived','归档'],created:['Created','创建'],updated:['Updated','修改']},
  enquiries:{received:['Received','收到'],handled:['Marked handled','标记已处理'],reopened:['Reopened','重新打开'],customer_created:['Customer created','从留言创建客户'],customer_linked:['Linked customer','关联已有客户']},
- services:{quote_voided:['Service Quote voided','服务报价单已作废'],created:['Created','创建'],follow_up_created:['Follow-up created','创建后续订单'],updated:['Updated','修改'],rescheduled:['Rescheduled','修改预约'],reassigned:['Reassigned','改派'],inspection_saved:['Service Quote saved','保存服务报价单'],inspection_signed:['Service Quote signed','客户签署'],pest_draft:['Pest report draft','除虫报告草稿'],pest_issued:['Pest report issued','出具除虫报告'],review_saved:['Final review saved','保存最终验收']},
+ services:{quote_voided:['Service Quote voided','服务报价单已作废'],created:['Created','创建'],follow_up_created:['Follow-up created','创建后续订单'],updated:['Updated','修改'],rescheduled:['Rescheduled','修改预约'],reassigned:['Reassigned','改派'],inspection_saved:['Service Quote saved','保存服务报价单'],inspection_signed:['Service Quote signed','客户签署'],pest_draft:['Pest report draft','除虫报告草稿'],pest_issued:['Pest report issued','出具除虫报告'],review_saved:['Visit outcome saved','保存服务结果']},
  invoices:{created:['Issued','开具'],payment_received:['Payment received','收款'],payment_refunded:['Refund recorded','退款'],voided:['Voided','作废']},
  inventory:{created:['Product created','创建商品'],updated:['Product updated','修改商品'],deleted:['Product deleted','删除商品'],stock_received:['Stock received','入库'],stock_issued:['Stock issued','出库'],stock_returned:['Stock returned','退回库存'],stock_consumed:['Stock consumed','库存耗用'],stock_written_off:['Stock written off','库存作废'],stock_adjusted:['Stock adjusted','库存调整']},
  expenses:{created:['Created','创建'],updated:['Updated','修改'],voided:['Voided','作废']},
@@ -32,7 +32,7 @@ const auditEntityDefs={customer:['Customer','客户'],enquiry:['Customer enquiry
 const auditEnumDefs={
  role:{admin:['Administrator','管理员'],staff:['Staff','普通员工'],system:['System','系统']},
  status:{open:['Pending','待付款'],paid:['Paid','已付款'],cancelled:['Cancelled','已作废'],unpaid:['Unpaid','未支付'],reversed:['Reversed','已冲销'],voided:['Voided','已作废']},
- stage:{booked:['Awaiting quote','待报价'],unsigned:['Awaiting signature','待客户签署'],inspected:['Awaiting review','待验收'],followup:['Follow-up needed','待跟进'],revisit:['Return visit needed','需再次上门'],closed:['Completed','已完结']},
+ stage:{booked:['Awaiting quote','待报价'],unsigned:['Awaiting signature','待客户签署'],inspected:['Quote signed','报价已签署'],followup:['Follow-up needed','待跟进'],revisit:['Return visit needed','需再次上门'],closed:['Completed','已完结']},
  payment_method:{cash:['Cash','现金'],transfer:['Bank transfer','银行转账']},paymentMethod:{cash:['Cash','现金'],transfer:['Bank transfer','银行转账']},
  category:{consumable:['Consumable','耗材'],equipment:['Equipment','设备'],asset:['Asset','资产']},
  kind:{salary:['Salary','工资'],bonus:['Bonus / standalone bonus','奖金 / 独立单日奖金'],basic:['Basic pay','基本工资'],overtime:['Overtime','加班费'],commission:['Commission','佣金'],allowance:['Allowance','补贴'],deduction:['Deduction','扣款'],other:['Other','其他']},

@@ -756,6 +756,8 @@ def manage_service(service_id):
         if not row: abort(404)
         if role!='admin' and row[3]!=actor: abort(403)
         v=with_media(cur,service_row(row))
+        pest=pest_latest(cur,uid)
+        if pest and pest[3]=='issued': abort(409)
         if data.get('revision')!=v['revision'] or v['stage'] not in ('booked','unsigned','inspected'): abort(409)
         if v['management']=='cancelled' or (v['management']=='held')!=(op=='resume'): abort(409)
         cur.execute('SELECT 1 FROM invoices WHERE service_id=%s UNION ALL SELECT 1 FROM final_reviews WHERE service_id=%s',(uid,uid))
@@ -1052,7 +1054,7 @@ def pest_report(service_id):
         v=with_media(cur,service_row(row))
         if not v.get('pdfUrl'): abort(409)
         prev=pest_latest(cur,uid)
-        if v['stage'] not in ('closed','followup','revisit') and not (prev and prev[3]=='issued'):
+        if v['stage'] not in ('inspected','closed','followup','revisit') and not (prev and prev[3]=='issued'):
             abort(409)
         cur.execute('SELECT name,phone,email FROM customers WHERE id=%s',(v['customer'],))
         name,phone,email=cur.fetchone()
@@ -1133,7 +1135,7 @@ def pest_report(service_id):
     doc=uuid.uuid4().hex
     base=archive.prefix(v)+'/general-pest/'+doc
     if issue:
-        if v['stage'] not in ('closed','followup','revisit'): abort(409)
+        if v['stage'] not in ('inspected','closed','followup','revisit'): abort(409)
         if upload:
             files=request.files.getlist('pdf')
             if len(files)!=1 or not (files[0].filename or '').lower().endswith('.pdf'): return {'pdfError':'file'},400
@@ -1209,8 +1211,10 @@ def quote_voids(service_id):
 
     def current(cur):
         v=check_write(cur,uid,data)
+        pest=pest_latest(cur,uid)
+        if pest and pest[3]=='issued': abort(409)
         if v['stage'] not in ('unsigned','inspected') or not v.get('inspectionReport'): abort(409)
-        cur.execute('SELECT 1 FROM final_reviews WHERE service_id=%s',(uid,))
+        cur.execute('SELECT 1 FROM final_reviews WHERE service_id=%s UNION ALL SELECT 1 FROM invoices WHERE active_service=%s',(uid,uid))
         if cur.fetchone(): abort(409)
         return v
 
@@ -1443,7 +1447,7 @@ def invoice_status():
 
 def invoice_source(cur,uid,data):
     service=check_write(cur,uid,data)
-    if not service.get('pdfUrl') or service['stage'] not in ('closed','followup','revisit'): abort(409)
+    if not service.get('pdfUrl') or service['stage'] not in ('inspected','closed','followup','revisit'): abort(409)
     cur.execute('SELECT id FROM invoices WHERE active_service=%s',(uid,))
     if cur.fetchone(): abort(409)
     return service
